@@ -9,12 +9,14 @@ function attach<T, E extends Record<string, unknown>>(row: T, extra: E): T & E {
 	return { ...(row as object), ...extra } as T & E;
 }
 import { tagsFrom } from '#lib/doses';
+import { parseMeds } from '#lib/report-form';
 import { CLINIC_DAY, formatDate, formatLongDate, formatTime, isoDate, liveDay } from '#lib/format';
 import { priorityOf } from '#lib/priority';
 import { addDays, localStamp, openSlots, parseClock, type WindowRow } from '#lib/schedule';
 import {
 	ChartDeleted,
 	discardDek,
+	ensureChartCrypto,
 	identityIndex,
 	openPatientFile,
 	presentChart,
@@ -1370,7 +1372,11 @@ export async function patientsForDoctor(doctorId: number, query: string) {
 
 export async function encountersFor(patientId: number) {
 	const rows = await client`
-		SELECT * FROM encounters WHERE patient_id = ${patientId} ORDER BY occurred_on DESC
+		SELECT e.*, c.started_at
+		FROM encounters e
+		LEFT JOIN consultations c ON c.id = e.consultation_id
+		WHERE e.patient_id = ${patientId}
+		ORDER BY COALESCE(c.started_at, e.occurred_on::timestamptz) DESC, e.id DESC
 	`;
 	return presentChart(patientId, rows);
 }
@@ -1984,17 +1990,27 @@ export async function visitByEncounter(patientId: number, encounterId: number, d
 	);
 }
 
+async function encounterFocus(patientId: number, consultId: number) {
+	const [row] = await client<{ focus: string | null }[]>`
+		SELECT focus FROM encounters WHERE patient_id = ${patientId} AND consultation_id = ${consultId} ORDER BY id DESC LIMIT 1
+	`;
+	if (!row?.focus) return '';
+	const opened = await presentChart(patientId, row);
+	return opened.focus?.trim() ?? '';
+}
+
 export async function visitByConsult(patientId: number, consultId: number, doctorId: number, pid: string) {
 	const linked = await consultParts(patientId, consultId);
 	if (!linked) return null;
 	const { consult, entries, orders, tasks } = linked;
 	const doctor = [consult.doctor_name, consult.credentials].filter(Boolean).join(', ');
 	const day = isoDate(consult.started_at);
-	const [prescriptions, referrals, photos, certificates] = await Promise.all([
+	const [prescriptions, referrals, photos, certificates, titled] = await Promise.all([
 		prescriptionsOnVisit(patientId, day, doctor, consult.id),
 		referralsOnVisit(patientId, day, consult.doctor_name, consult.id),
 		prescriptionPhotos(consult.id),
-		certificatesOnVisit(patientId, consult.id)
+		certificatesOnVisit(patientId, consult.id),
+		encounterFocus(patientId, consult.id)
 	]);
 	const open = consult.status === 'in_session' && consult.doctor_id === doctorId;
 	const editable = consult.status === 'signed' && consult.doctor_id === doctorId;
@@ -2009,7 +2025,7 @@ export async function visitByConsult(patientId: number, consultId: number, docto
 			practice: consult.practice ?? '',
 			location: consult.location ?? '',
 			kind: consult.specialty ? `${consult.specialty} Consult` : 'Consultation',
-			focus: consult.narrative?.trim() ? consult.narrative.trim().split('\n')[0] : 'Consultation in progress',
+			focus: titled || (consult.narrative?.trim() ? consult.narrative.trim().split('\n')[0] : 'Consultation in progress'),
 			findings: '',
 			plan: '',
 			narrative: consult.narrative ?? '',
@@ -2032,6 +2048,7 @@ export type SelfReportEdit = {
 };
 
 export async function selfReportsFor(patientId: number) {
+	await ensureChartCrypto();
 	const rows = await client<
 		{
 			id: number;
@@ -2046,6 +2063,7 @@ export async function selfReportsFor(patientId: number) {
 			added_by_patient_id: number | null;
 			kind: string | null;
 			location: string | null;
+			ended_on: Date | string | null;
 		}[]
 	>`
 		SELECT * FROM self_reports WHERE patient_id = ${patientId} ORDER BY occurred_on DESC, id DESC
@@ -2095,6 +2113,7 @@ export async function addSelfReport(
 		kind?: string;
 		title: string;
 		occurredOn: string;
+		endedOn?: string;
 		location?: string;
 		detail: string;
 		duration: string;
@@ -2106,9 +2125,9 @@ export async function addSelfReport(
 ) {
 	const [row] = await client<{ id: number }[]>`
 		INSERT INTO self_reports (
-			patient_id, occurred_on, title, detail, duration, severity, meds_taken, ongoing, created_at, added_by_patient_id, kind, location
+			patient_id, occurred_on, ended_on, title, detail, duration, severity, meds_taken, ongoing, created_at, added_by_patient_id, kind, location
 		) VALUES (
-			${patientId}, ${input.occurredOn}, ${await sealText(patientId, 'title', input.title)},
+			${patientId}, ${input.occurredOn}, ${input.endedOn || null}, ${await sealText(patientId, 'title', input.title)},
 			${await sealText(patientId, 'detail', input.detail || null)},
 			${await sealText(patientId, 'duration', input.duration || null)},
 			${await sealText(patientId, 'severity', input.severity || null)},
@@ -2201,6 +2220,7 @@ export async function updateSelfReport(
 		kind: string;
 		title: string;
 		occurredOn: string;
+		endedOn: string;
 		location: string;
 		detail: string;
 		duration: string;
@@ -2215,6 +2235,7 @@ export async function updateSelfReport(
 		kind: current.kind ?? '',
 		title: current.title,
 		occurred_on: isoDate(current.occurred_on),
+		ended_on: isoDate(current.ended_on),
 		location: current.location ?? '',
 		detail: current.detail ?? '',
 		duration: current.duration ?? '',
@@ -2222,15 +2243,17 @@ export async function updateSelfReport(
 		meds_taken: current.meds_taken ?? '',
 		ongoing: current.ongoing ? 'true' : 'false'
 	};
+	const sameMeds = JSON.stringify(parseMeds(before.meds_taken)) === JSON.stringify(parseMeds(input.meds));
 	const after = {
 		kind: input.kind,
 		title: input.title,
 		occurred_on: input.occurredOn,
+		ended_on: input.endedOn,
 		location: input.location,
 		detail: input.detail,
 		duration: input.duration,
 		severity: input.severity,
-		meds_taken: input.meds,
+		meds_taken: sameMeds ? before.meds_taken : input.meds,
 		ongoing: input.ongoing ? 'true' : 'false'
 	};
 	const changes = (Object.keys(before) as (keyof typeof before)[])
@@ -2240,11 +2263,12 @@ export async function updateSelfReport(
 	await client`
 		UPDATE self_reports
 		SET occurred_on = ${input.occurredOn},
+			ended_on = ${input.endedOn || null},
 			title = ${await sealText(patientId, 'title', input.title)},
 			detail = ${await sealText(patientId, 'detail', input.detail || null)},
 			duration = ${await sealText(patientId, 'duration', input.duration || null)},
 			severity = ${await sealText(patientId, 'severity', input.severity || null)},
-			meds_taken = ${await sealText(patientId, 'meds_taken', input.meds || null)},
+			meds_taken = ${await sealText(patientId, 'meds_taken', after.meds_taken || null)},
 			ongoing = ${input.ongoing},
 			kind = ${await sealText(patientId, 'kind', input.kind || null)},
 			location = ${await sealText(patientId, 'location', input.location || null)}
@@ -2540,8 +2564,10 @@ export async function consultHistory(doctorId: number) {
 	const consults = await client<
 		{
 			id: number;
+			patient_id: number;
 			code: string;
 			narrative: string | null;
+			focus: string | null;
 			started_at: Date | string;
 			pid: string;
 			first_name: string;
@@ -2549,7 +2575,8 @@ export async function consultHistory(doctorId: number) {
 			specialty: string;
 		}[]
 	>`
-		SELECT c.id, c.patient_id, c.code, c.narrative, c.started_at, p.pid, p.first_name, p.last_name, d.specialty
+		SELECT c.id, c.patient_id, c.code, c.narrative, c.started_at, p.pid, p.first_name, p.last_name, d.specialty,
+			(SELECT e.focus FROM encounters e WHERE e.consultation_id = c.id ORDER BY e.id DESC LIMIT 1) AS focus
 		FROM consultations c
 		JOIN patients p ON p.id = c.patient_id
 		JOIN doctors d ON d.id = c.doctor_id
@@ -2602,7 +2629,7 @@ export async function consultHistory(doctorId: number) {
 			id: consult.id,
 			code: consult.code,
 			when: consult.started_at,
-			title: consult.narrative?.trim().split('\n')[0] || 'Signed consultation',
+			title: consult.focus?.trim() || consult.narrative?.trim().split('\n')[0] || 'Signed consultation',
 			pid: consult.pid,
 			first_name: consult.first_name,
 			last_name: consult.last_name,
@@ -4357,8 +4384,11 @@ function nowLocal() {
 export async function finalizeConsult(
 	consultId: number,
 	completesOn: string | null,
-	charges: { description: string; amount: number }[]
+	charges: { description: string; amount: number }[],
+	title: string
 ) {
+	const focus = title.replace(/\s+/g, ' ').trim();
+	if (!focus || focus.length > 160) return { error: 'Enter the consultation title.' };
 	if (!charges.length) return { error: 'Enter the consultation bill.' };
 	const [consult] = await client<
 		{
@@ -4412,7 +4442,7 @@ export async function finalizeConsult(
 		VALUES (
 			${consult.patient_id}, ${doctor.name}, ${doctor.specialty}, ${doctor.practice},
 			${date}, ${`${doctor.specialty} Consult`},
-			${await sealText(consult.patient_id, 'focus', 'Signed consultation')},
+			${await sealText(consult.patient_id, 'focus', focus)},
 			${await sealText(consult.patient_id, 'findings', openedConsult.narrative ?? '')},
 			${await sealText(consult.patient_id, 'plan', 'Orders authorized and transmitted.')},
 			${doctor.location}, 'finalized', ${consult.id}

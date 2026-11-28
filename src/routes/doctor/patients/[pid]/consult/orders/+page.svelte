@@ -174,6 +174,7 @@
 	let billTotal = $state('');
 	let billLines = $state([{ description: '', amount: '' }]);
 	let billReady = false;
+	let consultTitle = $state('');
 
 	$effect.pre(() => {
 		if (!form || !('billMode' in form) || billReady) return;
@@ -191,7 +192,7 @@
 
 	const itemSum = $derived(
 		billLines.reduce((sum, line) => {
-			const text = line.amount.trim();
+			const text = String(line.amount ?? '').trim();
 			if (!/^\d+(\.\d{0,2})?$/.test(text)) return sum;
 			return sum + Number(text);
 		}, 0)
@@ -867,6 +868,19 @@
 		</div>
 		<form id="finalize" method="POST" action="?/finalize" use:enhance={saving('finalize')}>
 			{@render problem('finalize')}
+			<label class="mb-3 block text-sm font-semibold" for="consult-title">
+				Consultation title <span class="text-red-600" aria-hidden="true">*</span>
+				<input
+					class="field mt-1"
+					id="consult-title"
+					name="consult_title"
+					required
+					maxlength="160"
+					bind:value={consultTitle}
+					placeholder="diagnosis of chikungunya"
+				/>
+			</label>
+			<p class="mb-3 text-xs text-[#64748B]">This title appears in the patient history.</p>
 			<button class="btn btn-block" type="submit">
 				<span class="material-symbols-outlined text-[19px]">lock</span>
 				Authorize orders and finalize consultation
