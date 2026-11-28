@@ -11,10 +11,32 @@
 	let medQuery = $state('');
 	let medList = $state(false);
 	let frequency = $state('');
-	let meal = $state('');
+	let meals = $state<string[]>([]);
+	let editingId = $state<number | null>(null);
+	let medicineCompletes = $state('');
 	let completesOn = $state('');
 	let photoPicked = $state(false);
 	let loadedId = 0;
+
+	function blankMedication() {
+		editingId = null;
+		medQuery = '';
+		frequency = '';
+		meals = [];
+		medicineCompletes = '';
+		medList = false;
+	}
+
+	function editMedication(order: { id: number; title: string; tags: string | null; completes_on: Date | string | null }) {
+		const marks = tagsFrom(order.tags);
+		editingId = order.id;
+		medQuery = order.title;
+		frequency = marks.frequency;
+		meals = [...marks.meals];
+		medicineCompletes = isoDate(order.completes_on);
+		medList = false;
+		open = true;
+	}
 
 	function timesFor(med: { doctors: Record<string, { times: number }> }) {
 		return med.doctors[String(data.doctor.id)]?.times ?? 0;
@@ -63,20 +85,19 @@
 				class="inline-flex h-8 items-center gap-1 rounded-lg bg-brand px-2.5 text-xs font-semibold text-white"
 				type="button"
 				onclick={() => {
-					open = !open;
-					if (open) {
-						medQuery = '';
-						frequency = '';
-						meal = '';
-						medList = false;
+					if (open && editingId == null) {
+						open = false;
+						return;
 					}
+					blankMedication();
+					open = true;
 				}}
 			>
 				<span class="material-symbols-outlined text-base">add</span>
 				Add medication
 			</button>
 		</div>
-		{#each meds as order}
+		{#each meds as order (order.id)}
 			<div class="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
 				<div class="min-w-0">
 					<p class="text-sm font-bold">{order.title}</p>
@@ -86,12 +107,17 @@
 					{/if}
 					{#if order.completes_on}<p class="text-[11px] text-[#64748B]">Completes {formatDate(order.completes_on)}</p>{/if}
 				</div>
-				<form method="POST" action="?/remove" use:enhance>
-					<input type="hidden" name="id" value={order.id} />
-					<button class="grid h-8 w-8 place-items-center rounded-lg text-[#64748B] hover:bg-red-50 hover:text-red-600" type="submit" aria-label="Remove medication">
-						<span class="material-symbols-outlined text-[18px]">delete_outline</span>
+				<div class="flex shrink-0 items-center gap-1">
+					<button class="grid h-8 w-8 place-items-center rounded-lg text-[#64748B] hover:bg-[#E2E8F0]" type="button" aria-label="Edit medication" onclick={() => editMedication(order)}>
+						<span class="material-symbols-outlined text-[18px]">edit</span>
 					</button>
-				</form>
+					<form method="POST" action="?/remove" use:enhance>
+						<input type="hidden" name="id" value={order.id} />
+						<button class="grid h-8 w-8 place-items-center rounded-lg text-[#64748B] hover:bg-red-50 hover:text-red-600" type="submit" aria-label="Remove medication">
+							<span class="material-symbols-outlined text-[18px]">delete_outline</span>
+						</button>
+					</form>
+				</div>
 			</div>
 		{:else}
 			<p class="text-sm text-[#64748B]">No medicines typed on this consultation yet.</p>
@@ -104,16 +130,14 @@
 				use:enhance={() => {
 					return async ({ result, update }) => {
 						if (result.type === 'success' && !result.data?.message) {
-							frequency = '';
-							meal = '';
-							medQuery = '';
-							medList = false;
+							blankMedication();
 							open = false;
 						}
 						await update();
 					};
 				}}
 			>
+				{#if editingId}<input type="hidden" name="id" value={editingId} />{/if}
 				<div class="relative">
 					<input
 						class="field"
@@ -132,7 +156,7 @@
 					/>
 					{#if medList && medQuery.trim()}
 						<ul id="medicine-matches" class="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-[#E2E8F0] bg-white shadow-lg" role="listbox">
-							{#each medMatches as med}
+							{#each medMatches as med (med.name)}
 								<li class="border-t border-[#E2E8F0] first:border-t-0">
 									<button
 										class="block w-full px-3 py-2 text-left hover:bg-brand-wash"
@@ -158,7 +182,7 @@
 				<fieldset>
 					<legend class="text-sm font-semibold">How often</legend>
 					<div class="mt-1 grid gap-1 sm:grid-cols-2">
-						{#each frequencyTags as tag}
+						{#each frequencyTags as tag (tag)}
 							<label class="flex items-center gap-2 text-sm">
 								<input
 									name="frequency"
@@ -175,14 +199,17 @@
 				<fieldset>
 					<legend class="text-sm font-semibold">With meals</legend>
 					<div class="mt-1 grid gap-1 sm:grid-cols-2">
-						{#each mealTags as tag}
+						{#each mealTags as tag (tag)}
 							<label class="flex items-center gap-2 text-sm">
 								<input
 									name="meal"
 									type="checkbox"
 									value={tag}
-									checked={meal === tag}
-									onchange={(event) => (meal = event.currentTarget.checked ? tag : '')}
+									checked={meals.includes(tag)}
+									onchange={(event) => {
+										const picked = event.currentTarget.checked;
+										meals = picked ? [...meals, tag] : meals.filter((item) => item !== tag);
+									}}
 								/>
 								{tag}
 							</label>
@@ -192,14 +219,17 @@
 				<label class="block text-sm font-semibold">
 					Medicine completion date
 					<span class="font-normal text-[#64748B]">optional</span>
-					<input class="field mt-1" name="completes_on" type="date" />
+					<input class="field mt-1" name="completes_on" type="date" bind:value={medicineCompletes} />
 				</label>
 				<label class="block text-sm font-semibold">
 					Prescription completion date
 					<span class="font-normal text-[#64748B]">optional</span>
 					<input class="field mt-1" name="prescription_completes_on" type="date" bind:value={completesOn} />
 				</label>
-				<button class="btn" type="submit">Save medication</button>
+				<div class="flex flex-wrap gap-2 [&>button]:w-auto">
+					<button class="btn" type="submit">Save medication</button>
+					<button class="btn-line" type="button" onclick={() => { blankMedication(); open = false; }}>Cancel</button>
+				</div>
 			</form>
 		{/if}
 	</article>
@@ -207,7 +237,7 @@
 	<article class="card space-y-3">
 		<h2 class="display text-sm font-bold">Photograph of the written prescription</h2>
 		<p class="text-xs text-[#64748B]">Upload a photo instead of typing each medicine.</p>
-		{#each data.consult.photos as photo}
+		{#each data.consult.photos as photo (photo.id)}
 			<div class="flex items-start justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
 				<a href="/files/prescriptions/{photo.id}" target="_blank" rel="noreferrer">
 					<img class="max-h-48 rounded-lg border border-[#E2E8F0] bg-white object-contain" src="/files/prescriptions/{photo.id}" alt={photo.file_name} />

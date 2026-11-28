@@ -4119,6 +4119,80 @@ export async function fileSignedMedication(consultId: number, title: string, com
 	`;
 }
 
+export async function updateConsultMedication(
+	consultId: number,
+	orderId: number,
+	doctorId: number,
+	doctorName: string,
+	title: string,
+	completesOn: string | null,
+	tags: string
+) {
+	const [stored] = await client<
+		{ id: number; kind: string; title: string; patient_id: number; doctor_id: number; status: string }[]
+	>`
+		SELECT o.id, o.kind, o.title, c.patient_id, c.doctor_id, c.status
+		FROM consultation_orders o
+		JOIN consultations c ON c.id = o.consultation_id
+		WHERE o.id = ${orderId} AND o.consultation_id = ${consultId}
+	`;
+	if (!stored || stored.doctor_id !== doctorId) return { error: 'That medication is no longer on this prescription.' as const };
+	const order = await presentChart(stored.patient_id, stored);
+	if (order.kind !== 'medication') return { error: 'That medication is no longer on this prescription.' as const };
+	const previous = order.title;
+	await client`
+		UPDATE consultation_orders
+		SET title = ${await sealText(stored.patient_id, 'title', title)},
+			completes_on = ${completesOn},
+			tags = ${tags ? await sealText(stored.patient_id, 'tags', tags) : null}
+		WHERE id = ${orderId}
+	`;
+	if (previous !== title) {
+		await releaseMedicineUse(doctorId, previous);
+		await recordMedicineUse(doctorId, doctorName, title, '');
+	}
+	if (stored.status === 'signed') await reviseFiledMedication(consultId, previous, title, completesOn, tags);
+	return { saved: true as const };
+}
+
+async function reviseFiledMedication(consultId: number, previousTitle: string, title: string, completesOn: string | null, tags: string) {
+	const [consult] = await client<{ patient_id: number }[]>`
+		SELECT patient_id FROM consultations WHERE id = ${consultId}
+	`;
+	if (!consult) return;
+	const code = await chartCodeForConsult('RX', consultId);
+	if (!code) return;
+	const [rx] = await client<{ id: number }[]>`
+		SELECT id FROM prescriptions WHERE patient_id = ${consult.patient_id} AND code = ${code}
+	`;
+	if (!rx) {
+		await fileSignedMedication(consultId, title, completesOn, tags);
+		return;
+	}
+	const items = await presentChart(
+		consult.patient_id,
+		await client<{ id: number; name: string }[]>`
+			SELECT id, name FROM prescription_items WHERE prescription_id = ${rx.id} ORDER BY id DESC
+		`
+	);
+	const item = items.find((row) => row.name === previousTitle);
+	if (!item) {
+		await fileSignedMedication(consultId, title, completesOn, tags);
+		return;
+	}
+	const marks = tagsFrom(tags);
+	const sig = [marks.frequency, marks.meal].filter(Boolean).join('. ');
+	await client`
+		UPDATE prescription_items
+		SET name = ${await sealText(consult.patient_id, 'name', title)},
+			sig = ${await sealText(consult.patient_id, 'sig', sig)},
+			frequency = ${await sealText(consult.patient_id, 'frequency', marks.frequency || null)},
+			schedule_detail = ${await sealText(consult.patient_id, 'schedule_detail', marks.meal || null)},
+			completes_on = ${completesOn}
+		WHERE id = ${item.id}
+	`;
+}
+
 async function pruneFiledPrescription(consultId: number) {
 	const [consult] = await client<{ patient_id: number }[]>`
 		SELECT patient_id FROM consultations WHERE id = ${consultId}
