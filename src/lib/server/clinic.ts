@@ -749,6 +749,18 @@ function accountConflict(rows: IdentityChart[], nic: string, passport: string) {
 	return 'That NIC or passport already belongs to an account. Search for the patient and ask for access.';
 }
 
+function registrationConflict(rows: IdentityChart[], nic: string, passport: string) {
+	const taken = rows.find((row) => row.user_id);
+	if (!taken) return null;
+	if (identityIndex(nic) && taken.nic === identityIndex(nic)) {
+		return 'An account already uses that NIC. Sign in instead.';
+	}
+	if (identityIndex(passport) && taken.passport === identityIndex(passport)) {
+		return 'An account already uses that passport number. Sign in instead.';
+	}
+	return 'An account already uses that NIC or passport. Sign in instead.';
+}
+
 async function patientById(id: number) {
 	const [patient] = await client<PatientRow[]>`SELECT * FROM patients WHERE id = ${id}`;
 	return patient ? presentChart(patient.id, patient) : null;
@@ -991,8 +1003,83 @@ export async function registerPatient(input: {
 	sex: string;
 	dob: string;
 	phone: string;
+	nic: string;
+	passport: string;
 }) {
 	await ensureOptionalDob();
+	const nic = input.nic.trim();
+	const passport = input.passport.trim();
+	const identity = /^[A-Za-z0-9][A-Za-z0-9\s-]{4,31}$/;
+	if (!nic && !passport) return { error: 'Enter a NIC or a passport number.' as const };
+	if (nic && !identity.test(nic)) return { error: 'Enter a NIC using letters and numbers.' as const };
+	if (passport && !identity.test(passport)) return { error: 'Enter a passport number using letters and numbers.' as const };
+	const matches = await chartsForIdentity(nic, passport);
+	const blocked = registrationConflict(matches, nic, passport);
+	if (blocked) return { error: blocked };
+	const unsigned = matches.filter((row) => !row.user_id);
+	if (unsigned.length) {
+		let primaryId = unsigned[0].id;
+		if (unsigned.length > 1) {
+			const ids = unsigned.map((row) => row.id);
+			const [primary] = await client<{ id: number }[]>`
+				SELECT p.id
+				FROM patients p
+				WHERE p.id = ANY(${ids})
+				ORDER BY (SELECT COUNT(*) FROM consultations c WHERE c.patient_id = p.id) DESC, p.id
+				LIMIT 1
+			`;
+			if (!primary) return { error: 'That chart could not be opened.' as const };
+			primaryId = primary.id;
+			await ensureMedicalCertificateStore();
+		}
+		const dropped: number[] = [];
+		try {
+			const userId = await client.begin(async (sql) => {
+				const [user] = await sql<{ id: number }[]>`
+					INSERT INTO users (email, password_hash, role, name)
+					VALUES (${input.email}, ${input.passwordHash}, 'patient', 'Patient')
+					RETURNING id
+				`;
+				for (const row of unsigned) {
+					if (row.id !== primaryId) await mergeUnsignedChart(sql, primaryId, row.id, dropped);
+				}
+				const [current] = await sql<PatientRow[]>`SELECT * FROM patients WHERE id = ${primaryId}`;
+				const open = current ? await presentChart(primaryId, current) : null;
+				const nextNic = nic || open?.nic || '';
+				const nextPassport = passport || open?.passport || '';
+				const [claimed] = await sql<{ id: number }[]>`
+					UPDATE patients
+					SET user_id = ${user.id},
+						invite_token = NULL,
+						first_name = ${await sealText(primaryId, 'first_name', input.firstName)},
+						last_name = ${await sealText(primaryId, 'last_name', input.lastName)},
+						other_names = ${await sealText(primaryId, 'other_names', input.otherNames || null)},
+						dob = ${await sealText(primaryId, 'dob', input.dob || null)},
+						sex = ${await sealText(primaryId, 'sex', input.sex)},
+						phone = ${await sealText(primaryId, 'phone', input.phone || null)},
+						nic = ${await sealText(primaryId, 'nic', nextNic || null)},
+						nic_bidx = ${identityIndex(nextNic)},
+						passport = ${await sealText(primaryId, 'passport', nextPassport || null)},
+						passport_bidx = ${identityIndex(nextPassport)},
+						concierge_note = ${await sealText(primaryId, 'concierge_note', 'Registered from the patient portal.')}
+					WHERE id = ${primaryId} AND user_id IS NULL
+					RETURNING id
+				`;
+				if (!claimed) throw new Error('signup-used');
+				await sql`DELETE FROM signup_invites WHERE patient_id = ${primaryId}`;
+				return user.id as number;
+			});
+			for (const id of dropped) await discardDek(id);
+			return { userId, joined: true as const };
+		} catch (error) {
+			if (error instanceof Error && error.message === 'signup-used') {
+				return { error: 'An account already uses that NIC or passport. Sign in instead.' as const };
+			}
+			const message = duplicateIdentity(error);
+			if (message) return { error: message };
+			throw error;
+		}
+	}
 	const recordToken = randomBytes(24).toString('hex');
 	try {
 		return await client.begin(async (sql) => {
@@ -1003,7 +1090,7 @@ export async function registerPatient(input: {
 			`;
 			const [patient] = await sql<{ id: number }[]>`
 				INSERT INTO patients (
-					user_id, pid, record_token, first_name, last_name, other_names, dob, sex, phone, concierge_note
+					user_id, pid, record_token, first_name, last_name, other_names, dob, sex, phone, nic, passport, concierge_note
 				)
 				VALUES (
 					${user.id},
@@ -1019,6 +1106,8 @@ export async function registerPatient(input: {
 					${input.dob || null},
 					${input.sex},
 					${input.phone || null},
+					${nic || null},
+					${passport || null},
 					'Registered from the patient portal.'
 				)
 				RETURNING id
@@ -1031,18 +1120,21 @@ export async function registerPatient(input: {
 					dob = ${await sealText(patient.id, 'dob', input.dob || null)},
 					sex = ${await sealText(patient.id, 'sex', input.sex)},
 					phone = ${await sealText(patient.id, 'phone', input.phone || null)},
+					nic = ${await sealText(patient.id, 'nic', nic || null)},
+					nic_bidx = ${identityIndex(nic)},
+					passport = ${await sealText(patient.id, 'passport', passport || null)},
+					passport_bidx = ${identityIndex(passport)},
 					concierge_note = ${await sealText(patient.id, 'concierge_note', 'Registered from the patient portal.')},
 					allergies = ${JSON.stringify(await sealText(patient.id, 'allergies', '[]'))}::jsonb,
 					conditions = ${JSON.stringify(await sealText(patient.id, 'conditions', '[]'))}::jsonb,
 					surgeries = ${JSON.stringify(await sealText(patient.id, 'surgeries', '[]'))}::jsonb
 				WHERE id = ${patient.id}
 			`;
-			return { userId: user.id as number };
+			return { userId: user.id as number, joined: false as const };
 		});
 	} catch (error) {
-		if (error && typeof error === 'object' && 'code' in error && error.code === '23505') {
-			return { error: 'An account already uses that email.' };
-		}
+		const message = duplicateIdentity(error);
+		if (message) return { error: message };
 		throw error;
 	}
 }
