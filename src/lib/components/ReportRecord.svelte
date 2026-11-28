@@ -49,7 +49,7 @@
 		<p><span class="text-[#64748B]">What you reported</span><br />{reportKindLabel(report.kind) || '—'}</p>
 		{#if modules.range}
 			<p><span class="text-[#64748B]">Started</span><br />{formatDate(report.occurred_on)}</p>
-			<p><span class="text-[#64748B]">Ended</span><br />{report.ended_on ? formatDate(report.ended_on) : report.ongoing ? 'Still going on' : '—'}</p>
+			<p><span class="text-[#64748B]">Until when</span><br />{report.ended_on ? formatDate(report.ended_on) : report.ongoing ? 'Still going on' : '—'}</p>
 		{:else}
 			<p><span class="text-[#64748B]">When it happened</span><br />{formatDate(report.occurred_on)}</p>
 		{/if}

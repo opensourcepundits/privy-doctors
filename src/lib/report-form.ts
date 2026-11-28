@@ -48,7 +48,7 @@ export function reportKindLabel(value: string | null | undefined) {
 
 export function reportShows(kind: string | null | undefined, legacy = false) {
 	return {
-		range: kind === 'treatment',
+		range: kind === 'treatment' || kind === 'medicine',
 		symptom: kind === 'symptom' || (legacy && !kind)
 	};
 }
@@ -85,8 +85,12 @@ function packMeds(meds: MedEntry[]) {
 	return meds.length ? JSON.stringify(meds) : '';
 }
 
+function calendarDate(value: string) {
+	return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00`));
+}
+
 function pastDate(value: string) {
-	return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00`)) && value <= isoDate(new Date());
+	return calendarDate(value) && value <= isoDate(new Date());
 }
 
 function readMeds(data: FormData): { meds: MedEntry[]; message: string } {
@@ -139,10 +143,14 @@ export function readSelfReport(data: FormData) {
 		return { ...entered, message: modules.range ? 'Choose a start date of today or earlier.' : 'Choose today or an earlier day.' };
 	}
 	let storedEnded = '';
-	if (modules.range && !ongoing) {
-		if (!pastDate(endedOn)) return { ...entered, message: 'Choose an end date of today or earlier.' };
-		if (endedOn < occurredOn) return { ...entered, message: 'End the treatment on or after the day it started.' };
-		storedEnded = endedOn;
+	if (modules.range) {
+		if (endedOn) {
+			if (!calendarDate(endedOn)) return { ...entered, message: 'Choose a valid day for until when.' };
+			if (endedOn < occurredOn) return { ...entered, message: 'Until when has to be on or after the day it started.' };
+			storedEnded = endedOn;
+		} else if (!ongoing) {
+			return { ...entered, message: 'Choose until when.' };
+		}
 	}
 	if (location.length > 160) return { ...entered, message: 'Use a shorter location.' };
 	if (modules.symptom && duration.length > 80) return { ...entered, message: 'Use a shorter length.' };
