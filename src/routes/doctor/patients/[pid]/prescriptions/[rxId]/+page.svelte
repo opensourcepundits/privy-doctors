@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Badge from '#lib/components/Badge.svelte';
 	import DoseMarks from '#lib/components/DoseMarks.svelte';
+	import MedicineNotes from '#lib/components/MedicineNotes.svelte';
 	import Mention from '#lib/components/Mention.svelte';
 	import { formatDate, liveCopy } from '#lib/format';
 	import type { PageProps } from './$types';
@@ -27,13 +28,13 @@
 		<p class="mt-2">{order.facility}</p>
 		{#if order.course_label}<p class="mt-2 text-[#64748B]">{liveCopy(order.course_label)}</p>{/if}
 	</article>
-	{#each order.photos as photo}
+	{#each order.photos as photo (photo.id)}
 		<a class="card block overflow-hidden" href="/files/prescriptions/{photo.id}" target="_blank" rel="noreferrer">
 			<img class="max-h-80 w-full object-contain" src="/files/prescriptions/{photo.id}" alt={photo.file_name} />
 			<p class="mt-2 text-xs text-[#64748B]">{photo.file_name}</p>
 		</a>
 	{/each}
-	{#each order.items as item}
+	{#each order.items as item (item.id)}
 		<article class="card">
 			<h2 class="font-semibold">{item.name} {item.strength}</h2>
 			<p class="text-sm text-[#64748B]">{item.form} · {item.frequency}</p>
@@ -41,6 +42,7 @@
 			<p class="mt-2 text-sm">{item.sig}</p>
 			<p class="mt-2 text-xs text-[#64748B]">Dispense {item.quantity ?? '—'} · {item.supply_label} · {item.refills}</p>
 			{#if item.completes_on}<p class="mt-1 text-xs text-[#64748B]">Completes {formatDate(item.completes_on)}</p>{/if}
+			<MedicineNotes itemId={item.id} notes={item.notes} earlier={item.earlier} />
 		</article>
 	{/each}
 	{#if form?.sent}

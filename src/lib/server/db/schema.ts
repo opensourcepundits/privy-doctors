@@ -137,6 +137,14 @@ export const medicines = pgTable('medicines', {
 	doctors: jsonb('doctors').notNull()
 });
 
+export const prescriptionItemNotes = pgTable('prescription_item_notes', {
+	id: serial('id').primaryKey(),
+	patientId: integer('patient_id').notNull(),
+	prescriptionItemId: integer('prescription_item_id').notNull(),
+	body: text('body').notNull(),
+	createdAt: timestamp('created_at').notNull()
+});
+
 export const prescriptionItems = pgTable('prescription_items', {
 	id: serial('id').primaryKey(),
 	prescriptionId: integer('prescription_id').notNull(),

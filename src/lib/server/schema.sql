@@ -555,6 +555,23 @@ WHERE kind = 'diagnostic' AND status IN ('Routine', 'Urgent', 'STAT');
 ALTER TABLE imaging_studies ADD COLUMN IF NOT EXISTS added_by_patient_id int REFERENCES patients(id);
 ALTER TABLE imaging_studies ADD COLUMN IF NOT EXISTS added_file_type text;
 
+-- Notes a patient leaves on one medicine or treatment line of a prescription,
+-- kept for the patient and their doctors. Examples: "Made me drowsy",
+-- "Had an allergic reaction to this", "Was not effective".
+CREATE TABLE IF NOT EXISTS prescription_item_notes (
+  id serial PRIMARY KEY,
+  patient_id int NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  prescription_item_id int NOT NULL REFERENCES prescription_items(id) ON DELETE CASCADE,
+  body text NOT NULL,
+  created_at timestamp NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS prescription_item_notes_item_idx
+  ON prescription_item_notes (prescription_item_id);
+
+CREATE INDEX IF NOT EXISTS prescription_item_notes_patient_idx
+  ON prescription_item_notes (patient_id, created_at);
+
 CREATE TABLE IF NOT EXISTS patient_trustees (
   id serial PRIMARY KEY,
   patient_id int NOT NULL REFERENCES patients(id) ON DELETE CASCADE,

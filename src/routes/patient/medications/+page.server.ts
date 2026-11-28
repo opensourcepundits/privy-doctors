@@ -1,5 +1,5 @@
-import { error, redirect } from '@sveltejs/kit';
-import { actingPatient, addOtc, doseLogsFor, prescriptionsFor, takeDose } from '#lib/server/clinic';
+import { error, fail, redirect } from '@sveltejs/kit';
+import { actingPatient, addOtc, addPrescriptionItemNote, doseLogsFor, prescriptionsFor, removePrescriptionItemNote, takeDose } from '#lib/server/clinic';
 
 export async function load({ parent }) {
 	const { patient } = await parent();
@@ -26,5 +26,24 @@ export const actions = {
 		if (!name) return { message: 'Name the supplement.' };
 		await addOtc(patient.id, name, detail);
 		redirect(303, '/patient/medications?notice=Supplement saved to your record');
+	},
+	note: async ({ request, locals }) => {
+		if (!locals.user) error(401, 'Sign in required');
+		const patient = await actingPatient(locals.user);
+		if (!patient) error(404, 'Patient not found');
+		const data = await request.formData();
+		const item = Number(data.get('item'));
+		const result = await addPrescriptionItemNote(patient.id, item, String(data.get('body') ?? ''));
+		if ('error' in result) return fail(400, { noteMessage: result.error, noteItem: item });
+		return { noted: true };
+	},
+	removeNote: async ({ request, locals }) => {
+		if (!locals.user) error(401, 'Sign in required');
+		const patient = await actingPatient(locals.user);
+		if (!patient) error(404, 'Patient not found');
+		const data = await request.formData();
+		const result = await removePrescriptionItemNote(patient.id, Number(data.get('id')));
+		if ('error' in result) return fail(400, { noteMessage: result.error });
+		return { removed: true };
 	}
 };
