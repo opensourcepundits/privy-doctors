@@ -79,6 +79,11 @@
 			Started
 			<input class="field mt-1" id="occurred-on" name="occurred_on" type="date" required max={today} bind:value={occurredOn} />
 		</label>
+		<label class="block text-sm font-semibold" for="ended-on">
+			Until when
+			<input class="field mt-1" id="ended-on" name="ended_on" type="date" required={!ongoing} min={occurredOn} bind:value={endedOn} />
+			<span class="mt-1 block text-xs font-normal text-[#64748B]">The last day you are taking it. This can be a future day.</span>
+		</label>
 	{:else}
 		<label class="block text-sm font-semibold" for="occurred-on">
 			When it happened
@@ -89,12 +94,6 @@
 		<input type="checkbox" name="ongoing" value="yes" bind:checked={ongoing} />
 		It is still going on
 	</label>
-	{#if modules.range && !ongoing}
-		<label class="block text-sm font-semibold" for="ended-on">
-			Ended
-			<input class="field mt-1" id="ended-on" name="ended_on" type="date" required min={occurredOn} max={today} bind:value={endedOn} />
-		</label>
-	{/if}
 	<label class="block text-sm font-semibold" for="location">
 		Where it happened
 		<input class="field mt-1" id="location" name="location" maxlength="160" autocomplete="off" bind:value={location} placeholder={kind === 'scan' ? 'Clinic or hospital where the scan was done' : 'Home, clinic, or another place'} />
