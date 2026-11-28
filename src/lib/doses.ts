@@ -156,40 +156,33 @@ function periodFor(clock: Clock, count: number, named: Slot[]) {
 }
 
 function mealCues(text: string): DoseTag[] {
-	if (/with or without|with\/without/.test(text)) {
-		return [
-			{ icon: 'restaurant', label: 'With food' },
-			{ icon: 'no_meals', label: 'Or without' }
-		];
+	const tags: DoseTag[] = [];
+	const add = (tag: DoseTag) => {
+		if (!tags.some((existing) => existing.label === tag.label)) tags.push(tag);
+	};
+	const orWithout = /with or without|with\/without/.test(text);
+	if (orWithout) {
+		add({ icon: 'restaurant', label: 'With food' });
+		add({ icon: 'no_meals', label: 'Or without' });
 	}
-	if (/without food|empty stomach|on an empty/.test(text)) {
-		return [{ icon: 'no_meals', label: 'Without food' }];
-	}
-	if (/before eating|before\b.{0,40}\bmeal|30 minutes before/.test(text)) {
-		return [{ icon: 'timer', label: 'Before eating' }];
-	}
+	if (!orWithout && /without food|empty stomach|on an empty/.test(text)) add({ icon: 'no_meals', label: 'Without food' });
+	if (/before eating|before\b.{0,40}\bmeal|30 minutes before/.test(text)) add({ icon: 'timer', label: 'Before eating' });
 	if (/\bwith breakfast\b/.test(text)) {
-		return [
-			{ icon: 'restaurant', label: 'With food' },
-			{ icon: 'breakfast_dining', label: 'Breakfast' }
-		];
+		add({ icon: 'restaurant', label: 'With food' });
+		add({ icon: 'breakfast_dining', label: 'Breakfast' });
 	}
 	if (/\bwith lunch\b/.test(text)) {
-		return [
-			{ icon: 'restaurant', label: 'With food' },
-			{ icon: 'lunch_dining', label: 'Lunch' }
-		];
+		add({ icon: 'restaurant', label: 'With food' });
+		add({ icon: 'lunch_dining', label: 'Lunch' });
 	}
 	if (/\bwith dinner\b/.test(text)) {
-		return [
-			{ icon: 'restaurant', label: 'With food' },
-			{ icon: 'dinner_dining', label: 'Dinner' }
-		];
+		add({ icon: 'restaurant', label: 'With food' });
+		add({ icon: 'dinner_dining', label: 'Dinner' });
 	}
-	if (/\bwith food\b/.test(text)) return [{ icon: 'restaurant', label: 'With food' }];
-	if (/with meals|with a meal|at meals/.test(text)) return [{ icon: 'restaurant', label: 'With a meal' }];
-	if (/\bbedtime\b|\bat night\b/.test(text)) return [{ icon: 'bedtime', label: 'Bedtime' }];
-	return [];
+	if (/\bwith food\b/.test(text)) add({ icon: 'restaurant', label: 'With food' });
+	if (/with meals|with a meal|at meals/.test(text)) add({ icon: 'restaurant', label: 'With a meal' });
+	if (/\bbedtime\b|\bat night\b/.test(text)) add({ icon: 'bedtime', label: 'Bedtime' });
+	return tags;
 }
 
 function frequencyTagsFor(frequency: string, count: number): DoseTag[] {
@@ -243,14 +236,26 @@ function stopsFor(item: DoseSource) {
 		.slice(0, count);
 }
 
+export function medicineTags(chosen: string[]) {
+	const frequency = frequencyTags.find((label) => chosen.includes(label)) ?? '';
+	const meals = mealTags.filter((label) => chosen.includes(label));
+	return {
+		frequency,
+		meals,
+		text: [frequency, ...meals].filter(Boolean).join(' · ')
+	};
+}
+
 export function tagsFrom(value: string | null | undefined) {
 	const chosen = String(value ?? '')
 		.split(' · ')
 		.map((part) => part.trim())
 		.filter(Boolean);
+	const parsed = medicineTags(chosen);
 	return {
-		frequency: frequencyTags.find((label) => chosen.includes(label)) ?? '',
-		meal: mealTags.find((label) => chosen.includes(label)) ?? ''
+		frequency: parsed.frequency,
+		meals: parsed.meals,
+		meal: parsed.meals.join(' · ')
 	};
 }
 

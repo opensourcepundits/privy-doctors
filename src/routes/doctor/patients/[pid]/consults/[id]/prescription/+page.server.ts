@@ -1,5 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
-import { frequencyTags, mealTags } from '#lib/doses';
+import { medicineTags } from '#lib/doses';
 import {
 	addConsultOrder,
 	addPrescriptionPhoto,
@@ -9,7 +9,8 @@ import {
 	recordMedicineUse,
 	removeConsultOrder,
 	removePrescriptionPhoto,
-	setFiledCompletion
+	setFiledCompletion,
+	updateConsultMedication
 } from '#lib/server/clinic';
 import { requireChart } from '#lib/server/guard';
 import { acceptPrescriptionPhoto } from '#lib/server/uploads';
@@ -51,11 +52,13 @@ export const actions = {
 		const prescriptionCompletes = completionDate(data.get('prescription_completes_on'));
 		if (prescriptionCompletes === false) return { message: 'Enter a valid completion date for the prescription.' };
 		if (prescriptionCompletes) await setFiledCompletion(consult.id, prescriptionCompletes);
-		const chosen = [...data.getAll('frequency'), ...data.getAll('meal')].map(String);
-		const tags = [...frequencyTags, ...mealTags].filter((label) => chosen.includes(label));
-		const frequency = tags.find((label) => (frequencyTags as readonly string[]).includes(label));
-		const meal = tags.find((label) => (mealTags as readonly string[]).includes(label));
-		const tagText = [frequency, meal].filter(Boolean).join(' · ');
+		const tagText = medicineTags([...data.getAll('frequency'), ...data.getAll('meal')].map(String)).text;
+		const orderId = Number(data.get('id'));
+		if (orderId) {
+			const result = await updateConsultMedication(consult.id, orderId, doctor.id, doctor.name, title, completes, tagText);
+			if ('error' in result) return { message: result.error };
+			return { saved: true };
+		}
 		await addConsultOrder(consult.id, 'medication', title, '', '', completes, tagText);
 		await recordMedicineUse(doctor.id, doctor.name, title, '');
 		await fileSignedMedication(consult.id, title, completes, tagText);

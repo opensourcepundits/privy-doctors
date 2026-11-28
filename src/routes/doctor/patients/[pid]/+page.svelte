@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import SignupLink from '#lib/components/SignupLink.svelte';
 	import TaskChecklist from '#lib/components/TaskChecklist.svelte';
@@ -10,10 +11,18 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	const visibleUrl = $derived(page.shallow?.url ?? page.url);
 	const tab = $derived.by(() => {
-		const requested = page.url.searchParams.get('tab');
+		const requested = visibleUrl.searchParams.get('tab');
 		return requested === 'checkups' ? 'consults' : (requested ?? 'timeline');
 	});
+
+	function selectTab(event: MouseEvent & { currentTarget: HTMLAnchorElement }) {
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+		event.preventDefault();
+		const next = new URL(event.currentTarget.href);
+		goto(`${next.pathname}${next.search}${next.hash}`, { shallow: true, replace: true });
+	}
 	const tabs = [
 		['timeline', 'Timeline'],
 		['consults', 'Consults'],
@@ -170,7 +179,10 @@
 	{#each tabs as [id, label] (id)}
 		<a
 			class="shrink-0 rounded-full px-3 py-2 text-sm font-semibold {tab === id ? 'bg-brand text-white' : 'bg-white text-[#64748B]'}"
-			href="?tab={id}">{label}</a>
+			href="?tab={id}"
+			aria-current={tab === id ? 'page' : undefined}
+			data-sveltekit-preload-data="off"
+			onclick={selectTab}>{label}</a>
 	{/each}
 </nav>
 

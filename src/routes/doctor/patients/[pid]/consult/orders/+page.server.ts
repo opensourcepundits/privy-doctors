@@ -1,8 +1,8 @@
 import { redirect } from '@sveltejs/kit';
-import { frequencyTags, mealTags } from '#lib/doses';
+import { medicineTags } from '#lib/doses';
 import { liveDay, restDays } from '#lib/format';
 import { priorities, priorityOf } from '#lib/priority';
-import { addConsultOrder, addPrescriptionPhoto, addReferral, consultCertificate, draftConsult, finalizeConsult, giveVaccination, medicinesCatalog, orderVaccination, prescriptionPhotos, recordMedicineUse, referralDoctors, removeConsultCertificate, removeConsultOrder, removePrescriptionPhoto, saveConsultCertificate, setConsultCompletion, vaccinationsForConsult } from '#lib/server/clinic';
+import { addConsultOrder, addPrescriptionPhoto, addReferral, consultCertificate, draftConsult, finalizeConsult, giveVaccination, medicinesCatalog, orderVaccination, prescriptionPhotos, recordMedicineUse, referralDoctors, removeConsultCertificate, removeConsultOrder, removePrescriptionPhoto, saveConsultCertificate, setConsultCompletion, updateConsultMedication, vaccinationsForConsult } from '#lib/server/clinic';
 import { requireChart } from '#lib/server/guard';
 import { acceptPrescriptionPhoto, optionalImage } from '#lib/server/uploads';
 
@@ -123,11 +123,14 @@ export const actions = {
 		if (!title) return { message: 'Name the medication.' };
 		const completes = completionDate(data.get('completes_on'));
 		if (completes === false) return { message: 'Enter a valid completion date for this medicine.' };
-		const chosen = [...data.getAll('frequency'), ...data.getAll('meal')].map(String);
-		const tags = [...frequencyTags, ...mealTags].filter((label) => chosen.includes(label));
-		const frequency = tags.find((label) => (frequencyTags as readonly string[]).includes(label));
-		const meal = tags.find((label) => (mealTags as readonly string[]).includes(label));
-		await addConsultOrder(consult.id, 'medication', title, '', '', completes, [frequency, meal].filter(Boolean).join(' · '));
+		const tagText = medicineTags([...data.getAll('frequency'), ...data.getAll('meal')].map(String)).text;
+		const orderId = Number(data.get('id'));
+		if (orderId) {
+			const result = await updateConsultMedication(consult.id, orderId, doctor.id, doctor.name, title, completes, tagText);
+			if ('error' in result) return { message: result.error };
+			return { saved: true };
+		}
+		await addConsultOrder(consult.id, 'medication', title, '', '', completes, tagText);
 		await recordMedicineUse(doctor.id, doctor.name, title, '');
 		return { saved: true };
 	},
