@@ -1,5 +1,6 @@
 <script lang="ts">
 	import DoseMarks from '#lib/components/DoseMarks.svelte';
+	import MedicineNotes from '#lib/components/MedicineNotes.svelte';
 	import Mention from '#lib/components/Mention.svelte';
 	import { formatDate, formatTime, isoDate, liveCopy, restDays } from '#lib/format';
 	import { priorityClass, priorityOf } from '#lib/priority';
@@ -113,7 +114,7 @@
 		<p class="kicker">Entries</p>
 		{#if record.entries.length}
 			<ul class="mt-3 space-y-2">
-				{#each record.entries as entry}
+				{#each record.entries as entry (entry.id)}
 					<li class="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
 						<p class="text-[11px] font-semibold tracking-wide text-[#64748B] uppercase">{entry.kind}</p>
 						<p class="font-semibold">{entry.label}</p>
@@ -130,7 +131,7 @@
 		<p class="kicker">Prescriptions</p>
 		{#if record.prescriptions.length}
 			<ul class="mt-3 space-y-3">
-				{#each record.prescriptions as order}
+				{#each record.prescriptions as order (order.id)}
 					<li class="rounded-xl border border-[#E2E8F0] p-3">
 						<div class="flex items-start justify-between gap-3">
 							<div>
@@ -145,7 +146,7 @@
 						{#if order.facility}<p class="text-sm text-[#64748B]">{order.facility}</p>{/if}
 						{#if order.course_label}<p class="mt-1 text-sm">{liveCopy(order.course_label)}</p>{/if}
 						<ul class="mt-2 space-y-2">
-							{#each order.items as item}
+							{#each order.items as item (item.id)}
 								<li class="text-sm">
 									<p class="font-semibold">{item.name}{item.strength ? ` ${item.strength}` : ''}</p>
 									<p class="text-[#64748B]">{[item.form, item.route, item.frequency].filter(Boolean).join(' · ')}</p>
@@ -154,6 +155,7 @@
 									<p class="text-xs text-[#64748B]">
 										{[item.quantity != null ? `Dispense ${item.quantity}` : '', item.supply_label, item.refills, item.completes_on ? `Completes ${formatDate(item.completes_on)}` : ''].filter(Boolean).join(' · ')}
 									</p>
+									<MedicineNotes itemId={item.id} notes={item.notes} earlier={item.earlier} />
 								</li>
 							{/each}
 						</ul>
@@ -162,7 +164,7 @@
 			</ul>
 		{:else if medicines.length}
 			<ul class="mt-3 space-y-2">
-				{#each medicines as order}
+				{#each medicines as order (order.id)}
 					<li class="rounded-xl border border-[#E2E8F0] p-3 text-sm">
 						<p class="font-semibold">{order.title}</p>
 						{#if order.detail}<p>{order.detail}</p>{/if}
@@ -176,7 +178,7 @@
 		{/if}
 		{#if record.photos.length}
 			<ul class="mt-3 space-y-2">
-				{#each record.photos as photo}
+				{#each record.photos as photo (photo.id)}
 					<li>
 						<a class="block overflow-hidden rounded-xl border border-[#E2E8F0]" href="/files/prescriptions/{photo.id}" target="_blank" rel="noreferrer">
 							<img class="max-h-64 w-full bg-white object-contain" src="/files/prescriptions/{photo.id}" alt={photo.file_name} />
@@ -192,7 +194,7 @@
 		<article class="card">
 			<p class="kicker">Medical certificate</p>
 			<ul class="mt-3 space-y-3">
-				{#each record.certificates as certificate}
+				{#each record.certificates as certificate (certificate.id)}
 					{@const days = restDays(isoDate(certificate.rest_from), isoDate(certificate.rest_until))}
 					<li class="rounded-xl border border-[#E2E8F0] p-3 text-sm">
 						<p class="font-semibold">{certificate.code || 'Draft certificate'}</p>
@@ -224,7 +226,7 @@
 		<p class="kicker">Referrals</p>
 		{#if record.referrals.length}
 			<ul class="mt-3 space-y-2">
-				{#each record.referrals as referral}
+				{#each record.referrals as referral (referral.id)}
 					<li class="rounded-xl border border-[#E2E8F0] p-3 text-sm">
 						<p class="font-semibold"><Mention text={referral.from_name} /> to <Mention text={referral.to_name} /></p>
 						<p class="text-[#64748B]">{referral.to_specialty}{#if referral.to_credentials} · {referral.to_credentials}{/if}</p>
@@ -235,7 +237,7 @@
 			</ul>
 		{:else if referralOrders.length}
 			<ul class="mt-3 space-y-2">
-				{#each referralOrders as order}
+				{#each referralOrders as order (order.id)}
 					<li class="rounded-xl border border-[#E2E8F0] p-3 text-sm">
 						<p class="font-semibold">{order.title}</p>
 						{#if order.detail}<p>{order.detail}</p>{/if}
@@ -252,7 +254,7 @@
 		<article class="card">
 			<p class="kicker">Vaccinations</p>
 			<ul class="mt-3 space-y-2">
-				{#each vaccines as order}
+				{#each vaccines as order (order.id)}
 					<li class="text-sm">
 						<p class="font-semibold">{order.title}</p>
 						{#if order.detail}<p>{order.detail}</p>{/if}
@@ -267,7 +269,7 @@
 		<article class="card">
 			<p class="kicker">Tests ordered</p>
 			<ul class="mt-3 space-y-2">
-				{#each tests as order}
+				{#each tests as order (order.id)}
 					<li class="text-sm">
 						<p class="font-semibold">{order.title}</p>
 						{#if priorityOf(order.detail)}
@@ -285,7 +287,7 @@
 		<article class="card">
 			<p class="kicker">Patient tasks</p>
 			<ul class="mt-3 space-y-2">
-				{#each record.tasks as task}
+				{#each record.tasks as task (task.id)}
 					<li class="text-sm">
 						<p class="font-semibold">{task.title}</p>
 						<p class="text-xs text-[#64748B] uppercase">{task.status}</p>

@@ -766,6 +766,7 @@ async function mergeUnsignedChart(sql: ClinicSql, keepId: number, dropId: number
 	await sql`UPDATE encounters SET patient_id = ${keepId} WHERE patient_id = ${dropId}`;
 	await sql`UPDATE vitals SET patient_id = ${keepId} WHERE patient_id = ${dropId}`;
 	await sql`UPDATE prescriptions SET patient_id = ${keepId} WHERE patient_id = ${dropId}`;
+	await sql`UPDATE prescription_item_notes SET patient_id = ${keepId} WHERE patient_id = ${dropId}`;
 	await sql`UPDATE dose_logs SET patient_id = ${keepId} WHERE patient_id = ${dropId}`;
 	await sql`UPDATE labs SET patient_id = ${keepId} WHERE patient_id = ${dropId}`;
 	await sql`UPDATE imaging_studies SET patient_id = ${keepId} WHERE patient_id = ${dropId}`;
@@ -1442,6 +1443,82 @@ export type VisitRecord = {
 	referrals: VisitReferral[];
 };
 
+type MedicineNoteRow = {
+	id: number;
+	prescription_item_id: number;
+	body: string;
+	created_at: Date | string;
+};
+
+type MedicineNote = {
+	id: number;
+	body: string;
+	created_at: Date | string;
+};
+
+type EarlierMedicineNote = MedicineNote & { code: string; itemId: number };
+
+function medicineKey(name: unknown) {
+	return typeof name === 'string' ? name.trim().toLowerCase() : '';
+}
+
+function notesForItem(itemId: unknown, notes: MedicineNoteRow[]): MedicineNote[] {
+	const id = Number(itemId);
+	return notes
+		.filter((note) => note.prescription_item_id === id)
+		.map(({ id: noteId, body, created_at }) => ({ id: noteId, body, created_at }));
+}
+
+async function medicineNoteRows(patientId: number) {
+	return client<MedicineNoteRow[]>`
+		SELECT id, prescription_item_id, body, created_at
+		FROM prescription_item_notes
+		WHERE patient_id = ${patientId}
+		ORDER BY created_at, id
+	`;
+}
+
+function reactionIndex(items: { id: unknown; name: unknown; code: unknown; notes: MedicineNote[] }[]) {
+	const byName = new Map<string, EarlierMedicineNote[]>();
+	for (const item of items) {
+		const key = medicineKey(item.name);
+		if (!key) continue;
+		const list = byName.get(key) ?? [];
+		const code = typeof item.code === 'string' ? item.code : '';
+		for (const note of item.notes) list.push({ ...note, code, itemId: Number(item.id) });
+		byName.set(key, list);
+	}
+	return byName;
+}
+
+function withReactions<T extends { items: { notes: MedicineNote[] }[] }>(orders: T[]) {
+	const byName = reactionIndex(
+		orders.flatMap((order) => {
+			const code = (order as { code?: unknown }).code;
+			return order.items.map((item) => {
+				const row = item as { id?: unknown; name?: unknown; notes: MedicineNote[] };
+				return { id: row.id, name: row.name, code, notes: row.notes };
+			});
+		})
+	);
+	return applyReactions(orders, byName);
+}
+
+function applyReactions<T extends { items: object[] }>(orders: T[], byName: Map<string, EarlierMedicineNote[]>) {
+	return orders.map((order) => ({
+		...order,
+		items: order.items.map((item) => {
+			const row = item as { id?: unknown; name?: unknown };
+			return {
+				...item,
+				earlier: (byName.get(medicineKey(row.name)) ?? [])
+					.filter((note) => note.itemId !== Number(row.id))
+					.map((note) => ({ id: note.id, body: note.body, created_at: note.created_at, code: note.code }))
+			};
+		})
+	}));
+}
+
 export type VisitCertificate = {
 	id: number;
 	code: string | null;
@@ -1468,22 +1545,38 @@ async function prescriptionsOnVisit(patientId: number, day: string, doctorName: 
 	`;
 	if (!rows.length) return [];
 	const ids = rows.map((row) => row.id);
-	const items = await client`
-		SELECT * FROM prescription_items
-		WHERE prescription_id = ANY(${ids})
-		ORDER BY sort_order, id
-	`;
-	const photos = await photosByPatient(patientId);
-	return presentChart(
+	const [items, photos, notes, catalog] = await Promise.all([
+		client`
+			SELECT * FROM prescription_items
+			WHERE prescription_id = ANY(${ids})
+			ORDER BY sort_order, id
+		`,
+		photosByPatient(patientId),
+		medicineNoteRows(patientId),
+		client<{ id: number; name: string; code: string }[]>`
+			SELECT i.id, i.name, p.code
+			FROM prescription_items i
+			JOIN prescriptions p ON p.id = i.prescription_id
+			WHERE p.patient_id = ${patientId}
+		`
+	]);
+	const opened = await presentChart(
 		patientId,
 		rows.map((row) => ({
 			...row,
-			items: items.filter((item) => item.prescription_id === row.id),
+			items: items
+				.filter((item) => item.prescription_id === row.id)
+				.map((item) => ({ ...item, notes: notesForItem(item.id, notes) })),
 			photos: photos
 				.filter((photo) => photo.code === row.code)
 				.map(({ id, file_name, content_type }) => ({ id, file_name, content_type }))
 		}))
 	);
+	const named = await presentChart(
+		patientId,
+		catalog.map((item) => ({ ...item, notes: notesForItem(item.id, notes) }))
+	);
+	return applyReactions(opened, reactionIndex(named));
 }
 
 async function photosByPatient(patientId: number) {
@@ -2189,27 +2282,71 @@ export async function updateSelfReport(
 }
 
 export async function prescriptionsFor(patientId: number) {
-	const rows = await client`
-		SELECT * FROM prescriptions WHERE patient_id = ${patientId} ORDER BY ordered_at DESC
-	`;
-	const items = await client`
-		SELECT i.* FROM prescription_items i
-		JOIN prescriptions p ON p.id = i.prescription_id
-		WHERE p.patient_id = ${patientId}
-		ORDER BY i.sort_order, i.id
-	`;
-	const photos = await photosByPatient(patientId);
-	return presentChart(
+	const [rows, items, photos, notes] = await Promise.all([
+		client`
+			SELECT * FROM prescriptions WHERE patient_id = ${patientId} ORDER BY ordered_at DESC
+		`,
+		client`
+			SELECT i.* FROM prescription_items i
+			JOIN prescriptions p ON p.id = i.prescription_id
+			WHERE p.patient_id = ${patientId}
+			ORDER BY i.sort_order, i.id
+		`,
+		photosByPatient(patientId),
+		medicineNoteRows(patientId)
+	]);
+	const opened = await presentChart(
 		patientId,
 		rows.map((row) =>
 			attach(row, {
-				items: items.filter((item) => item.prescription_id === row.id),
+				items: items
+					.filter((item) => item.prescription_id === row.id)
+					.map((item) => ({ ...item, notes: notesForItem(item.id, notes) })),
 				photos: photos
 					.filter((photo) => photo.code === row.code)
 					.map(({ id, file_name, content_type }) => ({ id, file_name, content_type }))
 			})
 		)
 	);
+	return withReactions(opened);
+}
+
+export async function addPrescriptionItemNote(patientId: number, itemId: number, body: string) {
+	const text = body.trim();
+	if (!text) return { error: 'Write how this medicine or treatment affected you.' as const };
+	if (text.length > 500) return { error: 'Keep the note to 500 characters.' as const };
+	const [owned] = await client<{ id: number }[]>`
+		SELECT i.id
+		FROM prescription_items i
+		JOIN prescriptions p ON p.id = i.prescription_id
+		WHERE i.id = ${itemId} AND p.patient_id = ${patientId}
+	`;
+	if (!owned) return { error: 'That medicine is not on your record.' as const };
+	const existing = await presentChart(
+		patientId,
+		await client<{ body: string }[]>`
+			SELECT body FROM prescription_item_notes
+			WHERE patient_id = ${patientId} AND prescription_item_id = ${itemId}
+		`
+	);
+	if (existing.some((note) => note.body.trim().toLowerCase() === text.toLowerCase())) {
+		return { error: 'That note is already saved on this medicine.' as const };
+	}
+	await client`
+		INSERT INTO prescription_item_notes (patient_id, prescription_item_id, body, created_at)
+		VALUES (${patientId}, ${itemId}, ${await sealText(patientId, 'body', text)}, ${nowLocal().stamp})
+	`;
+	return { saved: true as const };
+}
+
+export async function removePrescriptionItemNote(patientId: number, noteId: number) {
+	const [row] = await client<{ id: number }[]>`
+		DELETE FROM prescription_item_notes
+		WHERE id = ${noteId} AND patient_id = ${patientId}
+		RETURNING id
+	`;
+	if (!row) return { error: 'That note is not on your record.' as const };
+	return { removed: true as const };
 }
 
 export async function prescriptionById(patientId: number, id: number) {

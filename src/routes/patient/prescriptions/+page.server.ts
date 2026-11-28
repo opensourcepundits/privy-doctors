@@ -1,6 +1,32 @@
-import { prescriptionsFor } from '#lib/server/clinic';
+import { error, fail } from '@sveltejs/kit';
+import { actingPatient, addPrescriptionItemNote, prescriptionsFor, removePrescriptionItemNote } from '#lib/server/clinic';
 
 export async function load({ parent }) {
 	const { patient } = await parent();
 	return { prescriptions: await prescriptionsFor(patient.id) };
 }
+
+async function reader(locals: App.Locals) {
+	if (!locals.user) error(401, 'Sign in required');
+	const patient = await actingPatient(locals.user);
+	if (!patient) error(404, 'Patient not found');
+	return patient;
+}
+
+export const actions = {
+	note: async ({ request, locals }) => {
+		const patient = await reader(locals);
+		const data = await request.formData();
+		const item = Number(data.get('item'));
+		const result = await addPrescriptionItemNote(patient.id, item, String(data.get('body') ?? ''));
+		if ('error' in result) return fail(400, { noteMessage: result.error, noteItem: item });
+		return { noted: true };
+	},
+	removeNote: async ({ request, locals }) => {
+		const patient = await reader(locals);
+		const data = await request.formData();
+		const result = await removePrescriptionItemNote(patient.id, Number(data.get('id')));
+		if ('error' in result) return fail(400, { noteMessage: result.error });
+		return { removed: true };
+	}
+};
