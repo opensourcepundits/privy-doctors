@@ -4,7 +4,6 @@
 	import SignupLink from '#lib/components/SignupLink.svelte';
 	import TaskChecklist from '#lib/components/TaskChecklist.svelte';
 	import VaxxList from '#lib/components/VaxxList.svelte';
-	import Skeleton from '#lib/components/Skeleton.svelte';
 	import Timeline from '#lib/components/Timeline.svelte';
 	import { ageLabel, formatDate, toLive } from '#lib/format';
 	import { byRecent, historyEvents, type HistorySlice, type TimelineEvent } from '#lib/history';
