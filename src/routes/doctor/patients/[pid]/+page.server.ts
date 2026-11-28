@@ -2,22 +2,19 @@ import { redirect } from '@sveltejs/kit';
 import { consultationsFor, encountersFor, imagingFor, labsFor, orderLab, prescriptionsFor, selfReportsFor, tasksForPatient, vaccinationsForPatient } from '#lib/server/clinic';
 import { requireChart } from '#lib/server/guard';
 
-export function load({ parent }: { parent: () => Promise<{ patient: { id: number } }> }) {
-	return {
-		chart: parent().then(async ({ patient }) => {
-			const [encounters, prescriptions, imaging, labs, tasks, reports, consultations, vaccinations] = await Promise.all([
-				encountersFor(patient.id),
-				prescriptionsFor(patient.id),
-				imagingFor(patient.id),
-				labsFor(patient.id),
-				tasksForPatient(patient.id),
-				selfReportsFor(patient.id),
-				consultationsFor(patient.id),
-				vaccinationsForPatient(patient.id)
-			]);
-			return { encounters, prescriptions, imaging, labs, tasks, reports, consultations, vaccinations };
-		})
-	};
+export async function load({ parent }: { parent: () => Promise<{ patient: { id: number } }> }) {
+	const { patient } = await parent();
+	const [encounters, prescriptions, imaging, labs, tasks, reports, consultations, vaccinations] = await Promise.all([
+		encountersFor(patient.id),
+		prescriptionsFor(patient.id),
+		imagingFor(patient.id),
+		labsFor(patient.id),
+		tasksForPatient(patient.id),
+		selfReportsFor(patient.id),
+		consultationsFor(patient.id),
+		vaccinationsForPatient(patient.id)
+	]);
+	return { chart: { encounters, prescriptions, imaging, labs, tasks, reports, consultations, vaccinations } };
 }
 
 export const actions = {

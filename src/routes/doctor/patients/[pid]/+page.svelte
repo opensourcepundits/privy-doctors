@@ -4,7 +4,6 @@
 	import SignupLink from '#lib/components/SignupLink.svelte';
 	import TaskChecklist from '#lib/components/TaskChecklist.svelte';
 	import VaxxList from '#lib/components/VaxxList.svelte';
-	import Skeleton from '#lib/components/Skeleton.svelte';
 	import Timeline from '#lib/components/Timeline.svelte';
 	import { ageLabel, formatDate } from '#lib/format';
 	import { historyEvents, type HistorySlice, type TimelineEvent } from '#lib/history';
@@ -32,27 +31,7 @@
 		['tasks', 'Tasks']
 	] as const;
 
-	let chart = $state<null | Awaited<PageProps['data']['chart']>>(null);
-	let chartFailed = $state(false);
-	$effect(() => {
-		let on = true;
-		const pending = data.chart;
-		pending.then(
-			(value) => {
-				if (on) {
-					chart = value;
-					chartFailed = false;
-				}
-			},
-			() => {
-				if (on) chartFailed = true;
-			}
-		);
-		return () => {
-			on = false;
-		};
-	});
-
+	const chart = $derived(data.chart);
 	const links = $derived({
 		lab: (id: number) => `/doctor/patients/${data.patient.pid}/labs/${id}`,
 		image: (id: number) => `/doctor/patients/${data.patient.pid}/imaging/${id}`,
@@ -63,15 +42,14 @@
 		vaccine: () => `/doctor/patients/${data.patient.pid}?tab=tasks`
 	});
 	const source = $derived({
-		encounters: chart?.encounters ?? [],
-		reports: chart?.reports ?? [],
-		labs: chart?.labs ?? [],
-		imaging: chart?.imaging ?? [],
+		encounters: chart.encounters,
+		reports: chart.reports,
+		labs: chart.labs,
+		imaging: chart.imaging,
 		surgeries: data.patient.surgeries,
-		vaccinations: chart?.vaccinations ?? []
+		vaccinations: chart.vaccinations
 	});
 	const sessionEvents = $derived.by(() => {
-		if (!chart) return [];
 		const loaded = chart;
 		const covered = new Set(loaded.encounters.map((visit) => visit.consultation_id).filter(Boolean));
 		return loaded.consultations
@@ -97,7 +75,6 @@
 			});
 	});
 	const chartEvents = $derived.by(() => {
-		if (!chart) return [];
 		const slice: HistorySlice | '' =
 			tab === 'timeline' ? 'all' : tab === 'consults' ? 'consultations' : tab === 'images' ? 'images' : tab === 'labs' ? 'diagnostics' : '';
 		if (!slice) return [];
@@ -109,7 +86,7 @@
 		return events;
 	});
 	const prescriptionEvents = $derived(
-		(chart?.prescriptions ?? []).map((order) => {
+		chart.prescriptions.map((order) => {
 			const date = order.ordered_at instanceof Date ? order.ordered_at : new Date(order.ordered_at);
 			return {
 				at: date.getTime(),
@@ -194,11 +171,7 @@
 	{:else if tab === 'tasks'}
 		<p class="mb-3 max-w-2xl text-sm text-[#64748B]">Tests and vaccinations ordered during a consultation. A test stays here until the patient uploads the PDF. A vaccination is recorded on the card, with an optional photo.</p>
 	{/if}
-	{#if chartFailed}
-		<p class="text-sm text-[#64748B]">The chart could not be loaded.</p>
-	{:else if !chart}
-		<Skeleton count={4} />
-	{:else if tab === 'timeline' || tab === 'consults' || tab === 'images' || tab === 'labs'}
+	{#if tab === 'timeline' || tab === 'consults' || tab === 'images' || tab === 'labs'}
 		<Timeline events={chartEvents} />
 	{:else if tab === 'prescriptions'}
 		<Timeline events={prescriptionEvents} />
