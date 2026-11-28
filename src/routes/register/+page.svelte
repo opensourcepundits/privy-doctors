@@ -34,6 +34,18 @@
 		</select>
 		<label class="block text-sm font-semibold" for="dob">Date of birth</label>
 		<input class="field" id="dob" name="dob" type="date" value={form?.dob ?? ''} />
+		<fieldset class="min-w-0 space-y-3 border-0 p-0">
+			<legend class="text-sm font-semibold">NIC or passport <span class="text-red-600" aria-hidden="true">*</span></legend>
+			<p class="text-xs text-muted" id="identity-hint">Enter at least one. The same number keeps clinic visits on this account.</p>
+			<div>
+				<label class="block text-sm font-semibold" for="nic">NIC</label>
+				<input class="field" id="nic" name="nic" autocomplete="off" maxlength="32" aria-describedby="identity-hint" value={form?.nic ?? ''} placeholder="National identity card" />
+			</div>
+			<div>
+				<label class="block text-sm font-semibold" for="passport">Passport number</label>
+				<input class="field" id="passport" name="passport" autocomplete="off" maxlength="32" aria-describedby="identity-hint" value={form?.passport ?? ''} placeholder="Passport number" />
+			</div>
+		</fieldset>
 		<label class="block text-sm font-semibold" for="phone">Phone</label>
 		<input class="field" id="phone" name="phone" type="tel" autocomplete="tel" value={form?.phone ?? ''} />
 		{#if form?.message}<p class="text-sm text-red-700">{form.message}</p>{/if}
