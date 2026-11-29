@@ -1,7 +1,9 @@
 <script lang="ts">
 	import DoseMarks from '#lib/components/DoseMarks.svelte';
+	import EyesOnly from '#lib/components/EyesOnly.svelte';
 	import MedicineNotes from '#lib/components/MedicineNotes.svelte';
 	import Mention from '#lib/components/Mention.svelte';
+	import { eyesOn } from '#lib/eyes';
 	import { formatDate, formatTime, isoDate, liveCopy, restDays } from '#lib/format';
 	import { priorityClass, priorityOf } from '#lib/priority';
 	import type { VisitRecord } from '#lib/server/clinic';
@@ -12,7 +14,9 @@
 		portal = 'doctor',
 		backHref = '',
 		backLabel = 'Chart',
-		reportHref = ''
+		reportHref = '',
+		privacy = false,
+		privacyBack = ''
 	}: {
 		record: VisitRecord;
 		pid: string;
@@ -20,8 +24,11 @@
 		backHref?: string;
 		backLabel?: string;
 		reportHref?: string;
+		privacy?: boolean;
+		privacyBack?: string;
 	} = $props();
 	const back = $derived(backHref || `/doctor/patients/${pid}`);
+	const eyesBack = $derived(privacyBack || back);
 
 	const modes: Record<string, string> = {
 		in_person: 'In person',
@@ -48,7 +55,12 @@
 		<span class="material-symbols-outlined text-base">arrow_back</span> {backLabel}
 	</a>
 	<p class="kicker mt-3">{statusLabel(record.status)} · {formatDate(record.when)}{#if record.code} · {record.code}{/if}</p>
-	<h1 class="display text-2xl font-bold">{record.focus}</h1>
+	<div class="flex items-start justify-between gap-3">
+		<h1 class="display text-2xl font-bold">{record.focus}</h1>
+		{#if privacy && record.encounterId}
+			<EyesOnly kind="encounter" id={record.encounterId} on={Boolean(record.eyesOnly)} back={eyesBack} />
+		{/if}
+	</div>
 	<p class="text-sm text-[#64748B]"><Mention text={record.doctor} />{#if record.role} · {record.role}{/if}</p>
 	{#if record.practice || record.location}
 		<p class="text-sm text-[#64748B]">{[record.practice, record.location].filter(Boolean).join(' · ')}</p>
@@ -138,9 +150,14 @@
 								<p class="font-semibold">Order #{order.code}</p>
 								<p class="text-xs text-[#64748B]">{formatDate(order.ordered_at)} · {formatTime(order.ordered_at)} · {order.status}{#if order.completes_on} · Completes {formatDate(order.completes_on)}{/if}</p>
 							</div>
-							{#if portal === 'doctor'}
-								<a class="btn-sm shrink-0" href="/doctor/patients/{pid}/prescriptions/{order.id}">Open</a>
-							{/if}
+							<div class="flex shrink-0 items-center gap-2">
+								{#if privacy}
+									<EyesOnly kind="prescription" id={Number(order.id)} on={eyesOn(order.eyes_only)} back={eyesBack} />
+								{/if}
+								{#if portal === 'doctor'}
+									<a class="btn-sm shrink-0" href="/doctor/patients/{pid}/prescriptions/{order.id}">Open</a>
+								{/if}
+							</div>
 						</div>
 						<p class="mt-2 text-sm"><Mention text={order.prescriber} />{#if order.specialty} · {order.specialty}{/if}</p>
 						{#if order.facility}<p class="text-sm text-[#64748B]">{order.facility}</p>{/if}

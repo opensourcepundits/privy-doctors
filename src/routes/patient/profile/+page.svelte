@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { onMount } from 'svelte';
 	import { ageLabel, formatDate, formatTime, initials, liveProcedureYear } from '#lib/format';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import type { PageProps } from './$types';
@@ -15,7 +16,22 @@
 	let understood = $state(false);
 	let typed = $state('');
 	let reportId = $state('');
+	let censored = $state(false);
 	const shredReady = $derived(understood && typed.trim().toLowerCase() === 'confirm');
+
+	onMount(() => {
+		censored = localStorage.getItem('careos-profile-censor') === '1';
+	});
+
+	function toggleCensor() {
+		censored = !censored;
+		localStorage.setItem('careos-profile-censor', censored ? '1' : '0');
+		if (censored) {
+			editing = null;
+			review = null;
+			draft = '';
+		}
+	}
 
 	function openShred() {
 		resetShred();
@@ -57,7 +73,7 @@
 		};
 	});
 
-	function shown(field: keyof typeof raw, value = raw[field]) {
+	function reveal(field: keyof typeof raw, value = raw[field]) {
 		const text = value.trim();
 		if (!text) return field === 'conditions' || field === 'allergies' || field === 'surgeries' ? 'None filed' : '—';
 		if (field === 'dob') return formatDate(text);
@@ -70,6 +86,11 @@
 		return text;
 	}
 
+	function shown(field: keyof typeof raw, value = raw[field]) {
+		const text = reveal(field, value);
+		return censored ? '••••••' : text;
+	}
+
 	function begin(field: keyof typeof raw) {
 		editing = field;
 		draft = raw[field];
@@ -78,7 +99,7 @@
 	}
 
 	function ask(field: keyof typeof raw) {
-		if (shown(field, draft) === shown(field)) {
+		if (reveal(field, draft) === reveal(field)) {
 			localMessage = 'That is already on file.';
 			review = null;
 			return;
@@ -104,12 +125,12 @@
 					<p class="mt-0.5">{field === 'surgeries' ? shown(field).replace(/\b(20\d{2})\b/g, (year) => liveProcedureYear(year).label) : shown(field)}</p>
 				{/if}
 			</div>
-			{#if !patient.shredded && editing !== field}
+			{#if !patient.shredded && !censored && editing !== field}
 				<button class="btn-sm shrink-0" type="button" onclick={() => begin(field)}>Edit</button>
 			{/if}
 		</div>
 
-		{#if !patient.shredded && editing === field && review?.field !== field}
+		{#if !patient.shredded && !censored && editing === field && review?.field !== field}
 			<div class="mt-2 space-y-2">
 				{#if form?.message && form.field === field}
 					<p class="text-sm text-red-600">{form.message}</p>
@@ -138,7 +159,7 @@
 			</div>
 		{/if}
 
-		{#if review?.field === field}
+		{#if !censored && review?.field === field}
 			<div class="mt-2 rounded-xl bg-[#F8FAFC] p-3">
 				<p class="font-semibold">Confirm this update to {label.toLowerCase()}?</p>
 				<p class="mt-2 text-[#64748B]">Now</p>
@@ -160,22 +181,34 @@
 <header class="px-4 pt-6 lg:px-0">
 	<div class="flex items-start justify-between gap-3">
 		<p class="kicker">Your account</p>
-		{#if !data.preview}
-			<form method="POST" action="/logout">
-				<button class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700" type="submit">
-					<span class="material-symbols-outlined text-[16px]">logout</span>
-					Sign out
-				</button>
-			</form>
-		{/if}
+		<div class="flex items-center gap-2">
+			<button
+				class="grid h-8 w-8 place-items-center rounded-lg border {censored ? 'border-brand bg-brand-wash text-brand' : 'border-[#E2E8F0] bg-white text-[#64748B]'}"
+				type="button"
+				aria-pressed={censored}
+				title={censored ? 'Show your information on this screen' : 'Hide your information on this screen'}
+				aria-label={censored ? 'Show your information on this screen' : 'Hide your information on this screen'}
+				onclick={toggleCensor}
+			>
+				<span class="material-symbols-outlined text-[18px]">{censored ? 'visibility_off' : 'visibility'}</span>
+			</button>
+			{#if !data.preview}
+				<form method="POST" action="/logout">
+					<button class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700" type="submit">
+						<span class="material-symbols-outlined text-[16px]">logout</span>
+						Sign out
+					</button>
+				</form>
+			{/if}
+		</div>
 	</div>
 	<div class="mt-3 flex items-center gap-4">
 		<div class="grid h-16 w-16 place-items-center rounded-full bg-brand text-lg font-bold text-white">
-			{initials(patient.first_name, patient.last_name)}
+			{censored ? '••' : initials(patient.first_name, patient.last_name)}
 		</div>
 		<div>
-			<h1 class="display text-2xl font-bold lg:text-3xl">{patient.first_name} {patient.last_name}</h1>
-			<p class="text-sm text-[#64748B]">{[ageLabel(patient.dob, 'years'), patient.sex, patient.pid].filter(Boolean).join(' · ')}</p>
+			<h1 class="display text-2xl font-bold lg:text-3xl">{censored ? '•••• ••••' : `${patient.first_name} ${patient.last_name}`}</h1>
+			<p class="text-sm text-[#64748B]">{censored ? '••••' : [ageLabel(patient.dob, 'years'), patient.sex, patient.pid].filter(Boolean).join(' · ')}</p>
 		</div>
 	</div>
 	<div class="mt-4 flex flex-wrap gap-2">
@@ -205,7 +238,7 @@
 		</a>
 	</div>
 	{#await data.consultations then consultations}
-		{#if consultations.length}
+		{#if consultations.length && !censored}
 			<div class="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-end">
 				<label class="block text-sm font-semibold" for="report-consult">
 					Consultation
@@ -243,11 +276,16 @@
 		<article class="card span-2">
 			<p class="kicker">Record access</p>
 			<p class="mt-2">Show this code to a clinician. Scanning it adds them to My physicians and opens your full history. You are notified when that happens.</p>
-			{#if pass.qr}
+			{#if censored}
+				<p class="mx-auto mt-4 grid h-52 w-52 place-items-center rounded-xl bg-[#F8FAFC] text-sm text-[#64748B]">Hidden on this screen</p>
+			{:else if pass.qr}
 				<img class="mx-auto mt-4 w-52 rounded-xl bg-white p-2" src={pass.qr} width="208" height="208" alt="QR code for {patient.first_name} {patient.last_name}'s medical record" />
 			{/if}
 			{#if !data.preview}
-				{#if pass.code}
+				{#if censored && pass.code}
+					<p class="mt-4 text-[#64748B]">Access code</p>
+					<p class="nums font-mono text-2xl tracking-widest">••••••</p>
+				{:else if pass.code}
 					<p class="mt-4 text-[#64748B]">Access code</p>
 					<p class="nums font-mono text-2xl tracking-widest">{pass.code.code}</p>
 					<p class="text-[#64748B]">Expires {formatDate(pass.code.expires_at)} · {formatTime(pass.code.expires_at)}. It works once.</p>
@@ -299,10 +337,14 @@
 	{:else if pass.clinician}
 		<article class="card span-2">
 			<p class="kicker">Care team</p>
-			<p class="mt-3 font-semibold">{pass.clinician.name}, {pass.clinician.credentials}</p>
-			<p>{pass.clinician.specialty} · {pass.clinician.practice}</p>
-			<p class="text-[#64748B]">{pass.clinician.location}</p>
-			{#if pass.clinician.phone}<p class="mt-1">Concierge line {pass.clinician.phone}</p>{/if}
+			{#if censored}
+				<p class="mt-3">••••••</p>
+			{:else}
+				<p class="mt-3 font-semibold">{pass.clinician.name}, {pass.clinician.credentials}</p>
+				<p>{pass.clinician.specialty} · {pass.clinician.practice}</p>
+				<p class="text-[#64748B]">{pass.clinician.location}</p>
+				{#if pass.clinician.phone}<p class="mt-1">Concierge line {pass.clinician.phone}</p>{/if}
+			{/if}
 		</article>
 	{/if}
 

@@ -57,10 +57,11 @@
 						download: (id) => `/patient/visits/${id}/report`,
 						report: (id) => `/patient/reports/${id}`,
 						procedure: (item) => `/patient/history/procedures?year=${encodeURIComponent(item.year)}&name=${encodeURIComponent(item.name)}`,
-						vaccine: () => '/patient/vaccinations'
+						vaccine: () => '/patient/vaccinations',
+						privacy: true
 					}
 				)}
-		<Timeline {events} emptyHref={view !== 'all' ? '?view=all' : ''} />
+		<Timeline {events} back={page.url.pathname + page.url.search} emptyHref={view !== 'all' ? '?view=all' : ''} />
 	{:catch}
 		<p class="text-sm text-[#64748B]">The history could not be loaded.</p>
 	{/await}

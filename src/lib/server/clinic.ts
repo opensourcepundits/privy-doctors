@@ -9,6 +9,7 @@ function attach<T, E extends Record<string, unknown>>(row: T, extra: E): T & E {
 	return { ...(row as object), ...extra } as T & E;
 }
 import { tagsFrom } from '#lib/doses';
+import { eyesOn } from '#lib/eyes';
 import { parseMeds } from '#lib/report-form';
 import { CLINIC_DAY, formatDate, formatLongDate, formatTime, isoDate, liveDay } from '#lib/format';
 import { priorityOf } from '#lib/priority';
@@ -1533,6 +1534,8 @@ export type VisitRecord = {
 	tasks: VisitTask[];
 	prescriptions: Awaited<ReturnType<typeof prescriptionsFor>>;
 	referrals: VisitReferral[];
+	encounterId?: number;
+	eyesOnly?: boolean;
 };
 
 type MedicineNoteRow = {
@@ -2016,7 +2019,13 @@ function sameClinician(encounterName: string, doctorName: string) {
 	return recorded.startsWith(current) || current.startsWith(recorded);
 }
 
-export async function visitByEncounter(patientId: number, encounterId: number, doctorId: number, pid: string) {
+export async function visitByEncounter(
+	patientId: number,
+	encounterId: number,
+	doctorId: number,
+	pid: string,
+	options?: { hidePrivate?: boolean }
+) {
 	const [visit] = await client<
 		{
 			id: number;
@@ -2031,12 +2040,14 @@ export async function visitByEncounter(patientId: number, encounterId: number, d
 			focus: string | null;
 			findings: string | null;
 			plan: string | null;
+			eyes_only: boolean | null;
 		}[]
 	>`
 		SELECT * FROM encounters WHERE id = ${encounterId} AND patient_id = ${patientId}
 	`;
 	if (!visit) return null;
 	const openedVisit = await presentChart(patientId, visit);
+	if (options?.hidePrivate && eyesOn(openedVisit.eyes_only)) return null;
 	const linked = openedVisit.consultation_id ? await consultParts(patientId, openedVisit.consultation_id) : null;
 	const day = isoDate(openedVisit.occurred_on);
 	const consultId = linked?.consult.id ?? null;
@@ -2074,10 +2085,12 @@ export async function visitByEncounter(patientId: number, encounterId: number, d
 			deleteId: linked && linked.consult.doctor_id === doctorId ? linked.consult.id : 0,
 			keepsChartVisit: Boolean(linked?.consult.edit_copy),
 			photos,
-			certificates
+			certificates,
+			encounterId: openedVisit.id,
+			eyesOnly: eyesOn(openedVisit.eyes_only)
 		},
 		linked ?? { entries: [], orders: [], tasks: [] },
-		prescriptions,
+		options?.hidePrivate ? prescriptions.filter((order) => !eyesOn(order.eyes_only)) : prescriptions,
 		referrals
 	);
 }
@@ -2156,6 +2169,7 @@ export async function selfReportsFor(patientId: number) {
 			kind: string | null;
 			location: string | null;
 			ended_on: Date | string | null;
+			eyes_only: boolean | null;
 		}[]
 	>`
 		SELECT * FROM self_reports WHERE patient_id = ${patientId} ORDER BY occurred_on DESC, id DESC
