@@ -505,7 +505,8 @@ CREATE TABLE IF NOT EXISTS vaccinations (
   proof_name text,
   proof_type text,
   proof_bytes bytea,
-  created_at timestamp NOT NULL
+  created_at timestamp NOT NULL,
+  eyes_only boolean NOT NULL DEFAULT false
 );
 
 CREATE INDEX IF NOT EXISTS vaccinations_patient_id_idx ON vaccinations (patient_id);

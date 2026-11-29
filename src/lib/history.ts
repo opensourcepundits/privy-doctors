@@ -19,7 +19,13 @@ export type TimelineEvent = {
 	rank?: number;
 	log?: string[];
 	files?: { href: string; name: string; image: boolean }[];
-	privacy?: { kind: 'encounter' | 'report'; id: number; on: boolean };
+	privacy?: {
+		kind: 'encounter' | 'report' | 'lab' | 'imaging' | 'vaccination' | 'procedure';
+		id?: number;
+		year?: string;
+		name?: string;
+		on: boolean;
+	};
 };
 
 export function byRecent(a: { at: number; rank?: number }, b: { at: number; rank?: number }) {
@@ -101,6 +107,7 @@ type Lab = {
 	facility: string | null;
 	ordering_md: string | null;
 	note: string | null;
+	eyes_only?: unknown;
 };
 
 type Study = {
@@ -112,9 +119,10 @@ type Study = {
 	summary: string | null;
 	image_path: string | null;
 	added_by?: string;
+	eyes_only?: unknown;
 };
 
-type Surgery = { year: string; name: string };
+type Surgery = { year: string; name: string; eyes_only?: unknown };
 
 type Vaccine = {
 	id: number;
@@ -127,6 +135,7 @@ type Vaccine = {
 	proof_name: string | null;
 	doctor_name: string | null;
 	credentials: string | null;
+	eyes_only?: unknown;
 };
 
 export type HistorySource = {
@@ -234,7 +243,7 @@ export function historyEvents(
 					name: file.file_name,
 					image: file.content_type.startsWith('image/')
 				})),
-				privacy: links.privacy && report.kind === 'treatment' ? { kind: 'report', id: report.id, on: eyesOn(report.eyes_only) } : undefined
+				privacy: links.privacy ? { kind: 'report', id: report.id, on: eyesOn(report.eyes_only) } : undefined
 			});
 		}
 	}
@@ -251,7 +260,8 @@ export function historyEvents(
 				note: '',
 				href: links.lab(lab.id),
 				link: 'View the lab report',
-				image: ''
+				image: '',
+				privacy: links.privacy ? { kind: 'lab', id: lab.id, on: eyesOn(lab.eyes_only) } : undefined
 			});
 		}
 	}
@@ -268,7 +278,8 @@ export function historyEvents(
 				note: study.added_by ? `Added by ${study.added_by}` : '',
 				href: links.image(study.id),
 				link: 'View the scan',
-				image: study.image_path ?? ''
+				image: study.image_path ?? '',
+				privacy: links.privacy ? { kind: 'imaging', id: study.id, on: eyesOn(study.eyes_only) } : undefined
 			});
 		}
 	}
@@ -291,7 +302,8 @@ export function historyEvents(
 				image: '',
 				files: shot.proof_name
 					? [{ href: `/files/vaccinations/${shot.id}`, name: shot.proof_name, image: true }]
-					: []
+					: [],
+				privacy: links.privacy ? { kind: 'vaccination', id: shot.id, on: eyesOn(shot.eyes_only) } : undefined
 			});
 		}
 	}
@@ -310,7 +322,8 @@ export function historyEvents(
 				note: '',
 				href: links.procedure ? links.procedure(item) : '',
 				link: links.procedure ? 'Open procedure' : '',
-				image: ''
+				image: '',
+				privacy: links.privacy ? { kind: 'procedure', year: item.year, name: item.name, on: eyesOn(item.eyes_only) } : undefined
 			});
 		}
 	}

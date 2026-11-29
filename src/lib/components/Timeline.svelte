@@ -28,7 +28,7 @@
 							<h2 class="font-semibold">{event.title}</h2>
 						</div>
 						{#if event.privacy}
-							<EyesOnly kind={event.privacy.kind} id={event.privacy.id} on={event.privacy.on} {back} />
+							<EyesOnly kind={event.privacy.kind} id={event.privacy.id ?? 0} year={event.privacy.year ?? ''} name={event.privacy.name ?? ''} on={event.privacy.on} {back} />
 						{/if}
 					</div>
 					{#if event.meta}<p class="text-sm text-[#64748B]"><Mention text={event.meta} /></p>{/if}

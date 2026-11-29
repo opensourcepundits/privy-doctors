@@ -11,7 +11,7 @@
 	const report = $derived(data.report);
 </script>
 
-{#if !data.preview && report.kind === 'treatment'}
+{#if !data.preview}
 	<div class="flex justify-end px-4 pt-4 lg:px-0">
 		<EyesOnly kind="report" id={report.id} on={eyesOn(report.eyes_only)} back="/patient/reports/{report.id}" />
 	</div>

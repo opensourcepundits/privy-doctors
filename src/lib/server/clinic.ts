@@ -54,7 +54,7 @@ export type PatientRow = {
 	blood_type: string | null;
 	allergies: string[];
 	conditions: string[];
-	surgeries: { year: string; name: string }[];
+	surgeries: { year: string; name: string; eyes_only?: boolean }[];
 	phone: string | null;
 	nic: string | null;
 	passport: string | null;
@@ -242,14 +242,15 @@ export async function updatePatientField(patientId: number, field: string, raw: 
 		if (field === 'surgeries') {
 			const parsed = listLines(value, 12);
 			if ('error' in parsed) return parsed;
-			const surgeries: { year: string; name: string }[] = [];
+			const surgeries: { year: string; name: string; eyes_only?: boolean }[] = [];
+			const hidden = new Set(patient.surgeries.filter((item) => eyesOn(item.eyes_only)).map((item) => `${item.year}\n${item.name}`));
 			for (const line of parsed.items) {
 				const yearFirst = /^(\d{4})\s*[—–-]\s*(.+)$/.exec(line);
 				const nameFirst = /^(.+?)\s*[—–-]\s*(\d{4})$/.exec(line);
 				const year = yearFirst?.[1] ?? nameFirst?.[2];
 				const name = (yearFirst?.[2] ?? nameFirst?.[1] ?? '').trim();
 				if (!year || !name || name.length > 80) return { error: 'Write each procedure as 1998 — Appendectomy.' };
-				surgeries.push({ year, name });
+				surgeries.push(hidden.has(`${year}\n${name}`) ? { year, name, eyes_only: true } : { year, name });
 			}
 			const current = patient.surgeries.map((item) => `${item.year} — ${item.name}`).join('\n');
 			const next = surgeries.map((item) => `${item.year} — ${item.name}`).join('\n');
@@ -3636,7 +3637,8 @@ function ensureVaccinationStore() {
 			proof_name text,
 			proof_type text,
 			proof_bytes bytea,
-			created_at timestamp NOT NULL
+			created_at timestamp NOT NULL,
+			eyes_only boolean NOT NULL DEFAULT false
 		)
 	`
 		.then(() => client`CREATE INDEX IF NOT EXISTS vaccinations_patient_id_idx ON vaccinations (patient_id)`)
@@ -3665,6 +3667,7 @@ export type VaccinationCard = {
 	doctor_name: string | null;
 	credentials: string | null;
 	order_id: number | null;
+	eyes_only?: boolean | null;
 };
 
 type VaccineProof = { name: string; type: string; bytes: Buffer } | null;
@@ -3911,7 +3914,7 @@ export async function selfReportVaccination(
 export async function vaccinationsForPatient(patientId: number) {
 	await ensureVaccinationStore();
 	const rows = await client<VaccinationCard[]>`
-		SELECT v.id, v.name, v.given_on, v.source, v.status, v.note, v.lot, v.site, v.proof_name, v.order_id,
+		SELECT v.id, v.name, v.given_on, v.source, v.status, v.note, v.lot, v.site, v.proof_name, v.order_id, v.eyes_only,
 			d.name AS doctor_name, d.credentials
 		FROM vaccinations v
 		LEFT JOIN doctors d ON d.id = v.doctor_id
