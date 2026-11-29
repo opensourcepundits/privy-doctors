@@ -51,6 +51,10 @@ export async function deleteSession(sessionId: string | undefined) {
 	await client`DELETE FROM sessions WHERE id = ${sessionId}`;
 }
 
+export function forgetSessions(sessionIds: string[]) {
+	for (const id of sessionIds) recentSessions.delete(id);
+}
+
 let padding: string | null = null;
 
 function paddingHash() {

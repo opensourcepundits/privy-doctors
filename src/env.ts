@@ -31,5 +31,14 @@ export const variables = defineEnvVars({
 		description:
 			'Read-write token for the private Vercel Blob store that holds uploads. Required in production. Local `vite dev` writes to data/uploads when unset.',
 		schema: optional
+	},
+	RESEND_API_KEY: {
+		description: 'Resend API key used to send password reset email. Required in production for forgot password.',
+		schema: optional
+	},
+	MAIL_FROM: {
+		description:
+			'Sender address for password reset email, such as careOS <reset@example.com>. The address must be allowed by Resend.',
+		schema: optional
 	}
 });

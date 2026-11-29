@@ -3,9 +3,10 @@ import { authenticate, createSession, sessionCookie } from '#lib/server/auth';
 
 const rejected = 'Those credentials are not recognized.';
 
-export function load({ locals }) {
+export function load({ locals, url }) {
 	if (locals.user?.role === 'patient') redirect(303, '/patient');
 	if (locals.user?.role === 'doctor') redirect(303, '/doctor');
+	return { notice: url.searchParams.get('reset') === '1' ? 'Password updated. Sign in with the new password.' : '' };
 }
 
 export const actions = {
