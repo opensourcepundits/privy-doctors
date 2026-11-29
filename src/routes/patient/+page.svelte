@@ -49,7 +49,7 @@
 		<Skeleton count={3} />
 	</div>
 {:then home}
-	{@const meds = home.active.flatMap((order) => order.items.map((item) => ({ ...item, prescriber: order.prescriber })))}
+	{@const meds = [...home.active.flatMap((order) => order.items.map((item) => ({ ...item, prescriber: order.prescriber }))), ...home.reported]}
 	{@const checked = home.vital ? `${clock(home.vital.recorded_at)} · ${formatDate(home.vital.recorded_at)}` : 'No reading filed'}
 	{@const visits = [...home.today, ...home.upcoming]}
 	{@const next = visits[0]}
@@ -227,7 +227,7 @@
 								<p class="text-sm text-[#3d4441]">{med.schedule_detail}</p>
 							</div>
 						{:else}
-							<p class="px-4 py-3 text-sm text-muted">No active prescriptions.</p>
+							<p class="px-4 py-3 text-sm text-muted">No medicines on file.</p>
 						{/each}
 					</div>
 				{/if}

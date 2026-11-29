@@ -1,3 +1,4 @@
+import { eyesOn } from '#lib/eyes';
 import { isoDate } from '#lib/format';
 import { ensureChartCrypto, openPatientFile, presentChart, sealPatientFile, sealText } from './chart-crypto';
 import { addSelfReport, decideChartAccess, encountersFor, pendingChartRequests } from './clinic';
@@ -186,7 +187,7 @@ export async function trusteeDecide(actorId: number, pid: string, requestId: num
 export async function trusteeVisits(actorId: number, pid: string) {
 	const access = await trusteeFor(actorId, pid);
 	if (!access?.view_chart) return null;
-	const rows = await encountersFor(access.ownerId);
+	const rows = (await encountersFor(access.ownerId)).filter((row) => !eyesOn(row.eyes_only));
 	const visits = rows.map((row) => {
 		const focus = typeof row.focus === 'string' && row.focus.trim() ? row.focus.trim() : 'Consultation';
 		const when = row.occurred_on instanceof Date || typeof row.occurred_on === 'string' ? isoDate(row.occurred_on) : '';
@@ -302,8 +303,8 @@ export async function readAddedScan(id: number) {
 export async function addedRecords(ownerId: number) {
 	const reports = await presentChart(
 		ownerId,
-		await client<{ id: number; title: string; occurred_on: Date | string; added_by_patient_id: number }[]>`
-			SELECT id, title, occurred_on, added_by_patient_id
+		await client<{ id: number; title: string; occurred_on: Date | string; added_by_patient_id: number; eyes_only: boolean | null }[]>`
+			SELECT id, title, occurred_on, added_by_patient_id, eyes_only
 			FROM self_reports
 			WHERE patient_id = ${ownerId} AND added_by_patient_id IS NOT NULL
 			ORDER BY occurred_on DESC, id DESC
@@ -323,7 +324,13 @@ export async function addedRecords(ownerId: number) {
 		if (!names.has(id)) names.set(id, (await personName(id))?.name ?? '');
 	}
 	return {
-		reports: reports.map((row) => ({ id: row.id, title: row.title, when: row.occurred_on, addedBy: names.get(row.added_by_patient_id) ?? '' })),
+		reports: reports.map((row) => ({
+			id: row.id,
+			title: row.title,
+			when: row.occurred_on,
+			addedBy: names.get(row.added_by_patient_id) ?? '',
+			eyesOnly: eyesOn(row.eyes_only)
+		})),
 		scans: scans.map((row) => ({ id: row.id, title: row.title, when: row.performed_on, addedBy: names.get(row.added_by_patient_id) ?? '' }))
 	};
 }

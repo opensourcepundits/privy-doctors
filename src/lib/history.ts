@@ -1,3 +1,4 @@
+import { eyesOn } from '#lib/eyes';
 import { formatDate, formatTime, isoDate, liveProcedureYear, toLive } from '#lib/format';
 import { medsLabel, reportKindLabel, reportShows } from '#lib/report-form';
 
@@ -18,6 +19,7 @@ export type TimelineEvent = {
 	rank?: number;
 	log?: string[];
 	files?: { href: string; name: string; image: boolean }[];
+	privacy?: { kind: 'encounter' | 'report'; id: number; on: boolean };
 };
 
 export function byRecent(a: { at: number; rank?: number }, b: { at: number; rank?: number }) {
@@ -33,6 +35,7 @@ type Encounter = {
 	kind: string | null;
 	findings: string | null;
 	plan: string | null;
+	eyes_only?: unknown;
 };
 
 export type ReportChange = { field: string; from: string; to: string };
@@ -58,6 +61,7 @@ type Report = {
 	files?: { id: number; file_name: string; content_type: string }[];
 	alerted?: string[];
 	added_by?: string;
+	eyes_only?: unknown;
 };
 
 const reportFields: Record<string, string> = {
@@ -178,6 +182,7 @@ export function historyEvents(
 		report?: (id: number) => string;
 		procedure?: (item: Surgery) => string;
 		vaccine?: (id: number) => string;
+		privacy?: boolean;
 	}
 ) {
 	const include = new Set(parts[slice]);
@@ -199,7 +204,8 @@ export function historyEvents(
 				href: links.visit ? links.visit(visit.id) : '',
 				link: links.visit ? 'Open consultation' : '',
 				download: links.download ? links.download(visit.id) : '',
-				image: ''
+				image: '',
+				privacy: links.privacy ? { kind: 'encounter', id: visit.id, on: eyesOn(visit.eyes_only) } : undefined
 			});
 		}
 	}
@@ -227,7 +233,8 @@ export function historyEvents(
 					href: `/files/reports/${file.id}`,
 					name: file.file_name,
 					image: file.content_type.startsWith('image/')
-				}))
+				})),
+				privacy: links.privacy && report.kind === 'treatment' ? { kind: 'report', id: report.id, on: eyesOn(report.eyes_only) } : undefined
 			});
 		}
 	}

@@ -1,9 +1,11 @@
 <script lang="ts">
 	import Badge from '#lib/components/Badge.svelte';
+	import EyesOnly from '#lib/components/EyesOnly.svelte';
 	import DayPlan from '#lib/components/DayPlan.svelte';
 	import DoseMarks from '#lib/components/DoseMarks.svelte';
 	import MedicineNotes from '#lib/components/MedicineNotes.svelte';
 	import Mention from '#lib/components/Mention.svelte';
+	import { eyesOn } from '#lib/eyes';
 	import { formatDate, liveCopy } from '#lib/format';
 	import type { PageProps } from './$types';
 
@@ -29,7 +31,8 @@
 
 {#snippet prescription(order: (typeof data.prescriptions)[number], startOpen: boolean)}
 	{@const marker = flag(order.status)}
-	<details class="group border-t border-[#E2E8F0]" open={startOpen}>
+	<div class="flex items-start gap-2 border-t border-[#E2E8F0] pr-3">
+	<details class="group min-w-0 flex-1" open={startOpen}>
 		<summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
 			<div class="min-w-0">
 				<p class="font-semibold"><Mention text={order.prescriber} /> · {formatDate(order.ordered_at)}</p>
@@ -59,6 +62,10 @@
 			{/each}
 		</div>
 	</details>
+	<div class="pt-2">
+		<EyesOnly kind="prescription" id={Number(order.id)} on={eyesOn(order.eyes_only)} back="/patient/prescriptions" />
+	</div>
+	</div>
 {/snippet}
 
 <header class="px-4 pt-5 lg:px-0">
@@ -80,6 +87,12 @@
 			</div>
 		</div>
 		{#if rxView === 'today'}
+			{#each active as order (order.id)}
+				<div class="flex items-center justify-between gap-3 border-t border-[#E2E8F0] px-4 py-2">
+					<p class="min-w-0 truncate text-sm font-semibold">{order.items.length ? order.items.map((item) => item.name).join(', ') : order.code}</p>
+					<EyesOnly kind="prescription" id={Number(order.id)} on={eyesOn(order.eyes_only)} back="/patient/prescriptions" />
+				</div>
+			{/each}
 			<div class="border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
 				<p class="mb-2 text-xs text-[#334155]">Each dose is listed in the order you take it today. A medicine taken more than once appears once for each dose.</p>
 				<DayPlan items={activeMeds} />

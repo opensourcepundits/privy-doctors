@@ -101,7 +101,8 @@ export const encounters = pgTable('encounters', {
 	plan: text('plan'),
 	location: text('location'),
 	status: text('status').notNull(),
-	consultationId: integer('consultation_id')
+	consultationId: integer('consultation_id'),
+	eyesOnly: boolean('eyes_only').notNull().default(false)
 });
 
 export const vitals = pgTable('vitals', {
@@ -125,6 +126,7 @@ export const prescriptions = pgTable('prescriptions', {
 	pharmacy: text('pharmacy'),
 	orderedAt: timestamp('ordered_at').notNull(),
 	status: text('status').notNull(),
+	eyesOnly: boolean('eyes_only').notNull().default(false),
 	authThrough: text('auth_through'),
 	courseLabel: text('course_label'),
 	completesOn: date('completes_on')
@@ -281,7 +283,8 @@ export const consultations = pgTable('consultations', {
 	narrative: text('narrative'),
 	pharmacy: text('pharmacy'),
 	completesOn: date('completes_on'),
-	startedAt: timestamp('started_at', { withTimezone: true }).notNull()
+	startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+	eyesOnly: boolean('eyes_only').notNull().default(false)
 });
 
 export const consultationEntries = pgTable('consultation_entries', {
@@ -387,7 +390,8 @@ export const selfReports = pgTable('self_reports', {
 	createdAt: timestamp('created_at').notNull(),
 	addedByPatientId: integer('added_by_patient_id'),
 	kind: text('kind'),
-	location: text('location')
+	location: text('location'),
+	eyesOnly: boolean('eyes_only').notNull().default(false)
 });
 
 export const selfReportFiles = pgTable('self_report_files', {

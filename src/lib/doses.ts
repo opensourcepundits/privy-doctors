@@ -7,6 +7,7 @@ export type DoseSource = {
 	schedule_slot?: string | null;
 	schedule_detail?: string | null;
 	due_label?: string | null;
+	anytime?: boolean;
 };
 
 export const frequencyTags = ['Once a day', 'Twice a day', 'Three times a day', 'Four times a day', 'At bedtime'] as const;
@@ -260,6 +261,7 @@ export function tagsFrom(value: string | null | undefined) {
 }
 
 export function doseMarks(item: DoseSource): DoseMarks {
+	if (item.anytime) return { frequency: 'Self-reported', tags: [{ icon: 'person', label: 'Self-reported' }] };
 	const text = [item.frequency, item.schedule_detail, item.schedule_slot, item.sig].filter(Boolean).join(' ').toLowerCase();
 	const count = timesPerDay(text);
 	const frequency =
@@ -274,8 +276,13 @@ export function doseMarks(item: DoseSource): DoseMarks {
 
 export function dayPlan(items: DoseSource[]): DayGroup[] {
 	const groups: DayGroup[] = [];
+	const loose: DayGroup['doses'] = [];
 	const flat = items.flatMap((item) => {
 		const detail = [item.strength, item.form].filter(Boolean).join(' ');
+		if (item.anytime) {
+			loose.push({ name: item.name, detail, item });
+			return [];
+		}
 		return stopsFor(item).map((stop) => ({ ...stop, name: item.name, detail, item }));
 	});
 	flat.sort((a, b) => a.minutes - b.minutes);
@@ -297,6 +304,15 @@ export function dayPlan(items: DoseSource[]): DayGroup[] {
 			group.icon = PERIOD_ICON[dose.period] ?? group.icon;
 		}
 		group.doses.push(dose);
+	}
+	if (loose.length) {
+		groups.push({
+			minutes: 24 * 60,
+			time: 'Any time',
+			period: 'As needed',
+			icon: 'medication',
+			doses: loose
+		});
 	}
 	return groups;
 }

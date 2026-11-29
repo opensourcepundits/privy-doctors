@@ -1,6 +1,8 @@
 <script lang="ts">
+	import EyesOnly from '#lib/components/EyesOnly.svelte';
 	import ReportRecord from '#lib/components/ReportRecord.svelte';
 	import SelfReportForm from '#lib/components/SelfReportForm.svelte';
+	import { eyesOn } from '#lib/eyes';
 	import { isoDate } from '#lib/format';
 	import { parseMeds } from '#lib/report-form';
 	import type { PageProps } from './$types';
@@ -8,6 +10,12 @@
 	let { data, form }: PageProps = $props();
 	const report = $derived(data.report);
 </script>
+
+{#if !data.preview && report.kind === 'treatment'}
+	<div class="flex justify-end px-4 pt-4 lg:px-0">
+		<EyesOnly kind="report" id={report.id} on={eyesOn(report.eyes_only)} back="/patient/reports/{report.id}" />
+	</div>
+{/if}
 
 <ReportRecord report={report} backHref="/patient/history?view=reports" backLabel="History" />
 

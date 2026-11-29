@@ -1,13 +1,14 @@
 <script lang="ts">
+	import EyesOnly from '#lib/components/EyesOnly.svelte';
 	import Mention from '#lib/components/Mention.svelte';
 	import type { TimelineEvent } from '#lib/history';
 
-	let { events, emptyHref = '' }: { events: TimelineEvent[]; emptyHref?: string } = $props();
+	let { events, back = '', emptyHref = '' }: { events: TimelineEvent[]; back?: string; emptyHref?: string } = $props();
 </script>
 
 {#if events.length}
 	<ol class="max-w-3xl">
-		{#each events as event, index}
+		{#each events as event, index (`${event.kind}-${event.at}-${event.href}-${index}`)}
 			<li class="relative grid grid-cols-[3.25rem_0.7rem_minmax(0,1fr)] gap-x-1.5 sm:grid-cols-[6.5rem_1.25rem_minmax(0,1fr)] sm:gap-x-4">
 				{#if event.href}
 					<a class="absolute inset-0 z-0" href={event.href} aria-label={event.link || event.title}></a>
@@ -21,14 +22,21 @@
 					<span class="relative z-10 mt-1 h-2.5 w-2.5 shrink-0 rounded-full {event.tone} ring-4 ring-canvas sm:mt-1.5 sm:h-3 sm:w-3"></span>
 				</div>
 				<div class="pointer-events-none relative z-10 pb-6 sm:pb-8">
-					<p class="text-[11px] font-semibold tracking-wide text-[#64748B] uppercase">{event.kind}</p>
-					<h2 class="font-semibold">{event.title}</h2>
+					<div class="flex items-start justify-between gap-2">
+						<div class="min-w-0">
+							<p class="text-[11px] font-semibold tracking-wide text-[#64748B] uppercase">{event.kind}</p>
+							<h2 class="font-semibold">{event.title}</h2>
+						</div>
+						{#if event.privacy}
+							<EyesOnly kind={event.privacy.kind} id={event.privacy.id} on={event.privacy.on} {back} />
+						{/if}
+					</div>
 					{#if event.meta}<p class="text-sm text-[#64748B]"><Mention text={event.meta} /></p>{/if}
 					{#if event.body}<p class="mt-1 text-sm"><Mention text={event.body} /></p>{/if}
 					{#if event.note}<p class="mt-1 text-sm text-[#64748B]"><Mention text={event.note} /></p>{/if}
 					{#if event.files?.length}
 						<ul class="pointer-events-auto relative z-10 mt-2 space-y-2">
-							{#each event.files as file}
+							{#each event.files as file (file.href)}
 								<li>
 									{#if file.image}
 										<a href={file.href}><img class="h-28 max-w-xs rounded-xl border border-[#E2E8F0] object-contain" src={file.href} alt={file.name} /></a>
@@ -40,7 +48,7 @@
 					{/if}
 					{#if event.log?.length}
 						<ul class="mt-2 space-y-1 border-l border-[#E2E8F0] pl-2 text-xs text-[#64748B]">
-							{#each event.log as line}
+							{#each event.log as line, lineIndex (`${lineIndex}-${line}`)}
 								<li>{line}</li>
 							{/each}
 						</ul>

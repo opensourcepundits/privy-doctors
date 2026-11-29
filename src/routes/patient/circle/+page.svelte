@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import EyesOnly from '#lib/components/EyesOnly.svelte';
 	import { formatDate } from '#lib/format';
 	import type { PageProps } from './$types';
 
@@ -155,10 +156,13 @@
 								<p class="font-semibold">{item.title}</p>
 								<p class="text-sm text-[#64748B]">Treatment · {formatDate(item.when)} · Added by {item.addedBy}</p>
 							</div>
-							<form method="POST" action="?/removeReport" use:enhance>
-								<input type="hidden" name="id" value={item.id} />
-								<button class="btn-sm-line" type="submit">Remove</button>
-							</form>
+							<div class="flex shrink-0 items-center gap-2">
+								<EyesOnly kind="report" id={item.id} on={item.eyesOnly} back="/patient/circle" />
+								<form method="POST" action="?/removeReport" use:enhance>
+									<input type="hidden" name="id" value={item.id} />
+									<button class="btn-sm-line" type="submit">Remove</button>
+								</form>
+							</div>
 						</div>
 					{/each}
 					{#each data.added.scans as item (item.id)}
