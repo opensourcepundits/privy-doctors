@@ -194,7 +194,8 @@ export const labs = pgTable('labs', {
 	panelId: text('panel_id'),
 	note: text('note'),
 	acknowledged: boolean('acknowledged').notNull(),
-	reportPath: text('report_path')
+	reportPath: text('report_path'),
+	eyesOnly: boolean('eyes_only').notNull().default(false)
 });
 
 export const labResults = pgTable('lab_results', {
@@ -232,7 +233,8 @@ export const imagingStudies = pgTable('imaging_studies', {
 	imagePath: text('image_path'),
 	reportPath: text('report_path'),
 	addedByPatientId: integer('added_by_patient_id'),
-	addedFileType: text('added_file_type')
+	addedFileType: text('added_file_type'),
+	eyesOnly: boolean('eyes_only').notNull().default(false)
 });
 
 export const careOrders = pgTable('care_orders', {
@@ -421,7 +423,8 @@ export const vaccinations = pgTable('vaccinations', {
 	proofName: text('proof_name'),
 	proofType: text('proof_type'),
 	proofBytes: bytea('proof_bytes'),
-	createdAt: timestamp('created_at').notNull()
+	createdAt: timestamp('created_at').notNull(),
+	eyesOnly: boolean('eyes_only').notNull().default(false)
 });
 
 export const medicalCertificates = pgTable('medical_certificates', {

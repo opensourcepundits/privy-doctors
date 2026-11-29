@@ -1,12 +1,16 @@
 <script lang="ts">
 	let {
 		kind,
-		id,
+		id = 0,
+		year = '',
+		name = '',
 		on,
 		back
 	}: {
-		kind: 'encounter' | 'prescription' | 'report';
-		id: number;
+		kind: 'encounter' | 'prescription' | 'report' | 'lab' | 'imaging' | 'vaccination' | 'procedure';
+		id?: number;
+		year?: string;
+		name?: string;
 		on: boolean;
 		back: string;
 	} = $props();
@@ -14,7 +18,12 @@
 
 <form method="POST" action="/patient/privacy">
 	<input type="hidden" name="kind" value={kind} />
-	<input type="hidden" name="id" value={id} />
+	{#if kind === 'procedure'}
+		<input type="hidden" name="year" value={year} />
+		<input type="hidden" name="name" value={name} />
+	{:else}
+		<input type="hidden" name="id" value={id} />
+	{/if}
 	<input type="hidden" name="on" value={on ? 'no' : 'yes'} />
 	<input type="hidden" name="back" value={back} />
 	<button
