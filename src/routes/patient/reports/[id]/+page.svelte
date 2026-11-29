@@ -38,6 +38,7 @@
 				message={form?.message ?? ''}
 				kicker="Edit this report"
 				submitLabel="Save changes"
+				action="?/update"
 				values={{
 					kind: form?.kind ?? report.kind ?? '',
 					title: form?.title ?? report.title,

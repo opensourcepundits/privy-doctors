@@ -25,7 +25,7 @@ export const actions = {
 		if (!removed) return fail(400, { message: 'That treatment is not one you can remove.' });
 		redirect(303, '/patient/history?view=reports&notice=Treatment%20removed');
 	},
-	default: async ({ request, params, locals }) => {
+	update: async ({ request, params, locals }) => {
 		if (!locals.user || locals.user.role !== 'patient') redirect(303, '/login');
 		const patient = await patientForUser(locals.user.id);
 		if (!patient) redirect(303, '/login');
