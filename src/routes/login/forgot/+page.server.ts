@@ -1,9 +1,16 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { requestPasswordReset } from '#lib/server/password-reset';
 
-export function load({ locals }) {
+function carriedEmail(url: URL) {
+	const email = String(url.searchParams.get('email') ?? '').trim();
+	if (!email || email.length > 120) return '';
+	return email;
+}
+
+export function load({ locals, url }) {
 	if (locals.user?.role === 'patient') redirect(303, '/patient');
 	if (locals.user?.role === 'doctor') redirect(303, '/doctor');
+	return { email: carriedEmail(url) };
 }
 
 export const actions = {

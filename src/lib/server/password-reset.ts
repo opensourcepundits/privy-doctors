@@ -52,7 +52,7 @@ export async function requestPasswordReset(email: string, role: 'doctor' | 'pati
 		await sql`DELETE FROM password_resets WHERE user_id = ${user.id} OR expires_at <= now()`;
 		await sql`
 			INSERT INTO password_resets (token_hash, user_id, expires_at, created_at)
-			VALUES (${hash}, ${user.id}, now() + interval '1 hour', now())
+			VALUES (${hash}, ${user.id}, now() + interval '10 minutes', now())
 		`;
 	});
 	const link = `${origin}/reset/${token}`;
@@ -61,7 +61,7 @@ export async function requestPasswordReset(email: string, role: 'doctor' | 'pati
 		await sendMail(
 			user.email,
 			'Reset your careOS password',
-			`Someone asked to reset the careOS password for this email.\n\nOpen this link within the next hour:\n${link}\n\nIf you did not ask for this, you can ignore this message. Your password will stay the same.`
+			`Hi there,\n\nWe received a request to reset the password for your careOS account. To keep your account secure and get you back in quickly, just click the link below within the next 10 minutes to create a new password:\n\n${link}\n\nIf you didn't request this change, no need to worry—you can safely ignore this email and your current password will stay the same.\n\nThe careOS team`
 		);
 	} catch (error) {
 		await client`DELETE FROM password_resets WHERE token_hash = ${hash}`;
