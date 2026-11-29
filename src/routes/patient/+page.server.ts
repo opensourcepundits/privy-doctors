@@ -1,5 +1,5 @@
 import { eyesOn } from '#lib/eyes';
-import { certificateActive } from '#lib/format';
+import { certificateActive, isoDate, liveDay } from '#lib/format';
 import { parseMeds } from '#lib/report-form';
 import { actingPatient, careOrdersFor, certificatesForPatient, latestVital, patientAppointments, pendingChartRequests, prescriptionsFor, selfReportsFor, tasksForPatient, taskVisits } from '#lib/server/clinic';
 import { answerChartRequest } from '#lib/server/answers';
@@ -42,11 +42,12 @@ async function homeFor(locals: App.Locals) {
 function reportedDoses(reports: Awaited<ReturnType<typeof selfReportsFor>>) {
 	const doses = [];
 	for (const report of reports) {
-		if (report.kind !== 'medicine' && report.kind !== 'treatment') continue;
-		if (!eyesOn(report.ongoing)) continue;
-		if (report.kind === 'medicine') {
-			const meds = parseMeds(report.meds_taken);
-			const rows = meds.length ? meds : [{ name: report.title, dose: '' }];
+		const medicines = parseMeds(report.meds_taken);
+		const filedMedicine = report.kind === 'medicine' || (!report.kind && medicines.length > 0);
+		if (report.kind !== 'treatment' && !filedMedicine) continue;
+		if (!stillFollowed(report)) continue;
+		if (filedMedicine) {
+			const rows = medicines.length ? medicines : [{ name: report.title, dose: '' }];
 			for (const med of rows) {
 				const dose = med.dose.trim();
 				doses.push({
@@ -73,6 +74,15 @@ function reportedDoses(reports: Awaited<ReturnType<typeof selfReportsFor>>) {
 		});
 	}
 	return doses;
+}
+
+function stillFollowed(report: { occurred_on: Date | string; ended_on?: Date | string | null; ongoing: unknown }) {
+	const today = liveDay();
+	const start = isoDate(report.occurred_on);
+	if (!start || start > today) return false;
+	const end = isoDate(report.ended_on);
+	if (end) return end >= today;
+	return eyesOn(report.ongoing);
 }
 
 export const actions = {

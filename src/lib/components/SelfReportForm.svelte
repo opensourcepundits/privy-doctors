@@ -10,7 +10,8 @@
 		attachments = false,
 		submitLabel,
 		submitIcon = '',
-		kicker = ''
+		kicker = '',
+		action = ''
 	}: {
 		today: string;
 		values: SelfReportDraft;
@@ -20,6 +21,7 @@
 		submitLabel: string;
 		submitIcon?: string;
 		kicker?: string;
+		action?: string;
 	} = $props();
 
 	const severityLabel = { mild: 'Mild', moderate: 'Moderate', severe: 'Severe' } as const;
@@ -52,7 +54,7 @@
 	const modules = $derived(reportShows(kind));
 </script>
 
-<form class="card space-y-3" method="POST" enctype={attachments ? 'multipart/form-data' : undefined}>
+<form class="card space-y-3" method="POST" action={action || undefined} enctype={attachments ? 'multipart/form-data' : undefined}>
 	{#if kicker}
 		<p class="kicker">{kicker}</p>
 	{/if}
