@@ -246,7 +246,8 @@ CREATE TABLE consultations (
   narrative text,
   pharmacy text,
   completes_on date,
-  started_at timestamptz NOT NULL
+  started_at timestamptz NOT NULL,
+  ended_at timestamptz
 );
 
 CREATE TABLE consultation_entries (

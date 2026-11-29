@@ -11,7 +11,7 @@ function attach<T, E extends Record<string, unknown>>(row: T, extra: E): T & E {
 import { tagsFrom } from '#lib/doses';
 import { eyesOn } from '#lib/eyes';
 import { parseMeds } from '#lib/report-form';
-import { CLINIC_DAY, formatDate, formatLongDate, formatTime, isoDate, liveDay } from '#lib/format';
+import { CLINIC_DAY, asDate, formatDate, formatLongDate, formatTime, isoDate, liveDay } from '#lib/format';
 import { priorityOf } from '#lib/priority';
 import { addDays, localStamp, openSlots, parseClock, type WindowRow } from '#lib/schedule';
 import {
@@ -2653,6 +2653,134 @@ export async function analytics() {
 	return { metrics, modalities, cohorts, referrals, note: note?.body ?? '', modalityTotal, referralTotal, panel };
 }
 
+export type PracticeActivity = {
+	visits: { at: string; minutes: number | null }[];
+	scripts: { at: string; name: string }[];
+};
+
+function activityStamp(value: Date | string | null | undefined) {
+	if (!value) return '';
+	if (typeof value === 'string') return value;
+	const pad = (part: number) => String(part).padStart(2, '0');
+	return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())} ${pad(value.getHours())}:${pad(value.getMinutes())}:${pad(value.getSeconds())}`;
+}
+
+function activityDay(value: Date | string) {
+	if (typeof value === 'string') return value.slice(0, 10);
+	return isoDate(value);
+}
+
+function activityName(value: string | null | undefined) {
+	const name = value?.trim().replace(/\s+/g, ' ') ?? '';
+	if (!name || name === 'Medical record deleted') return '';
+	return name;
+}
+
+function bookedMinutes(
+	rows: { patient_id: number; starts_at: Date | string; duration_min: number }[],
+	patientId: number,
+	at: Date | string
+) {
+	const day = activityDay(at);
+	const target = asDate(at).getTime();
+	let minutes: number | null = null;
+	let gap = Infinity;
+	for (const row of rows) {
+		const length = Number(row.duration_min);
+		if (row.patient_id !== patientId || activityDay(row.starts_at) !== day) continue;
+		if (!Number.isFinite(length) || length <= 0) continue;
+		const next = Math.abs(asDate(row.starts_at).getTime() - target);
+		if (next < gap) {
+			minutes = Math.round(length);
+			gap = next;
+		}
+	}
+	return minutes;
+}
+
+export async function practiceActivity(doctorId: number): Promise<PracticeActivity> {
+	await ensureChartCrypto();
+	const consults = await client<
+		{ id: number; patient_id: number; started_at: Date | string; status: string; minutes: number | null }[]
+	>`
+		SELECT c.id, c.patient_id, c.started_at, c.status,
+			CASE
+				WHEN c.ended_at IS NOT NULL AND c.ended_at >= c.started_at
+				THEN GREATEST(1, ROUND(EXTRACT(EPOCH FROM (c.ended_at - c.started_at)) / 60.0))::int
+				ELSE NULL
+			END AS minutes
+		FROM consultations c
+		WHERE c.doctor_id = ${doctorId}
+		  AND c.edit_copy = false
+		  AND c.status IN ('signed', 'in_session')
+	`;
+	const consultIds = new Set(consults.map((row) => row.id));
+	const encounters = await client<
+		{ patient_id: number; occurred_on: Date | string; consultation_id: number | null }[]
+	>`
+		SELECT e.patient_id, e.occurred_on, e.consultation_id
+		FROM encounters e
+		JOIN doctors d ON d.id = ${doctorId}
+		WHERE e.doctor_name ILIKE d.name || '%'
+	`;
+	const appointments = await client<{ patient_id: number; starts_at: Date | string; duration_min: number }[]>`
+		SELECT patient_id, starts_at, duration_min
+		FROM appointments
+		WHERE doctor_id = ${doctorId}
+	`;
+	const visits: PracticeActivity['visits'] = [];
+	for (const consult of consults) {
+		const recorded = consult.minutes == null ? null : Number(consult.minutes);
+		const minutes =
+			recorded && recorded > 0
+				? recorded
+				: consult.status === 'signed'
+					? bookedMinutes(appointments, consult.patient_id, consult.started_at)
+					: null;
+		visits.push({ at: activityStamp(consult.started_at), minutes });
+	}
+	for (const visit of encounters) {
+		if (visit.consultation_id && consultIds.has(visit.consultation_id)) continue;
+		visits.push({
+			at: activityStamp(visit.occurred_on),
+			minutes: bookedMinutes(appointments, visit.patient_id, visit.occurred_on)
+		});
+	}
+	const prescribed = await presentEach(
+		await client<{ patient_id: number; at: Date | string; name: string }[]>`
+			SELECT rx.patient_id, rx.ordered_at AS at, i.name
+			FROM prescription_items i
+			JOIN prescriptions rx ON rx.id = i.prescription_id
+			JOIN doctors d ON d.id = ${doctorId}
+			WHERE rx.prescriber ILIKE d.name || '%'
+		`
+	);
+	const ordered = await presentEach(
+		await client<{ patient_id: number; at: Date | string; title: string }[]>`
+			SELECT c.patient_id, c.started_at AS at, o.title
+			FROM consultation_orders o
+			JOIN consultations c ON c.id = o.consultation_id
+			WHERE c.doctor_id = ${doctorId}
+			  AND c.edit_copy = false
+			  AND c.status IN ('signed', 'in_session')
+			  AND o.kind = 'medication'
+		`
+	);
+	const seen = new Set<string>();
+	const scripts: PracticeActivity['scripts'] = [];
+	const keep = (patientId: number, at: Date | string, raw: string | null) => {
+		const name = activityName(raw);
+		if (!name) return;
+		const key = `${patientId}|${activityDay(at)}|${name.toLowerCase()}`;
+		if (seen.has(key)) return;
+		seen.add(key);
+		scripts.push({ at: activityStamp(at), name });
+	};
+	for (const row of prescribed) keep(row.patient_id, row.at, row.name);
+	for (const row of ordered) keep(row.patient_id, row.at, row.title);
+	return { visits, scripts };
+}
+
 export type ConsultHistoryItem = {
 	kind: 'consult' | 'encounter';
 	id: number;
@@ -4624,7 +4752,7 @@ export async function finalizeConsult(
 		`;
 	}
 	const certificate = await issueConsultCertificate(consultId);
-	await client`UPDATE consultations SET status = 'signed' WHERE id = ${consultId}`;
+	await client`UPDATE consultations SET status = 'signed', ended_at = COALESCE(ended_at, NOW()) WHERE id = ${consultId}`;
 	await client`UPDATE referrals SET status = 'completed' WHERE follow_consult_id = ${consultId}`;
 	const [photoCount] = await client<{ count: number }[]>`
 		SELECT COUNT(*)::int AS count FROM prescription_photos WHERE consultation_id = ${consultId}

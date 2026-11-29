@@ -286,6 +286,7 @@ export const consultations = pgTable('consultations', {
 	pharmacy: text('pharmacy'),
 	completesOn: date('completes_on'),
 	startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+	endedAt: timestamp('ended_at', { withTimezone: true }),
 	eyesOnly: boolean('eyes_only').notNull().default(false)
 });
 
