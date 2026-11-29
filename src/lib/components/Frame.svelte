@@ -55,7 +55,7 @@
 	const shown = $derived(notice && notice !== hidden ? notice : '');
 
 	function clearNotice() {
-		const url = new URL(page.url);
+		const url = new URL(page.url.href);
 		if (!url.searchParams.has('notice')) return;
 		url.searchParams.delete('notice');
 		goto(`${url.pathname}${url.search}${url.hash}`, { replace: true, shallow: true, state: page.state });

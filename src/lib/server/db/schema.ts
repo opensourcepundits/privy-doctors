@@ -464,6 +464,15 @@ export const sessions = pgTable('sessions', {
 	expiresAt: timestamp('expires_at').notNull()
 });
 
+export const passwordResets = pgTable('password_resets', {
+	tokenHash: text('token_hash').primaryKey(),
+	userId: integer('user_id')
+		.notNull()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	expiresAt: timestamp('expires_at').notNull(),
+	createdAt: timestamp('created_at').notNull()
+});
+
 export const colleagueInvites = pgTable('colleague_invites', {
 	token: text('token').primaryKey(),
 	doctorId: integer('doctor_id').notNull().references(() => doctors.id, { onDelete: 'cascade' }),
