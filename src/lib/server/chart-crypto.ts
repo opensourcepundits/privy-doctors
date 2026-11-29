@@ -277,6 +277,7 @@ async function migrate() {
 		`ALTER TABLE self_reports ADD COLUMN IF NOT EXISTS ended_on date`,
 		`ALTER TABLE encounters ADD COLUMN IF NOT EXISTS eyes_only boolean NOT NULL DEFAULT false`,
 		`ALTER TABLE consultations ADD COLUMN IF NOT EXISTS eyes_only boolean NOT NULL DEFAULT false`,
+		`ALTER TABLE consultations ADD COLUMN IF NOT EXISTS ended_at timestamptz`,
 		`ALTER TABLE prescriptions ADD COLUMN IF NOT EXISTS eyes_only boolean NOT NULL DEFAULT false`,
 		`ALTER TABLE self_reports ADD COLUMN IF NOT EXISTS eyes_only boolean NOT NULL DEFAULT false`,
 		`ALTER TABLE labs ADD COLUMN IF NOT EXISTS eyes_only boolean NOT NULL DEFAULT false`,
