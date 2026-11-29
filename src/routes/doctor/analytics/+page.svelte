@@ -20,11 +20,23 @@
 		goto(search ? `${visibleUrl.pathname}?${search}` : visibleUrl.pathname, { replace: true, shallow: true, reset: false });
 	}
 
-	function slide(event: Event) {
-		const control = event.currentTarget;
-		if (!(control instanceof HTMLInputElement)) return;
-		const next = practiceSpans[Number(control.value)];
-		if (next) choose(next.id);
+	function move(event: KeyboardEvent) {
+		const direction =
+			event.key === 'ArrowRight' || event.key === 'ArrowDown'
+				? 1
+				: event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+					? -1
+					: event.key === 'Home'
+						? -index
+						: event.key === 'End'
+							? practiceSpans.length - 1 - index
+							: 0;
+		if (!direction) return;
+		event.preventDefault();
+		const next = practiceSpans[index + direction];
+		if (!next) return;
+		choose(next.id);
+		queueMicrotask(() => document.getElementById(`period-${next.id}`)?.focus());
 	}
 
 	function times(count: number) {
@@ -53,33 +65,25 @@
 			</div>
 			<p class="nums text-sm text-muted">{windowLabel}</p>
 		</div>
-		<label class="mt-3 block">
-			<span class="sr-only">Time period</span>
-			<input
-				class="period"
-				type="range"
-				min="0"
-				max={practiceSpans.length - 1}
-				step="1"
-				value={index}
-				aria-valuemin={0}
-				aria-valuemax={practiceSpans.length - 1}
-				aria-valuenow={index}
-				aria-valuetext={selected.label}
-				oninput={slide}
-			/>
-		</label>
-		<div class="grid grid-cols-5 gap-1">
-			{#each practiceSpans as item (item.id)}
-				<button
-					class="rounded-md px-0.5 py-1 text-center text-[11px] leading-tight font-semibold {item.id === span ? 'text-brand' : 'text-muted'}"
-					type="button"
-					aria-pressed={item.id === span}
-					onclick={() => choose(item.id)}
-				>
-					{item.short}
-				</button>
-			{/each}
+		<div class="picker" style:--index={index} style:--count={practiceSpans.length}>
+			<div class="rail" aria-hidden="true"></div>
+			<div class="thumb" aria-hidden="true"></div>
+			<div class="stops" role="radiogroup" aria-labelledby="period-heading" tabindex="-1" onkeydown={move}>
+				{#each practiceSpans as item (item.id)}
+					<button
+						id="period-{item.id}"
+						class={['stop', item.id === span && 'on']}
+						type="button"
+						role="radio"
+						aria-checked={item.id === span}
+						tabindex={item.id === span ? 0 : -1}
+						onclick={() => choose(item.id)}
+					>
+						<span class="tick" aria-hidden="true"></span>
+						<span class="name">{item.short}</span>
+					</button>
+				{/each}
+			</div>
 		</div>
 	</div>
 </section>
@@ -165,50 +169,96 @@
 {/await}
 
 <style>
-	.period {
-		width: 100%;
-		height: 1.75rem;
-		margin: 0;
-		appearance: none;
+	.picker {
+		position: relative;
+		margin-top: 0.9rem;
+	}
+
+	.rail,
+	.thumb {
+		position: absolute;
+		pointer-events: none;
+	}
+
+	.rail {
+		z-index: 0;
+		top: calc(0.25rem - 1px);
+		left: calc(100% / var(--count) / 2);
+		right: calc(100% / var(--count) / 2);
+		height: 2px;
+		border-radius: 999px;
+		background: var(--color-brand-tint);
+	}
+
+	.thumb {
+		z-index: 2;
+		top: 0.25rem;
+		left: calc(
+			(100% / var(--count) / 2) + ((100% - 100% / var(--count)) * var(--index) / (var(--count) - 1))
+		);
+		width: 0.95rem;
+		height: 0.95rem;
+		border: 2px solid white;
+		border-radius: 999px;
+		background: var(--color-brand);
+		box-shadow: 0 0 0 1px var(--color-brand);
+		transform: translate(-50%, -50%);
+	}
+
+	.stops {
+		position: relative;
+		z-index: 1;
+		display: grid;
+		grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+	}
+
+	.stop {
+		display: flex;
+		min-width: 0;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.7rem;
+		padding: 0 0.1rem 0.1rem;
+		border: 0;
 		background: transparent;
+		color: var(--color-muted);
 		cursor: pointer;
 	}
 
-	.period:focus-visible {
+	.stop:focus-visible {
 		outline: 2px solid var(--color-brand);
-		outline-offset: 2px;
+		outline-offset: 3px;
+		border-radius: 0.375rem;
 	}
 
-	.period::-webkit-slider-runnable-track {
-		height: 0.35rem;
-		border-radius: 999px;
-		background: var(--color-brand-soft);
-	}
-
-	.period::-webkit-slider-thumb {
-		width: 1.15rem;
-		height: 1.15rem;
-		margin-top: -0.4rem;
-		appearance: none;
+	.tick {
+		width: 0.5rem;
+		height: 0.5rem;
+		flex: none;
 		border: 2px solid white;
 		border-radius: 999px;
-		background: var(--color-brand);
-		box-shadow: 0 0 0 1px var(--color-brand);
+		background: var(--color-brand-tint);
+		box-shadow: 0 0 0 1px var(--color-brand-tint);
 	}
 
-	.period::-moz-range-track {
-		height: 0.35rem;
-		border: 0;
-		border-radius: 999px;
-		background: var(--color-brand-soft);
+	.name {
+		font-size: 0.7rem;
+		font-weight: 600;
+		line-height: 1.15;
+		text-align: center;
 	}
 
-	.period::-moz-range-thumb {
-		width: 1.15rem;
-		height: 1.15rem;
-		border: 2px solid white;
-		border-radius: 999px;
-		background: var(--color-brand);
-		box-shadow: 0 0 0 1px var(--color-brand);
+	.on {
+		color: var(--color-brand);
+	}
+
+	.on .tick {
+		opacity: 0;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.thumb {
+			transition: left 0.18s ease;
+		}
 	}
 </style>
