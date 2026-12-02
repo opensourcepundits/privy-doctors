@@ -128,7 +128,7 @@
 
 		<div class="mt-8 lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:items-start lg:gap-8">
 			<aside class="sticky top-24 hidden lg:block" aria-label="Doctor features index">
-				<p class="kicker px-2 pb-2">On this page · {DOCTOR_DEMO_FEATURES.length} features</p>
+				<p class="kicker px-2 pb-2">On this page</p>
 				<ol class="space-y-0.5 border-l border-line">
 					{#each DOCTOR_DEMO_FEATURES as feature (feature.id)}
 						<li>
@@ -188,10 +188,7 @@
 
 						<div class="bg-canvas/55 p-5 sm:p-6">
 							<div class="flex flex-wrap items-center justify-between gap-3">
-								<div class="min-w-0">
-									<p class="kicker">Video demonstration</p>
-									<p class="mt-0.5 text-sm font-semibold text-ink">{activeMedia.label}</p>
-								</div>
+								<p class="min-w-0 text-sm font-semibold text-ink">{activeMedia.label}</p>
 
 								<div
 									class="inline-flex shrink-0 rounded-md border border-line bg-white p-0.5"
@@ -323,20 +320,6 @@
 						</div>
 					</section>
 				{/each}
-
-				<section class="rounded-lg border border-line bg-white p-5 sm:flex sm:items-center sm:justify-between sm:gap-4 sm:p-6">
-					<div>
-						<p class="kicker">Up next</p>
-						<h2 class="display mt-1 text-lg font-bold text-ink">Patient portal walkthrough coming soon</h2>
-						<p class="mt-1 text-sm text-muted">
-							Once the doctor guide is finalized, the patient portal features will be added right alongside it.
-						</p>
-					</div>
-					<a class="btn mt-4 shrink-0 sm:mt-0" href={data.backHref}>
-						<span class="material-symbols-outlined text-lg">arrow_back</span>
-						{data.backLabel}
-					</a>
-				</section>
 			</main>
 		</div>
 	</div>
