@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { formatDate, formatTime } from '#lib/format';
+	import { formatDate, formatTime, isoDate } from '#lib/format';
 	import {
 		buildDateWindow,
 		computeAdherence,
 		entryIsoDate,
 		entryTimeMs,
+		findMissingSessions,
 		formatEntrySummary,
-		formatReading,
 		isBpReading,
 		isReadingInTarget,
 		slotColorAt,
@@ -16,7 +16,6 @@
 		type MonitoringEntryRecord,
 		type MonitoringMetric,
 		type MonitoringPlanRecord,
-		type MonitoringSlot,
 		type TimeRangeKey
 	} from '#lib/monitoring';
 
@@ -63,12 +62,15 @@
 	let customPlanIds = $state<number[] | null>(null);
 	let range = $state<TimeRangeKey>('14d');
 	let viewMode = $state<'trend' | 'slots'>('trend');
-	let slotFilter = $state<string>('all');
+	let selectedSlotKeys = $state<string[]>([]);
+	let highlightMissing = $state(true);
 	let hiddenTrackIds = $state<string[]>([]);
 	let trackOrder = $state<string[]>([]);
 	let hoverDay = $state<string | null>(null);
 	let hoverEntryId = $state<number | null>(null);
 	let showLog = $state(false);
+
+	const isEveningNow = $derived(new Date().getHours() >= 18);
 
 	const selectedPlanIds = $derived.by(() => {
 		if (customPlanIds && customPlanIds.length) {
@@ -91,7 +93,15 @@
 		} else {
 			customPlanIds = [...selectedPlanIds, planId];
 		}
-		slotFilter = 'all';
+		selectedSlotKeys = [];
+	}
+
+	function toggleSlotKey(key: string) {
+		if (selectedSlotKeys.includes(key)) {
+			selectedSlotKeys = selectedSlotKeys.filter((item) => item !== key);
+		} else {
+			selectedSlotKeys = [...selectedSlotKeys, key];
+		}
 	}
 
 	const allAvailableTracks = $derived.by<StackTrack[]>(() => {
@@ -178,12 +188,46 @@
 		return selectedEntries.filter((entry) => {
 			const day = entryIsoDate(entry);
 			if (day < windowStartDay || day > windowEndDay) return false;
-			if (slotFilter === 'all') return true;
+			if (!selectedSlotKeys.length) return true;
 			const plan = selectedPlans.find((p) => p.id === entry.plan_id);
 			const matched = plan?.formula.slots.find((s) => s.id === entry.slot_id);
 			const label = (matched?.label ?? entry.slot_label ?? '').toLowerCase();
-			return label === slotFilter;
+			return selectedSlotKeys.includes(label);
 		});
+	});
+
+	function missingForPlan(plan: MonitoringPlanRecord) {
+		return findMissingSessions(plan, allWindowEntriesForPlan(plan.id), days, today, {
+			includeToday: isEveningNow,
+			slotKeys: selectedSlotKeys
+		});
+	}
+
+	function isScheduledDay(plan: MonitoringPlanRecord, day: string) {
+		const startIso = isoDate(plan.starts_on);
+		const endIso = isoDate(plan.ends_on);
+		if (startIso && day < startIso) return false;
+		if (endIso && day > endIso) return false;
+		if (day > today) return false;
+		if (day === today && !isEveningNow) return false;
+		return true;
+	}
+
+	const totalMissingSummary = $derived.by(() => {
+		let count = 0;
+		const items: { planTitle: string; day: string; slots: string[] }[] = [];
+		for (const plan of selectedPlans) {
+			const gaps = missingForPlan(plan);
+			for (const gap of gaps) {
+				count += gap.missingSlots.length;
+				items.push({
+					planTitle: plan.title,
+					day: gap.day,
+					slots: gap.missingSlots.map((slot) => slot.label)
+				});
+			}
+		}
+		return { count, items: items.reverse() };
 	});
 
 	function entriesForPlan(planId: number) {
@@ -331,7 +375,14 @@
 		const day = hoveredEntry ? entryIsoDate(hoveredEntry) : hoverDay;
 		if (!day) return null;
 		const matching = filteredEntries.filter((entry) => entryIsoDate(entry) === day);
-		return { day, entries: matching };
+		const missingLabels: string[] = [];
+		for (const plan of selectedPlans) {
+			const gap = missingForPlan(plan).find((item) => item.day === day);
+			if (gap) {
+				for (const slot of gap.missingSlots) missingLabels.push(slot.label);
+			}
+		}
+		return { day, entries: matching, missingLabels };
 	});
 
 	const reverseEntries = $derived([...filteredEntries].reverse());
@@ -404,29 +455,56 @@
 			{/if}
 
 			{#if availableSlots.length > 1}
-				<div class="flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
-					<span class="mr-1 text-xs font-semibold text-[#64748B]">Situation</span>
-					<button
-						class="rounded-full border px-2.5 py-0.5 text-xs font-semibold {slotFilter === 'all'
-							? 'border-ink bg-ink text-white'
-							: 'border-line bg-white text-muted'}"
-						type="button"
-						onclick={() => (slotFilter = 'all')}
-					>
-						All
-					</button>
-					{#each availableSlots as slot (slot.key)}
+				<div class="space-y-1.5 border-t border-line pt-2.5">
+					<div class="flex flex-wrap items-center gap-1.5">
+						<span class="mr-1 text-xs font-semibold text-[#64748B]">Filter situations</span>
 						<button
-							class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold {slotFilter === slot.key
+							class="rounded-full border px-2.5 py-0.5 text-xs font-semibold {!selectedSlotKeys.length
 								? 'border-ink bg-ink text-white'
-								: 'border-line bg-white text-ink hover:border-line-strong'}"
+								: 'border-line bg-white text-muted hover:border-line-strong'}"
 							type="button"
-							onclick={() => (slotFilter = slotFilter === slot.key ? 'all' : slot.key)}
+							onclick={() => (selectedSlotKeys = [])}
 						>
-							<span class="h-2 w-2 rounded-full" style:background={slotFilter === slot.key ? 'white' : slot.color}></span>
-							{slot.label}
+							All
 						</button>
-					{/each}
+						{#each availableSlots as slot (slot.key)}
+							{@const active = selectedSlotKeys.includes(slot.key)}
+							<button
+								class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition {active
+									? 'border-brand bg-brand text-white'
+									: 'border-line bg-white text-ink hover:border-line-strong'}"
+								type="button"
+								aria-pressed={active}
+								onclick={() => toggleSlotKey(slot.key)}
+							>
+								<span class="h-2 w-2 rounded-full" style:background={active ? 'white' : slot.color}></span>
+								{slot.label}
+							</button>
+						{/each}
+						{#if selectedSlotKeys.length}
+							<button
+								class="ml-1 text-xs font-semibold text-brand hover:underline"
+								type="button"
+								onclick={() => (selectedSlotKeys = [])}
+							>
+								Reset
+							</button>
+						{/if}
+					</div>
+					{#if selectedSlotKeys.length}
+						<p class="text-xs text-[#64748B]">
+							Showing combination:
+							<strong class="text-ink">
+								{availableSlots
+									.filter((slot) => selectedSlotKeys.includes(slot.key))
+									.map((slot) => slot.label)
+									.join(' + ')}
+							</strong>
+							· Click more pills to combine.
+						</p>
+					{:else}
+						<p class="text-xs text-[#64748B]">Pick one situation or combine several (e.g. Morning + After exercise).</p>
+					{/if}
 				</div>
 			{/if}
 
@@ -452,6 +530,34 @@
 				</div>
 			{/if}
 		</div>
+
+		<!-- Missing datapoints alert strip -->
+		{#if totalMissingSummary.count > 0}
+			<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-2 text-xs text-amber-950">
+				<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+					<span class="inline-flex items-center gap-1 font-semibold">
+						<span class="material-symbols-outlined text-[15px] text-amber-700">warning</span>
+						<span class="nums">{totalMissingSummary.count}</span> missing {totalMissingSummary.count === 1 ? 'datapoint' : 'datapoints'} in this window
+					</span>
+					<span class="text-amber-900">
+						{#each totalMissingSummary.items.slice(0, 3) as gap, idx (`${gap.day}-${idx}`)}
+							{#if idx > 0} · {/if}
+							<strong>{formatDate(gap.day)}:</strong> {gap.slots.join(', ')}
+						{/each}
+						{#if totalMissingSummary.items.length > 3}
+							· +{totalMissingSummary.items.length - 3} more {totalMissingSummary.items.length - 3 === 1 ? 'day' : 'days'}
+						{/if}
+					</span>
+				</div>
+				<button
+					class="rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
+					type="button"
+					onclick={() => (highlightMissing = !highlightMissing)}
+				>
+					{highlightMissing ? 'Highlights on' : 'Highlight gaps'}
+				</button>
+			</div>
+		{/if}
 
 		<!-- Live synchronized hover readout strip -->
 		{#if daySnapshot && viewMode === 'trend'}
@@ -485,6 +591,11 @@
 					{:else}
 						<span class="text-muted">No readings logged on this day.</span>
 					{/if}
+					{#if daySnapshot.missingLabels.length}
+						<span class="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 font-semibold text-amber-900">
+							Missing: {daySnapshot.missingLabels.join(', ')}
+						</span>
+					{/if}
 				</div>
 				<button class="text-[11px] font-semibold text-muted hover:text-ink" type="button" onclick={clearHover}>Clear</button>
 			</div>
@@ -498,6 +609,7 @@
 					<div class="border-b border-line p-3.5 last:border-b-0">
 						{#if track.kind === 'metric'}
 							{@const planEntries = entriesForPlan(track.plan.id)}
+							{@const planMissing = highlightMissing ? missingForPlan(track.plan) : []}
 							{@const summary = summarizeMetric(track.metric, planEntries, track.plan.formula.slots)}
 							{@const targetText = targetLabel(track.metric)}
 
@@ -610,6 +722,34 @@
 											<text x={PAD_L - 8} y={ty + 3} text-anchor="end" class="fill-[#64748b] font-sans text-[10px]">{tick}</text>
 										{/each}
 
+										<!-- Missing datapoint gap markers -->
+										{#each planMissing as gap (gap.day)}
+											{@const gx = xForDayCenter(gap.day)}
+											<g
+												class="cursor-pointer"
+												role="button"
+												tabindex="0"
+												aria-label="{formatDate(gap.day)} missing: {gap.missingSlots.map((s) => s.label).join(', ')}"
+												onmouseenter={() => {
+													hoverDay = gap.day;
+													hoverEntryId = null;
+												}}
+												onclick={() => {
+													hoverDay = gap.day;
+													hoverEntryId = null;
+												}}
+												onkeydown={(event) => {
+													if (event.key === 'Enter' || event.key === ' ') {
+														hoverDay = gap.day;
+														hoverEntryId = null;
+													}
+												}}
+											>
+												<line x1={gx} y1={PAD_T} x2={gx} y2={PAD_T + PLOT_H} stroke="#f59e0b" stroke-width="1.25" stroke-dasharray="3 3" opacity="0.55" />
+												<rect x={gx - 3.5} y={PAD_T + PLOT_H - 7} width="7" height="7" transform="rotate(45 {gx} {PAD_T + PLOT_H - 3.5})" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" />
+											</g>
+										{/each}
+
 										<!-- Synchronized crosshair -->
 										{#if crosshairX != null}
 											<line x1={crosshairX} y1={PAD_T} x2={crosshairX} y2={PAD_T + PLOT_H} stroke="#26487a" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
@@ -702,6 +842,33 @@
 											{@const ty = yForVal(tick, dom.min, dom.max)}
 											<line x1={PAD_L} y1={ty} x2={PAD_L + PLOT_W} y2={ty} stroke="#e2e8f0" stroke-width="1" />
 											<text x={PAD_L - 8} y={ty + 3} text-anchor="end" class="fill-[#64748b] font-sans text-[10px]">{tick}</text>
+										{/each}
+
+										{#each planMissing as gap (gap.day)}
+											{@const gx = xForDayCenter(gap.day)}
+											<g
+												class="cursor-pointer"
+												role="button"
+												tabindex="0"
+												aria-label="{formatDate(gap.day)} missing: {gap.missingSlots.map((s) => s.label).join(', ')}"
+												onmouseenter={() => {
+													hoverDay = gap.day;
+													hoverEntryId = null;
+												}}
+												onclick={() => {
+													hoverDay = gap.day;
+													hoverEntryId = null;
+												}}
+												onkeydown={(event) => {
+													if (event.key === 'Enter' || event.key === ' ') {
+														hoverDay = gap.day;
+														hoverEntryId = null;
+													}
+												}}
+											>
+												<line x1={gx} y1={PAD_T} x2={gx} y2={PAD_T + PLOT_H} stroke="#f59e0b" stroke-width="1.25" stroke-dasharray="3 3" opacity="0.55" />
+												<rect x={gx - 3.5} y={PAD_T + PLOT_H - 7} width="7" height="7" transform="rotate(45 {gx} {PAD_T + PLOT_H - 3.5})" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" />
+											</g>
 										{/each}
 
 										{#if crosshairX != null}
@@ -805,6 +972,33 @@
 											<text x={PAD_L - 8} y={ty + 3} text-anchor="end" class="fill-[#64748b] font-sans text-[10px]">{tick}</text>
 										{/each}
 
+										{#each planMissing as gap (gap.day)}
+											{@const gx = xForDayCenter(gap.day)}
+											<g
+												class="cursor-pointer"
+												role="button"
+												tabindex="0"
+												aria-label="{formatDate(gap.day)} missing: {gap.missingSlots.map((s) => s.label).join(', ')}"
+												onmouseenter={() => {
+													hoverDay = gap.day;
+													hoverEntryId = null;
+												}}
+												onclick={() => {
+													hoverDay = gap.day;
+													hoverEntryId = null;
+												}}
+												onkeydown={(event) => {
+													if (event.key === 'Enter' || event.key === ' ') {
+														hoverDay = gap.day;
+														hoverEntryId = null;
+													}
+												}}
+											>
+												<line x1={gx} y1={PAD_T} x2={gx} y2={PAD_T + PLOT_H} stroke="#f59e0b" stroke-width="1.25" stroke-dasharray="3 3" opacity="0.55" />
+												<rect x={gx - 3.5} y={PAD_T + PLOT_H - 7} width="7" height="7" transform="rotate(45 {gx} {PAD_T + PLOT_H - 3.5})" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" />
+											</g>
+										{/each}
+
 										{#if crosshairX != null}
 											<line x1={crosshairX} y1={PAD_T} x2={crosshairX} y2={PAD_T + PLOT_H} stroke="#26487a" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
 										{/if}
@@ -857,6 +1051,38 @@
 										aria-label="{track.metric.label} completion strip"
 									>
 										<line x1={PAD_L} y1="28" x2={PAD_L + PLOT_W} y2="28" stroke="#e2e8f0" stroke-width="1.5" />
+										{#each planMissing as gap (gap.day)}
+											{@const gx = xForDayCenter(gap.day)}
+											<rect
+												x={gx - 4.5}
+												y="23.5"
+												width="9"
+												height="9"
+												rx="2"
+												fill="#fef3c7"
+												stroke="#d97706"
+												stroke-width="1.25"
+												stroke-dasharray="2 1.5"
+												class="cursor-pointer"
+												role="button"
+												tabindex="0"
+												aria-label="{formatDate(gap.day)} missing: {gap.missingSlots.map((s) => s.label).join(', ')}"
+												onmouseenter={() => {
+													hoverDay = gap.day;
+													hoverEntryId = null;
+												}}
+												onclick={() => {
+													hoverDay = gap.day;
+													hoverEntryId = null;
+												}}
+												onkeydown={(event) => {
+													if (event.key === 'Enter' || event.key === ' ') {
+														hoverDay = gap.day;
+														hoverEntryId = null;
+													}
+												}}
+											/>
+										{/each}
 										{#if crosshairX != null}
 											<line x1={crosshairX} y1="6" x2={crosshairX} y2="52" stroke="#26487a" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
 										{/if}
@@ -911,7 +1137,10 @@
 							<!-- Check-in Adherence Matrix Track aligned to exact same X-axis -->
 							{@const planAllEntries = allWindowEntriesForPlan(track.plan.id)}
 							{@const adh = computeAdherence(track.plan, planAllEntries, days, today)}
-							{@const slotCount = track.plan.formula.slots.length}
+							{@const shownSlots = selectedSlotKeys.length
+								? track.plan.formula.slots.filter((slot) => selectedSlotKeys.includes(slot.label.toLowerCase()))
+								: track.plan.formula.slots}
+							{@const slotCount = Math.max(1, shownSlots.length)}
 							{@const rowH = 18}
 							{@const matrixH = PAD_T + slotCount * rowH + 26}
 							{@const cellW = PLOT_W / Math.max(1, days.length)}
@@ -934,6 +1163,10 @@
 										{:else}
 											check-ins logged
 										{/if}
+										<span class="ml-2 inline-flex items-center gap-2 text-[11px]">
+											<span class="inline-flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm bg-brand"></span>Logged</span>
+											<span class="inline-flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm border border-amber-500 bg-amber-100"></span>Missing</span>
+										</span>
 									</p>
 								</div>
 								{#if visibleTracks.length > 1 && !compact}
@@ -970,28 +1203,21 @@
 									{#if crosshairX != null}
 										<line x1={crosshairX} y1={PAD_T - 4} x2={crosshairX} y2={PAD_T + slotCount * rowH} stroke="#26487a" stroke-width="1" stroke-dasharray="3 3" opacity="0.6" />
 									{/if}
-									{#each track.plan.formula.slots as slot, rIdx (slot.id)}
+									{#each shownSlots as slot, rIdx (slot.id)}
 										{@const ry = PAD_T + rIdx * rowH}
-										<text x={PAD_L - 6} y={ry + 11} text-anchor="end" class="fill-[#64748b] text-[9px] font-medium">
+										<text x={PAD_L - 6} y={ry + 11} text-anchor="end" class="fill-[#64748b] font-sans text-[9px] font-medium">
 											{slot.label.length > 8 ? `${slot.label.slice(0, 7)}…` : slot.label}
 										</text>
 										{#each days as day, dIdx (day)}
 											{@const done = adh.byDay.get(day)?.has(slot.id) ?? false}
+											{@const missed = !done && highlightMissing && isScheduledDay(track.plan, day)}
 											{@const cx = PAD_L + dIdx * cellW + cellW / 2}
 											{@const boxW = Math.max(4, Math.min(13, cellW - 3))}
-											<rect
-												x={cx - boxW / 2}
-												y={ry + 2}
-												width={boxW}
-												height="12"
-												rx="2.5"
-												fill={done ? slot.color : '#f1f5f9'}
-												stroke={hoverDay === day ? '#16191b' : done ? slot.color : '#e2e8f0'}
-												stroke-width={hoverDay === day ? '1.5' : '1'}
+											<g
 												class="cursor-pointer"
 												role="button"
 												tabindex="0"
-												aria-label="{formatDate(day)} {slot.label}: {done ? 'logged' : 'not logged'}"
+												aria-label="{formatDate(day)} {slot.label}: {done ? 'logged' : missed ? 'missing' : 'not scheduled'}"
 												onmouseenter={() => {
 													hoverDay = day;
 													hoverEntryId = null;
@@ -1006,7 +1232,22 @@
 														hoverEntryId = null;
 													}
 												}}
-											/>
+											>
+												<rect
+													x={cx - boxW / 2}
+													y={ry + 2}
+													width={boxW}
+													height="12"
+													rx="2.5"
+													fill={done ? slot.color : missed ? '#fef3c7' : '#f1f5f9'}
+													stroke={hoverDay === day ? '#16191b' : done ? slot.color : missed ? '#d97706' : '#e2e8f0'}
+													stroke-width={hoverDay === day ? '1.5' : '1'}
+													stroke-dasharray={missed && hoverDay !== day ? '2 1.5' : undefined}
+												/>
+												{#if missed}
+													<circle cx={cx} cy={ry + 8} r="1.5" fill="#d97706" />
+												{/if}
+											</g>
 										{/each}
 									{/each}
 									{#each xTicks as day (day)}

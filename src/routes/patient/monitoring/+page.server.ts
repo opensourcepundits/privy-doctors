@@ -9,7 +9,8 @@ import {
 	monitoringEntriesForPatient,
 	monitoringPlansForPatient,
 	patientForUser,
-	setMonitoringPlanStatus
+	setMonitoringPlanStatus,
+	updateMonitoringPlan
 } from '#lib/server/clinic';
 
 export async function load({ locals, url }) {
@@ -69,6 +70,19 @@ export const actions = {
 			return fail(400, { message: 'Invalid status change.' });
 		}
 		await setMonitoringPlanStatus(patient.id, planId, next);
+		return { updatedPlan: planId };
+	},
+	updateMonitoring: async ({ request, locals }) => {
+		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in required.' });
+		const patient = await patientForUser(locals.user.id);
+		if (!patient) return fail(401, { message: 'Sign in required.' });
+		const data = await request.formData();
+		const planId = Number(data.get('plan_id'));
+		if (!Number.isInteger(planId) || planId <= 0) return fail(400, { message: 'Monitoring plan not found.' });
+		const parsed = readMonitoringPlanForm(data, liveDay());
+		if ('error' in parsed) return fail(400, { message: parsed.error });
+		const updated = await updateMonitoringPlan(patient.id, planId, parsed.value);
+		if ('error' in updated) return fail(400, { message: updated.error });
 		return { updatedPlan: planId };
 	},
 	deleteEntry: async ({ request, locals }) => {

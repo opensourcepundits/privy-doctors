@@ -100,6 +100,7 @@
 			vaccinate={!data.preview}
 			canLogMonitoring={!data.preview}
 			canToggleMonitoring={!data.preview}
+			canEditMonitoring={!data.preview}
 			message={form && 'message' in form && !('monitoringBuilder' in form) ? form.message : ''}
 		/>
 	</section>

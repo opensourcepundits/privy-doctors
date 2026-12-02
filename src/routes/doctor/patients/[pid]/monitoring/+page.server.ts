@@ -1,5 +1,8 @@
+import { fail } from '@sveltejs/kit';
 import { liveDay } from '#lib/format';
-import { monitoringEntriesForPatient, monitoringPlansForPatient } from '#lib/server/clinic';
+import { readMonitoringPlanForm } from '#lib/monitoring';
+import { monitoringEntriesForPatient, monitoringPlansForPatient, updateMonitoringPlan } from '#lib/server/clinic';
+import { requireChart } from '#lib/server/guard';
 
 export async function load({ parent, url }) {
 	const { patient } = await parent();
@@ -22,3 +25,17 @@ export async function load({ parent, url }) {
 		initialPlanIds: initialPlanIds.length ? initialPlanIds : plans.slice(0, 1).map((p) => p.id)
 	};
 }
+
+export const actions = {
+	updateMonitoring: async ({ request, params, locals }) => {
+		const { patient } = await requireChart(locals, params.pid);
+		const data = await request.formData();
+		const planId = Number(data.get('plan_id'));
+		if (!Number.isInteger(planId) || planId <= 0) return fail(400, { message: 'Monitoring plan not found.' });
+		const parsed = readMonitoringPlanForm(data, liveDay());
+		if ('error' in parsed) return fail(400, { message: parsed.error });
+		const updated = await updateMonitoringPlan(patient.id, planId, parsed.value);
+		if ('error' in updated) return fail(400, { message: updated.error });
+		return { updatedPlan: planId };
+	}
+};
