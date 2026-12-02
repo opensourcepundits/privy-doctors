@@ -140,46 +140,48 @@
 </script>
 
 <div class="space-y-2.5">
-	<div class="flex flex-wrap items-center gap-1.5">
-		{#each plan.formula.slots as slot (slot.id)}
-			{@const logged = entryForSlot(slot.id)}
-			{@const isOpen = formOpen && chosenSlotId === slot.id && recordedDate === today}
-			{@const missedEvening = isEveningNow && !logged && plan.status === 'active'}
-			<button
-				class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition {isOpen
-					? 'border-brand bg-brand text-white'
-					: logged
-						? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:border-emerald-400'
-						: missedEvening
-							? 'border-amber-300 bg-amber-50 text-amber-950 hover:border-amber-400'
-							: 'border-line bg-white text-ink hover:border-brand'}"
-				type="button"
-				onclick={() => openForSlot(slot.id)}
-			>
-				<span
-					class="h-2 w-2 shrink-0 rounded-full"
-					style:background={isOpen ? 'white' : logged ? '#059669' : missedEvening ? '#d97706' : slot.color}
-				></span>
-				<span>{slot.label}</span>
-				{#if logged}
-					<span class="nums font-normal opacity-80">· {formatEntrySummary(plan.formula, logged.readings)}</span>
-					<span class="material-symbols-outlined text-[15px]">check_circle</span>
-				{:else if missedEvening}
-					<span class="font-normal text-amber-800">· Not recorded</span>
-				{:else}
-					<span class="material-symbols-outlined text-[15px] opacity-60">add_circle</span>
-				{/if}
-			</button>
-		{/each}
+	{#if plan.formula.slots.length}
+		<div class="flex flex-wrap items-center gap-1.5">
+			{#each plan.formula.slots as slot (slot.id)}
+				{@const logged = entryForSlot(slot.id)}
+				{@const isOpen = formOpen && chosenSlotId === slot.id && recordedDate === today}
+				{@const missedEvening = isEveningNow && !logged && plan.status === 'active'}
+				<button
+					class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition {isOpen
+						? 'border-brand bg-brand text-white'
+						: logged
+							? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:border-emerald-400'
+							: missedEvening
+								? 'border-amber-300 bg-amber-50 text-amber-950 hover:border-amber-400'
+								: 'border-line bg-white text-ink hover:border-brand'}"
+					type="button"
+					onclick={() => openForSlot(slot.id)}
+				>
+					<span
+						class="h-2 w-2 shrink-0 rounded-full"
+						style:background={isOpen ? 'white' : logged ? '#059669' : missedEvening ? '#d97706' : slot.color}
+					></span>
+					<span>{slot.label}</span>
+					{#if logged}
+						<span class="nums font-normal opacity-80">· {formatEntrySummary(plan.formula, logged.readings)}</span>
+						<span class="material-symbols-outlined text-[15px]">check_circle</span>
+					{:else if missedEvening}
+						<span class="font-normal text-amber-800">· Not recorded</span>
+					{:else}
+						<span class="material-symbols-outlined text-[15px] opacity-60">add_circle</span>
+					{/if}
+				</button>
+			{/each}
+		</div>
+	{/if}
 
+	<div>
 		<button
-			class="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition {formOpen
-				? 'border-brand bg-brand text-white'
-				: 'border-brand bg-brand-soft text-brand hover:bg-brand hover:text-white'}"
+			class={formOpen ? 'btn-sm-line' : 'btn-sm'}
 			type="button"
 			onclick={openForNewReading}
 		>
-			<span class="material-symbols-outlined text-[15px]">{formOpen ? 'close' : 'add'}</span>
+			<span class="material-symbols-outlined text-[16px]">{formOpen ? 'close' : 'add'}</span>
 			{formOpen ? 'Close entry' : 'Log new reading'}
 		</button>
 	</div>
