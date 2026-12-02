@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
+	import { isoDate } from '#lib/format';
 	import { addDays } from '#lib/schedule';
 	import {
 		cloneFormula,
@@ -13,7 +14,8 @@
 		type MonitoringCadence,
 		type MonitoringFormula,
 		type MonitoringMetric,
-		type MonitoringMetricKind
+		type MonitoringMetricKind,
+		type MonitoringPlanRecord
 	} from '#lib/monitoring';
 
 	let {
@@ -22,6 +24,7 @@
 		submitLabel = 'Save monitoring plan',
 		role = 'doctor',
 		message = '',
+		initialPlan = null,
 		oncancel,
 		onsaved
 	}: {
@@ -30,27 +33,50 @@
 		submitLabel?: string;
 		role?: 'doctor' | 'patient';
 		message?: string;
+		initialPlan?: MonitoringPlanRecord | null;
 		oncancel?: () => void;
 		onsaved?: () => void;
 	} = $props();
 
 	const initialPreset = MONITORING_PRESETS[0];
-	function defaultStart() {
-		return today;
-	}
-	function defaultEnd() {
-		return initialPreset.defaultDays ? addDays(today, initialPreset.defaultDays - 1) : '';
-	}
 	function blankSlotsFormula(source: MonitoringFormula): MonitoringFormula {
 		return { ...cloneFormula(source), slots: [] };
 	}
-	let presetId = $state(initialPreset.id);
-	let title = $state(initialPreset.defaultTitle);
-	let instructions = $state('');
-	let startsOn = $state(defaultStart());
-	let endsOn = $state(defaultEnd());
-	let durationDays = $state<number | null>(initialPreset.defaultDays);
-	let formula = $state<MonitoringFormula>(blankSlotsFormula(initialPreset.formula));
+	function seedState() {
+		if (initialPlan) {
+			const start = isoDate(initialPlan.starts_on) || today;
+			const end = isoDate(initialPlan.ends_on);
+			return {
+				editing: true,
+				presetId: initialPlan.formula.templateId || 'custom',
+				title: initialPlan.title,
+				instructions: initialPlan.instructions ?? '',
+				startsOn: start,
+				endsOn: end,
+				durationDays: end ? -1 : null,
+				formula: cloneFormula(initialPlan.formula)
+			};
+		}
+		return {
+			editing: false,
+			presetId: initialPreset.id,
+			title: initialPreset.defaultTitle,
+			instructions: '',
+			startsOn: today,
+			endsOn: initialPreset.defaultDays ? addDays(today, initialPreset.defaultDays - 1) : '',
+			durationDays: initialPreset.defaultDays,
+			formula: blankSlotsFormula(initialPreset.formula)
+		};
+	}
+	const seed = seedState();
+	const isEditing = seed.editing;
+	let presetId = $state(seed.presetId);
+	let title = $state(seed.title);
+	let instructions = $state(seed.instructions);
+	let startsOn = $state(seed.startsOn);
+	let endsOn = $state(seed.endsOn);
+	let durationDays = $state<number | null>(seed.durationDays);
+	let formula = $state<MonitoringFormula>(seed.formula);
 	let customSlotName = $state('');
 	let showMetricEditor = $state(false);
 	let submitting = $state(false);
@@ -227,33 +253,43 @@
 
 <form class="space-y-4 rounded-xl border border-dashed border-[#CBD5E1] bg-white p-3.5" method="POST" {action} use:enhance={handleEnhance}>
 	<input type="hidden" name="formula_json" value={serializedFormula} />
+	{#if initialPlan}
+		<input type="hidden" name="plan_id" value={initialPlan.id} />
+	{/if}
 
 	{#if localError || message}
 		<p class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{localError || message}</p>
 	{/if}
 
-	<div>
-		<p class="text-sm font-semibold text-ink">1 · Situation preset</p>
-		<p class="mt-0.5 text-xs text-[#64748B]">
-			{role === 'doctor'
-				? 'Pick a clinical template or build a custom monitoring formula. Every field below is editable.'
-				: 'Choose what you are tracking, or choose Custom to set up your own.'}
-		</p>
-		<div class="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-			{#each MONITORING_PRESETS as preset (preset.id)}
-				<button
-					class="flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold transition {presetId === preset.id
-						? 'border-brand bg-brand-soft text-brand'
-						: 'border-line bg-[#F8FAFC] text-ink hover:border-line-strong'}"
-					type="button"
-					onclick={() => selectPreset(preset.id)}
-				>
-					<span class="material-symbols-outlined shrink-0 text-[18px]">{preset.icon}</span>
-					<span class="min-w-0 truncate">{preset.short}</span>
-				</button>
-			{/each}
+	{#if !isEditing}
+		<div>
+			<p class="text-sm font-semibold text-ink">1 · Situation preset</p>
+			<p class="mt-0.5 text-xs text-[#64748B]">
+				{role === 'doctor'
+					? 'Pick a clinical template or build a custom monitoring formula. Every field below is editable.'
+					: 'Choose what you are tracking, or choose Custom to set up your own.'}
+			</p>
+			<div class="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+				{#each MONITORING_PRESETS as preset (preset.id)}
+					<button
+						class="flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold transition {presetId === preset.id
+							? 'border-brand bg-brand-soft text-brand'
+							: 'border-line bg-[#F8FAFC] text-ink hover:border-line-strong'}"
+						type="button"
+						onclick={() => selectPreset(preset.id)}
+					>
+						<span class="material-symbols-outlined shrink-0 text-[18px]">{preset.icon}</span>
+						<span class="min-w-0 truncate">{preset.short}</span>
+					</button>
+				{/each}
+			</div>
 		</div>
-	</div>
+	{:else}
+		<div>
+			<p class="text-sm font-semibold text-ink">Edit monitoring plan</p>
+			<p class="mt-0.5 text-xs text-[#64748B]">Update the date range, frequency, check-in situations, measurements, or instructions. Existing readings are preserved.</p>
+		</div>
+	{/if}
 
 	<div class="grid gap-3 sm:grid-cols-2">
 		<label class="block text-sm font-semibold sm:col-span-2">

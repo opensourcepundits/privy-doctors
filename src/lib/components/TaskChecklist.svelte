@@ -3,6 +3,7 @@
 	import Mention from '#lib/components/Mention.svelte';
 	import MonitoringChartStack from '#lib/components/MonitoringChartStack.svelte';
 	import MonitoringCheckIn from '#lib/components/MonitoringCheckIn.svelte';
+	import MonitoringPlanBuilder from '#lib/components/MonitoringPlanBuilder.svelte';
 	import { formatDate, liveDay } from '#lib/format';
 	import {
 		describeMonitoringPlan,
@@ -45,6 +46,7 @@
 		vaccinate = false,
 		canLogMonitoring = false,
 		canToggleMonitoring = false,
+		canEditMonitoring = false,
 		message = ''
 	}: {
 		tasks: Task[];
@@ -56,12 +58,14 @@
 		vaccinate?: boolean;
 		canLogMonitoring?: boolean;
 		canToggleMonitoring?: boolean;
+		canEditMonitoring?: boolean;
 		message?: string;
 	} = $props();
 
 	let chosen = $state<Record<number, string>>({});
 	let sending = $state<number | null>(null);
 	let expandedCharts = $state<Record<number, boolean>>({});
+	let editingPlanId = $state<number | null>(null);
 
 	const activeToday = $derived(today || liveDay());
 
@@ -229,6 +233,16 @@
 												</span>
 												{expandedCharts[plan.id] ? 'Hide preview' : 'Preview graphs'}
 											</button>
+											{#if canEditMonitoring}
+												<button
+													class="btn-sm-line"
+													type="button"
+													onclick={() => (editingPlanId = editingPlanId === plan.id ? null : plan.id)}
+												>
+													<span class="material-symbols-outlined text-[16px]">{editingPlanId === plan.id ? 'close' : 'edit'}</span>
+													{editingPlanId === plan.id ? 'Close edit' : 'Edit plan'}
+												</button>
+											{/if}
 											{#if canToggleMonitoring}
 												<form method="POST" action="?/toggleMonitoringStatus" use:enhance>
 													<input type="hidden" name="plan_id" value={plan.id} />
@@ -239,6 +253,20 @@
 												</form>
 											{/if}
 										</div>
+
+										{#if editingPlanId === plan.id && canEditMonitoring}
+											<div class="pt-1">
+												<MonitoringPlanBuilder
+													action="?/updateMonitoring"
+													today={activeToday}
+													role="patient"
+													initialPlan={plan}
+													submitLabel="Save plan changes"
+													oncancel={() => (editingPlanId = null)}
+													onsaved={() => (editingPlanId = null)}
+												/>
+											</div>
+										{/if}
 
 										{#if expandedCharts[plan.id]}
 											<div class="pt-1">

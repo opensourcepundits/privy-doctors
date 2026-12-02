@@ -612,10 +612,27 @@ export function readMonitoringEntryForm(
 	const slotId = matchedSlot ? matchedSlot.id : slotIdRaw ? slugifyKey(slotIdRaw, 'extra') : null;
 	const slotLabel = matchedSlot?.label ?? (customSlotLabel || (slotId ? 'Extra check-in' : null));
 
+	const recordedDateInput = String(data.get('recorded_date') ?? '').trim();
+	const recordedTimeInput = String(data.get('recorded_time') ?? '').trim();
 	const recordedAtInput = String(data.get('recorded_at') ?? '').trim();
 	let recordedAt = fallbackStamp;
 	let recordedDate = fallbackDate;
-	if (recordedAtInput) {
+	if (recordedDateInput) {
+		if (!validDate(recordedDateInput)) {
+			return { error: 'Enter a valid date for this reading.' };
+		}
+		recordedDate = recordedDateInput;
+		if (recordedTimeInput) {
+			if (!/^\d{2}:\d{2}(:\d{2})?$/.test(recordedTimeInput)) {
+				return { error: 'Enter a valid time for this reading.' };
+			}
+			const fullTime = recordedTimeInput.length === 5 ? `${recordedTimeInput}:00` : recordedTimeInput;
+			recordedAt = `${recordedDateInput} ${fullTime}`;
+		} else {
+			const fallbackTime = fallbackStamp.slice(11, 19) || '12:00:00';
+			recordedAt = `${recordedDateInput} ${fallbackTime}`;
+		}
+	} else if (recordedAtInput) {
 		const normalized = recordedAtInput.replace('T', ' ');
 		if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(normalized)) {
 			recordedAt = normalized.length === 16 ? `${normalized}:00` : normalized;
@@ -1100,6 +1117,52 @@ export function computeAdherence(
 
 	const rate = expected > 0 ? Math.min(100, Math.round((completed / expected) * 100)) : null;
 	return { completed, expected, rate, byDay };
+}
+
+export type MissingDayDetail = {
+	day: string;
+	missingSlots: MonitoringSlot[];
+};
+
+export function findMissingSessions(
+	plan: Pick<MonitoringPlanRecord, 'formula' | 'starts_on' | 'ends_on' | 'status'>,
+	entries: MonitoringEntryRecord[],
+	days: string[],
+	today: string,
+	options?: { includeToday?: boolean; slotKeys?: string[] }
+): MissingDayDetail[] {
+	if (plan.formula.cadence !== 'daily' || !plan.formula.slots.length) return [];
+	const startIso = isoDate(plan.starts_on);
+	const endIso = isoDate(plan.ends_on);
+	const includeToday = options?.includeToday ?? false;
+	const filterKeys = options?.slotKeys?.length ? new Set(options.slotKeys) : null;
+	const slotsToCheck = filterKeys
+		? plan.formula.slots.filter((slot) => filterKeys.has(slot.label.toLowerCase()))
+		: plan.formula.slots;
+	if (!slotsToCheck.length) return [];
+
+	const byDay = new Map<string, Set<string>>();
+	for (const entry of entries) {
+		const day = entryIsoDate(entry);
+		if (!day) continue;
+		const set = byDay.get(day) ?? new Set<string>();
+		if (entry.slot_id) set.add(entry.slot_id);
+		byDay.set(day, set);
+	}
+
+	const missing: MissingDayDetail[] = [];
+	for (const day of days) {
+		if (startIso && day < startIso) continue;
+		if (endIso && day > endIso) continue;
+		if (day > today) continue;
+		if (day === today && !includeToday) continue;
+		const logged = byDay.get(day);
+		const unlogged = slotsToCheck.filter((slot) => !logged?.has(slot.id));
+		if (unlogged.length) {
+			missing.push({ day, missingSlots: unlogged });
+		}
+	}
+	return missing;
 }
 
 export function extractBpHrFromEntry(formula: MonitoringFormula, readings: MonitoringReadings) {

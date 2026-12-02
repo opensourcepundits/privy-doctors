@@ -1,12 +1,15 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
+	import { formatDate } from '#lib/format';
 	import {
 		entryIsoDate,
+		findMissingSessions,
 		formatEntrySummary,
 		targetLabel,
 		type MonitoringEntryRecord,
 		type MonitoringPlanRecord
 	} from '#lib/monitoring';
+	import { addDays } from '#lib/schedule';
 
 	let {
 		plan,
@@ -22,36 +25,45 @@
 		compact?: boolean;
 	} = $props();
 
-	let openSlotId = $state<string | null>(null);
+	let formOpen = $state(false);
+	let chosenSlotId = $state<string>('');
 	let customSlotLabel = $state('');
-	let recordedAt = $state('');
+	let recordedDate = $state('');
+	let recordedTime = $state('');
+	let chosenMetricKeys = $state<string[]>([]);
 	let scaleValues = $state<Record<string, number>>({});
 	let boolValues = $state<Record<string, 'yes' | 'no' | ''>>({});
 	let saving = $state(false);
 	let formError = $state('');
 	let justSaved = $state('');
 
-	function localNowInput() {
+	function localClockNow() {
 		const now = new Date();
 		const pad = (n: number) => String(n).padStart(2, '0');
-		return `${today}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+		return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 	}
 
+	const isEveningNow = $derived(new Date().getHours() >= 18);
 	const todayEntries = $derived(entries.filter((entry) => entryIsoDate(entry) === today));
+	const yesterday = $derived(addDays(today, -1));
+
+	const missingRecent = $derived(
+		plan.status === 'active'
+			? findMissingSessions(plan, entries, [yesterday, today], today, { includeToday: isEveningNow })
+			: []
+	);
 
 	function entryForSlot(slotId: string) {
 		return todayEntries.filter((entry) => entry.slot_id === slotId).at(-1) ?? null;
 	}
 
-	function openSlot(slotId: string) {
+	function seedFormState(slotId: string, dateOverride?: string) {
 		formError = '';
 		justSaved = '';
-		if (openSlotId === slotId) {
-			openSlotId = null;
-			return;
-		}
-		openSlotId = slotId;
-		recordedAt = localNowInput();
+		chosenSlotId = slotId;
+		recordedDate = dateOverride || today;
+		recordedTime = dateOverride && dateOverride !== today ? '19:00' : localClockNow();
+		chosenMetricKeys = plan.formula.metrics.map((metric) => metric.key);
 		scaleValues = {};
 		boolValues = {};
 		for (const metric of plan.formula.metrics) {
@@ -59,10 +71,44 @@
 		}
 	}
 
+	function openForNewReading() {
+		if (formOpen) {
+			formOpen = false;
+			return;
+		}
+		const firstUnlogged = plan.formula.slots.find((slot) => !entryForSlot(slot.id));
+		seedFormState(firstUnlogged?.id ?? (plan.formula.slots[0]?.id ?? '_custom'));
+		formOpen = true;
+	}
+
+	function openForSlot(slotId: string, dateOverride?: string) {
+		if (formOpen && chosenSlotId === slotId && recordedDate === (dateOverride || today)) {
+			formOpen = false;
+			return;
+		}
+		seedFormState(slotId, dateOverride);
+		formOpen = true;
+	}
+
+	function toggleMetricInput(key: string) {
+		if (chosenMetricKeys.includes(key)) {
+			if (chosenMetricKeys.length <= 1) return;
+			chosenMetricKeys = chosenMetricKeys.filter((item) => item !== key);
+		} else {
+			chosenMetricKeys = [...chosenMetricKeys, key];
+		}
+	}
+
 	const activeSlot = $derived(
-		openSlotId && openSlotId !== '_extra'
-			? plan.formula.slots.find((slot) => slot.id === openSlotId) ?? null
+		chosenSlotId && chosenSlotId !== '_custom'
+			? plan.formula.slots.find((slot) => slot.id === chosenSlotId) ?? null
 			: null
+	);
+
+	const visibleMetrics = $derived(
+		plan.formula.metrics.filter((metric) =>
+			chosenMetricKeys.length ? chosenMetricKeys.includes(metric.key) : true
+		)
 	);
 
 	const submitEntry: SubmitFunction = () => {
@@ -85,7 +131,7 @@
 					return;
 				}
 				justSaved = activeSlot ? `${activeSlot.label} reading logged` : 'Reading logged';
-				openSlotId = null;
+				formOpen = false;
 				customSlotLabel = '';
 			}
 			await update();
@@ -97,24 +143,29 @@
 	<div class="flex flex-wrap items-center gap-1.5">
 		{#each plan.formula.slots as slot (slot.id)}
 			{@const logged = entryForSlot(slot.id)}
-			{@const isOpen = openSlotId === slot.id}
+			{@const isOpen = formOpen && chosenSlotId === slot.id && recordedDate === today}
+			{@const missedEvening = isEveningNow && !logged && plan.status === 'active'}
 			<button
 				class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition {isOpen
 					? 'border-brand bg-brand text-white'
 					: logged
 						? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:border-emerald-400'
-						: 'border-line bg-white text-ink hover:border-brand'}"
+						: missedEvening
+							? 'border-amber-300 bg-amber-50 text-amber-950 hover:border-amber-400'
+							: 'border-line bg-white text-ink hover:border-brand'}"
 				type="button"
-				onclick={() => openSlot(slot.id)}
+				onclick={() => openForSlot(slot.id)}
 			>
 				<span
 					class="h-2 w-2 shrink-0 rounded-full"
-					style:background={isOpen ? 'white' : logged ? '#059669' : slot.color}
+					style:background={isOpen ? 'white' : logged ? '#059669' : missedEvening ? '#d97706' : slot.color}
 				></span>
 				<span>{slot.label}</span>
 				{#if logged}
 					<span class="nums font-normal opacity-80">· {formatEntrySummary(plan.formula, logged.readings)}</span>
 					<span class="material-symbols-outlined text-[15px]">check_circle</span>
+				{:else if missedEvening}
+					<span class="font-normal text-amber-800">· Not recorded</span>
 				{:else}
 					<span class="material-symbols-outlined text-[15px] opacity-60">add_circle</span>
 				{/if}
@@ -122,22 +173,47 @@
 		{/each}
 
 		<button
-			class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs font-semibold transition {openSlotId === '_extra'
+			class="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition {formOpen
 				? 'border-brand bg-brand text-white'
-				: 'border-dashed border-line-strong bg-[#F8FAFC] text-muted hover:border-brand hover:text-brand'}"
+				: 'border-brand bg-brand-soft text-brand hover:bg-brand hover:text-white'}"
 			type="button"
-			onclick={() => openSlot('_extra')}
+			onclick={openForNewReading}
 		>
-			<span class="material-symbols-outlined text-[15px]">add</span>
-			{plan.formula.slots.length ? 'Log extra / earlier' : 'Log reading'}
+			<span class="material-symbols-outlined text-[15px]">{formOpen ? 'close' : 'add'}</span>
+			{formOpen ? 'Close entry' : 'Log new reading'}
 		</button>
 	</div>
+
+	{#if missingRecent.length && !formOpen}
+		<div class="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-950">
+			<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+				<span class="inline-flex items-center gap-1 font-semibold">
+					<span class="material-symbols-outlined text-[15px] text-amber-700">schedule</span>
+					Missing check-ins:
+				</span>
+				{#each missingRecent as item (item.day)}
+					<span class="inline-flex flex-wrap items-center gap-1">
+						<span class="font-semibold">{item.day === today ? 'Today' : item.day === yesterday ? 'Yesterday' : formatDate(item.day)}:</span>
+						{#each item.missingSlots as slot (slot.id)}
+							<button
+								class="rounded-full border border-amber-300 bg-white px-2 py-0.5 font-semibold text-amber-900 hover:bg-amber-100"
+								type="button"
+								onclick={() => openForSlot(slot.id, item.day)}
+							>
+								Log {slot.label}
+							</button>
+						{/each}
+					</span>
+				{/each}
+			</div>
+		</div>
+	{/if}
 
 	{#if justSaved}
 		<p class="text-xs font-semibold text-emerald-700" role="status">{justSaved}</p>
 	{/if}
 
-	{#if openSlotId}
+	{#if formOpen}
 		<form
 			class="space-y-3 rounded-xl border border-brand-tint bg-brand-wash/60 p-3"
 			method="POST"
@@ -145,21 +221,21 @@
 			use:enhance={submitEntry}
 		>
 			<input type="hidden" name="plan_id" value={plan.id} />
-			<input type="hidden" name="slot_id" value={openSlotId === '_extra' ? '' : openSlotId} />
+			<input type="hidden" name="slot_id" value={chosenSlotId === '_custom' ? '' : chosenSlotId} />
 
 			<div class="flex items-center justify-between gap-2">
 				<div>
 					<p class="text-sm font-semibold text-ink">
-						{activeSlot ? `Log ${activeSlot.label}` : 'Log a reading'}
+						{activeSlot ? `Log ${activeSlot.label}` : 'Log new reading'}
 					</p>
 					{#if activeSlot?.hint}
-						<p class="text-xs text-muted">{activeSlot.hint}</p>
+						<p class="text-xs text-[#64748B]">{activeSlot.hint}</p>
 					{/if}
 				</div>
 				<button
-					class="text-xs font-semibold text-muted hover:text-ink"
+					class="text-xs font-semibold text-[#64748B] hover:text-ink"
 					type="button"
-					onclick={() => (openSlotId = null)}
+					onclick={() => (formOpen = false)}
 				>
 					Close
 				</button>
@@ -169,9 +245,37 @@
 				<p class="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700">{formError}</p>
 			{/if}
 
-			{#if openSlotId === '_extra'}
+			<!-- Session / situation chooser -->
+			<div>
+				<p class="text-xs font-semibold text-[#64748B]">Which session is this for?</p>
+				<div class="mt-1.5 flex flex-wrap gap-1.5">
+					{#each plan.formula.slots as slot (slot.id)}
+						<button
+							class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition {chosenSlotId === slot.id
+								? 'border-brand bg-brand text-white'
+								: 'border-line bg-white text-ink hover:border-line-strong'}"
+							type="button"
+							onclick={() => (chosenSlotId = slot.id)}
+						>
+							<span class="h-2 w-2 rounded-full" style:background={chosenSlotId === slot.id ? 'white' : slot.color}></span>
+							{slot.label}
+						</button>
+					{/each}
+					<button
+						class="rounded-full border px-2.5 py-1 text-xs font-semibold transition {chosenSlotId === '_custom'
+							? 'border-brand bg-brand text-white'
+							: 'border-dashed border-line-strong bg-white text-[#64748B] hover:border-brand hover:text-brand'}"
+						type="button"
+						onclick={() => (chosenSlotId = '_custom')}
+					>
+						Other / custom
+					</button>
+				</div>
+			</div>
+
+			{#if chosenSlotId === '_custom'}
 				<label class="block text-xs font-semibold">
-					Situation / label <span class="font-normal text-muted">optional</span>
+					Situation label <span class="font-normal text-[#64748B]">optional</span>
 					<input
 						class="field mt-1 !h-10 text-sm"
 						name="slot_label"
@@ -182,13 +286,34 @@
 				</label>
 			{/if}
 
+			<!-- Metric input chooser when plan tracks multiple measurements -->
+			{#if plan.formula.metrics.length > 1}
+				<div>
+					<p class="text-xs font-semibold text-[#64748B]">What are you recording?</p>
+					<div class="mt-1.5 flex flex-wrap gap-1.5">
+						{#each plan.formula.metrics as metric (metric.key)}
+							{@const included = chosenMetricKeys.includes(metric.key)}
+							<button
+								class="rounded-md border px-2.5 py-1 text-xs font-semibold transition {included
+									? 'border-brand bg-brand-soft text-brand'
+									: 'border-line bg-white text-[#64748B] opacity-70 hover:opacity-100'}"
+								type="button"
+								onclick={() => toggleMetricInput(metric.key)}
+							>
+								{included ? '✓' : '+'} {metric.label}
+							</button>
+						{/each}
+					</div>
+				</div>
+			{/if}
+
 			<div class="grid gap-2.5 {compact ? '' : 'sm:grid-cols-2'}">
-				{#each plan.formula.metrics as metric (metric.key)}
+				{#each visibleMetrics as metric (metric.key)}
 					{@const target = targetLabel(metric)}
 					{#if metric.kind === 'bp'}
 						<div class="{compact ? '' : 'sm:col-span-2'}">
 							<div class="flex items-baseline justify-between gap-2">
-								<p class="text-xs font-semibold">{metric.label} <span class="font-normal text-muted">mmHg</span></p>
+								<p class="text-xs font-semibold">{metric.label} <span class="font-normal text-[#64748B]">mmHg</span></p>
 								{#if target}<span class="nums text-[11px] text-emerald-700">{target}</span>{/if}
 							</div>
 							<div class="mt-1 grid grid-cols-2 gap-2">
@@ -217,7 +342,7 @@
 					{:else if metric.kind === 'number'}
 						<label class="block">
 							<span class="flex items-baseline justify-between gap-2 text-xs font-semibold">
-								<span>{metric.label}{#if metric.unit} <span class="font-normal text-muted">{metric.unit}</span>{/if}</span>
+								<span>{metric.label}{#if metric.unit} <span class="font-normal text-[#64748B]">{metric.unit}</span>{/if}</span>
 								{#if target}<span class="nums text-[11px] font-normal text-emerald-700">{target}</span>{/if}
 							</span>
 							<input
@@ -238,7 +363,7 @@
 						<div class="{compact ? '' : 'sm:col-span-2'}">
 							<input type="hidden" name="metric_{metric.key}" value={chosen ?? ''} />
 							<div class="flex items-baseline justify-between gap-2">
-								<p class="text-xs font-semibold">{metric.label} <span class="nums font-normal text-muted">{lo}–{hi}</span></p>
+								<p class="text-xs font-semibold">{metric.label} <span class="nums font-normal text-[#64748B]">{lo}–{hi}</span></p>
 								{#if target}<span class="nums text-[11px] text-emerald-700">{target}</span>{/if}
 							</div>
 							<div class="mt-1.5 flex flex-wrap gap-1">
@@ -254,7 +379,7 @@
 									</button>
 								{/each}
 							</div>
-							<div class="mt-0.5 flex justify-between text-[11px] text-muted">
+							<div class="mt-0.5 flex justify-between text-[11px] text-[#64748B]">
 								<span>{metric.lowLabel ?? 'Low'}</span>
 								<span>{metric.highLabel ?? 'High'}</span>
 							</div>
@@ -289,23 +414,29 @@
 				{/each}
 			</div>
 
-			<div class="grid gap-2 sm:grid-cols-2">
+			<!-- Split Date & Time inputs -->
+			<div class="grid grid-cols-2 gap-2">
 				<label class="block text-xs font-semibold">
-					Date &amp; time
-					<input class="field mt-1 !h-10 text-sm" name="recorded_at" type="datetime-local" bind:value={recordedAt} />
+					Date
+					<input class="field mt-1 !h-10 text-sm" name="recorded_date" type="date" required max={today} bind:value={recordedDate} />
 				</label>
 				<label class="block text-xs font-semibold">
-					Quick note <span class="font-normal text-muted">optional</span>
-					<input class="field mt-1 !h-10 text-sm" name="note" maxlength="400" placeholder="e.g. After 20 min brisk walk" />
+					Time
+					<input class="field mt-1 !h-10 text-sm" name="recorded_time" type="time" required bind:value={recordedTime} />
 				</label>
 			</div>
+
+			<label class="block text-xs font-semibold">
+				Quick note <span class="font-normal text-[#64748B]">optional</span>
+				<input class="field mt-1 !h-10 text-sm" name="note" maxlength="400" placeholder="e.g. After 20 min brisk walk" />
+			</label>
 
 			<div class="flex flex-wrap items-center gap-2">
 				<button class="btn-sm" type="submit" disabled={saving}>
 					<span class="material-symbols-outlined text-base">check</span>
 					{saving ? 'Saving…' : 'Save reading'}
 				</button>
-				<button class="btn-sm-line" type="button" onclick={() => (openSlotId = null)}>Cancel</button>
+				<button class="btn-sm-line" type="button" onclick={() => (formOpen = false)}>Cancel</button>
 			</div>
 		</form>
 	{/if}

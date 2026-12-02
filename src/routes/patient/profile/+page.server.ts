@@ -9,6 +9,8 @@ import {
 	doctorById,
 	encountersFor,
 	ensureRecordToken,
+	monitoringEntriesForPatient,
+	monitoringPlansForPatient,
 	patientForUser,
 	recordPayload,
 	shredPatient,
@@ -46,6 +48,22 @@ export function load({ parent }: { parent: () => Promise<{ patient: { id: number
 				return {
 					id: Number(row.id),
 					label: [when, focus, doctor].filter(Boolean).join(' · ')
+				};
+			});
+		}),
+		graphs: parent().then(async ({ patient }) => {
+			if (patient.shredded) return [];
+			const [plans, entries] = await Promise.all([
+				monitoringPlansForPatient(patient.id),
+				monitoringEntriesForPatient(patient.id)
+			]);
+			return plans.map((plan) => {
+				const planEntries = entries.filter((entry) => entry.plan_id === plan.id);
+				const latest = planEntries.at(-1) ?? null;
+				return {
+					plan,
+					count: planEntries.length,
+					latest
 				};
 			});
 		})

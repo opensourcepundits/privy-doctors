@@ -5516,3 +5516,131 @@ export async function setMonitoringPlanStatus(
 		throw error;
 	}
 }
+
+export async function updateMonitoringPlan(
+	patientId: number,
+	planId: number,
+	input: {
+		title: string;
+		instructions: string | null;
+		startsOn: string;
+		endsOn: string | null;
+		formula: MonitoringFormula;
+	}
+) {
+	const summary = describeMonitoringPlan(input.formula, input.startsOn, input.endsOn);
+	const sealedFormula = JSON.stringify(
+		await sealText(patientId, 'formula', JSON.stringify(input.formula))
+	);
+	try {
+		const updated = await client.begin(async (sql) => {
+			const [plan] = await sql<{ id: number; task_id: number | null; order_id: number | null }[]>`
+				UPDATE monitoring_plans
+				SET
+					title = ${await sealText(patientId, 'title', input.title)},
+					instructions = ${input.instructions ? await sealText(patientId, 'instructions', input.instructions) : null},
+					formula = ${sealedFormula}::jsonb,
+					starts_on = ${input.startsOn},
+					ends_on = ${input.endsOn}
+				WHERE id = ${planId} AND patient_id = ${patientId}
+				RETURNING id, task_id, order_id
+			`;
+			if (!plan) return null;
+			if (plan.task_id) {
+				await sql`
+					UPDATE patient_tasks
+					SET
+						title = ${await sealText(patientId, 'title', input.title)},
+						detail = ${await sealText(patientId, 'detail', summary)},
+						note = ${input.instructions ? await sealText(patientId, 'note', input.instructions) : null}
+					WHERE id = ${plan.task_id} AND patient_id = ${patientId}
+				`;
+			}
+			if (plan.order_id) {
+				await sql`
+					UPDATE consultation_orders
+					SET
+						title = ${await sealText(patientId, 'title', input.title)},
+						detail = ${await sealText(patientId, 'detail', summary)},
+						note = ${input.instructions ? await sealText(patientId, 'note', input.instructions) : null},
+						completes_on = ${input.endsOn}
+					WHERE id = ${plan.order_id}
+				`;
+			}
+			return plan;
+		});
+		if (!updated) return { error: 'Monitoring plan not found.' };
+		return { saved: true as const, id: updated.id };
+	} catch (error) {
+		if (isMissingMonitoringRelation(error)) return { error: MISSING_MONITORING_TABLES_MSG };
+		throw error;
+	}
+}
+
+export async function syncMissedMonitoringNotifications(patientId: number, userId: number | null) {
+	if (!userId) return;
+	try {
+		const plans = await monitoringPlansForPatient(patientId);
+		const activeDaily = plans.filter(
+			(plan) => plan.status === 'active' && plan.formula.cadence === 'daily' && plan.formula.slots.length > 0
+		);
+		if (!activeDaily.length) return;
+
+		const now = new Date();
+		const { date: today } = nowLocal();
+		const yesterday = addDays(today, -1);
+		const isEvening = now.getHours() >= 18;
+		const checkDays = isEvening ? [yesterday, today] : [yesterday];
+
+		const planIds = activeDaily.map((plan) => plan.id);
+		const rawEntries = await client<Record<string, unknown>[]>`
+			SELECT * FROM monitoring_entries
+			WHERE patient_id = ${patientId}
+			  AND plan_id = ANY(${planIds})
+			  AND recorded_date >= ${yesterday}
+		`;
+		const entries = (await presentChart(patientId, rawEntries)).map(hydrateMonitoringEntry);
+
+		const recentNotes = await presentChart(
+			patientId,
+			await client<{ title: string }[]>`
+				SELECT title FROM notifications
+				WHERE user_id = ${userId} AND created_at >= NOW() - INTERVAL '4 days'
+			`
+		);
+		const existingTitles = new Set(recentNotes.map((row) => String(row.title ?? '').trim()));
+
+		for (const plan of activeDaily) {
+			const planEntries = entries.filter((entry) => entry.plan_id === plan.id);
+			const startIso = isoDate(plan.starts_on);
+			const endIso = isoDate(plan.ends_on);
+
+			for (const day of checkDays) {
+				if (startIso && day < startIso) continue;
+				if (endIso && day > endIso) continue;
+				const loggedSlots = new Set(
+					planEntries.filter((entry) => isoDate(entry.recorded_date) === day).map((entry) => entry.slot_id)
+				);
+				const missing = plan.formula.slots.filter((slot) => !loggedSlots.has(slot.id));
+				if (!missing.length) continue;
+
+				const isTodayEve = day === today;
+				const label = formatDate(day);
+				const title = isTodayEve
+					? `Evening check-in reminder · ${plan.title} (${label})`
+					: `Missed session · ${plan.title} (${label})`;
+				if (existingTitles.has(title)) continue;
+
+				const slotList = missing.map((slot) => slot.label).join(', ');
+				const body = isTodayEve
+					? `You have not recorded today's check-in (${slotList}) yet. Open To do to log your reading.`
+					: `No reading was recorded on ${label} for: ${slotList}. You can still backfill it or review the gap in My graphs.`;
+				await notify(userId, title, body, patientId);
+				existingTitles.add(title);
+			}
+		}
+	} catch (error) {
+		if (isMissingMonitoringRelation(error)) return;
+		console.error('Missed monitoring reminder check failed:', error);
+	}
+}

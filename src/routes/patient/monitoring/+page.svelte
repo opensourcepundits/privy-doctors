@@ -13,6 +13,7 @@
 	let { data, form }: PageProps = $props();
 	let builderOverride = $state<boolean | null>(null);
 	let pickedCheckInPlanId = $state<number | null>(null);
+	let editingPlanId = $state<number | null>(null);
 
 	const builderOpen = $derived(
 		builderOverride ?? Boolean(form && 'monitoringBuilder' in form && form.monitoringBuilder)
@@ -137,6 +138,14 @@
 						</p>
 						{#if !data.preview}
 							<div class="flex flex-wrap gap-1.5 pt-1">
+								<button
+									class="btn-sm-line"
+									type="button"
+									onclick={() => (editingPlanId = editingPlanId === plan.id ? null : plan.id)}
+								>
+									<span class="material-symbols-outlined text-[15px]">{editingPlanId === plan.id ? 'close' : 'edit'}</span>
+									{editingPlanId === plan.id ? 'Close edit' : 'Edit plan'}
+								</button>
 								{#if plan.status === 'active'}
 									<form method="POST" action="?/toggleMonitoringStatus" use:enhance>
 										<input type="hidden" name="plan_id" value={plan.id} />
@@ -156,6 +165,19 @@
 									</form>
 								{/if}
 							</div>
+							{#if editingPlanId === plan.id}
+								<div class="pt-2">
+									<MonitoringPlanBuilder
+										action="?/updateMonitoring"
+										today={data.today}
+										role="patient"
+										initialPlan={plan}
+										submitLabel="Save plan changes"
+										oncancel={() => (editingPlanId = null)}
+										onsaved={() => (editingPlanId = null)}
+									/>
+								</div>
+							{/if}
 						{/if}
 					</article>
 				{/each}

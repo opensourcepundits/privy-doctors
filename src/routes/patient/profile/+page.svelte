@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { onMount } from 'svelte';
 	import { ageLabel, formatDate, formatTime, initials, liveProcedureYear } from '#lib/format';
+	import { describeMonitoringPlan, formatEntrySummary } from '#lib/monitoring';
 	import Select from '#lib/components/Select.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import type { PageProps } from './$types';
@@ -234,7 +235,67 @@
 			<span class="material-symbols-outlined text-lg">diversity_3</span>
 			My circle
 		</a>
+		<a class="btn" href="/patient/monitoring">
+			<span class="material-symbols-outlined text-lg">stacked_line_chart</span>
+			My graphs
+		</a>
 	</div>
+
+	{#if !censored}
+		{#await data.graphs then graphs}
+			<section class="mt-4 rounded-lg border border-line bg-white p-4" aria-labelledby="profile-graphs-heading">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<div>
+						<h2 id="profile-graphs-heading" class="display text-base font-semibold text-ink">My graphs</h2>
+						<p class="text-xs text-[#64748B]">All of your monitoring plans and stackable tracking graphs.</p>
+					</div>
+					<a class="btn-sm" href="/patient/monitoring">
+						<span class="material-symbols-outlined text-[16px]">stacked_line_chart</span>
+						Open all graphs
+					</a>
+				</div>
+				{#if graphs.length}
+					<ul class="mt-3 divide-y divide-line border-t border-line">
+						{#each graphs as item (item.plan.id)}
+							<li class="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
+								<div class="min-w-0 flex-1">
+									<div class="flex flex-wrap items-center gap-2">
+										<a class="font-semibold text-ink hover:text-brand hover:underline" href="/patient/monitoring?plan={item.plan.id}">
+											{item.plan.title}
+										</a>
+										<span
+											class="rounded-full border px-2 py-0.5 text-[11px] font-semibold {item.plan.status === 'completed'
+												? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+												: item.plan.status === 'paused'
+													? 'border-slate-200 bg-slate-100 text-slate-700'
+													: 'border-brand-tint bg-brand-soft text-brand'}"
+										>
+											{item.plan.status}
+										</span>
+									</div>
+									<p class="mt-0.5 text-xs text-brand">
+										{describeMonitoringPlan(item.plan.formula, item.plan.starts_on, item.plan.ends_on)}
+									</p>
+									<p class="mt-0.5 text-xs text-[#64748B]">
+										<strong class="nums text-ink">{item.count}</strong> {item.count === 1 ? 'reading' : 'readings'}
+										{#if item.latest}
+											· Latest <strong class="nums text-ink">{formatEntrySummary(item.plan.formula, item.latest.readings)}</strong>
+											({formatDate(item.latest.recorded_at)})
+										{/if}
+									</p>
+								</div>
+								<a class="btn-sm-line shrink-0" href="/patient/monitoring?plan={item.plan.id}">View graph</a>
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="mt-3 text-sm text-[#64748B]">
+						No graphs yet. <a class="font-semibold text-brand hover:underline" href="/patient/tasks?new=monitoring">Start a monitoring plan</a> to begin tracking.
+					</p>
+				{/if}
+			</section>
+		{/await}
+	{/if}
 	{#await data.consultations then consultations}
 		{#if consultations.length && !censored}
 			<div class="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-end">
