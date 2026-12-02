@@ -1,11 +1,43 @@
 <script lang="ts">
-	import { DOCTOR_DEMO_FEATURES, type DemoViewport } from '#lib/demo-features';
+	import {
+		DOCTOR_DEMO_FEATURES,
+		PATIENT_DEMO_FEATURES,
+		type DemoPortal,
+		type DemoViewport
+	} from '#lib/demo-features';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
+	let chosenPortal = $state<DemoPortal | null>(null);
+	const activePortal = $derived<DemoPortal>(chosenPortal ?? data.initialPortal);
+
+	const allFeatures = [...DOCTOR_DEMO_FEATURES, ...PATIENT_DEMO_FEATURES];
+
 	let viewByFeature = $state<Record<string, DemoViewport>>(
-		Object.fromEntries(DOCTOR_DEMO_FEATURES.map((feature) => [feature.id, 'web']))
+		Object.fromEntries(allFeatures.map((feature) => [feature.id, 'web']))
+	);
+
+	const activeFeatures = $derived(
+		activePortal === 'doctor' ? DOCTOR_DEMO_FEATURES : PATIENT_DEMO_FEATURES
+	);
+
+	const portalCopy = $derived(
+		activePortal === 'doctor'
+			? {
+					kicker: 'Doctor portal guide',
+					title: 'Every clinical feature, side by side on web and mobile.',
+					summary:
+						'Explore how clinicians manage daily bookings, unlock consent-gated charts (including delegated approvals through My Circle), inspect the full medical timeline, run consultations, write e-prescriptions, and track patient follow-up tasks.',
+					indexLabel: 'Doctor features index'
+				}
+			: {
+					kicker: 'Patient portal guide',
+					title: 'Your health record, care plan, and privacy controls on web and mobile.',
+					summary:
+						'Explore how patients book visits, follow daily prescriptions, upload test results, track stackable monitoring graphs, share controlled access via QR code or My Circle, and keep their complete medical timeline in one place.',
+					indexLabel: 'Patient features index'
+				}
 	);
 
 	function getView(id: string): DemoViewport {
@@ -17,20 +49,20 @@
 	}
 
 	function setAllViews(next: DemoViewport) {
-		for (const feature of DOCTOR_DEMO_FEATURES) {
+		for (const feature of activeFeatures) {
 			viewByFeature[feature.id] = next;
 		}
 	}
 
-	const allWeb = $derived(DOCTOR_DEMO_FEATURES.every((feature) => getView(feature.id) === 'web'));
-	const allMobile = $derived(DOCTOR_DEMO_FEATURES.every((feature) => getView(feature.id) === 'mobile'));
+	const allWeb = $derived(activeFeatures.every((feature) => getView(feature.id) === 'web'));
+	const allMobile = $derived(activeFeatures.every((feature) => getView(feature.id) === 'mobile'));
 </script>
 
 <svelte:head>
 	<title>Feature walkthrough · careOS</title>
 </svelte:head>
 
-<div class="scheme-doctor min-h-dvh bg-canvas text-ink">
+<div class="scheme-{activePortal} min-h-dvh bg-canvas text-ink">
 	<header class="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
 		<div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 lg:h-16 lg:px-8">
 			<div class="flex min-w-0 items-center gap-3">
@@ -51,37 +83,47 @@
 		<section class="rounded-lg border border-line bg-white p-5 sm:p-7 lg:p-8">
 			<div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
 				<div class="max-w-2xl">
-					<p class="kicker !text-brand">Doctor portal guide</p>
+					<p class="kicker !text-brand">{portalCopy.kicker}</p>
 					<h1 class="display mt-2 text-2xl font-bold lg:text-3xl">
-						Every clinical feature, side by side on web and mobile.
+						{portalCopy.title}
 					</h1>
 					<p class="mt-2 text-sm leading-relaxed text-muted">
-						Explore how clinicians manage daily bookings, unlock consent-gated charts (including delegated approvals through
-						<strong class="font-semibold text-ink">My Circle</strong>), inspect the full medical timeline, run consultations, write
-						e-prescriptions, and track patient follow-up tasks.
+						{portalCopy.summary}
 					</p>
 				</div>
 
 				<div class="flex flex-col gap-3 sm:flex-row sm:items-center lg:flex-col lg:items-end">
 					<div class="inline-flex rounded-md border border-line bg-canvas p-1" role="tablist" aria-label="Portal guide">
-						<span
-							class="inline-flex items-center gap-1.5 rounded bg-brand px-3 py-1.5 text-xs font-semibold text-white"
+						<button
+							type="button"
 							role="tab"
-							aria-selected="true"
+							aria-selected={activePortal === 'doctor'}
+							onclick={() => (chosenPortal = 'doctor')}
+							class={[
+								'inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold transition-colors',
+								activePortal === 'doctor'
+									? 'bg-brand text-white'
+									: 'text-muted hover:bg-white hover:text-ink'
+							]}
 						>
 							<span class="material-symbols-outlined text-[16px]">stethoscope</span>
 							Doctor portal
-						</span>
-						<span
-							class="inline-flex cursor-not-allowed items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium text-muted opacity-75"
+						</button>
+						<button
+							type="button"
 							role="tab"
-							aria-selected="false"
-							aria-disabled="true"
+							aria-selected={activePortal === 'patient'}
+							onclick={() => (chosenPortal = 'patient')}
+							class={[
+								'inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold transition-colors',
+								activePortal === 'patient'
+									? 'bg-brand text-white'
+									: 'text-muted hover:bg-white hover:text-ink'
+							]}
 						>
 							<span class="material-symbols-outlined text-[16px]">person</span>
 							Patient portal
-							<span class="rounded bg-line/70 px-1.5 py-0.5 text-[10px] font-semibold">Next</span>
-						</span>
+						</button>
 					</div>
 
 					<div class="flex items-center gap-2 text-xs text-muted">
@@ -115,7 +157,7 @@
 			</div>
 
 			<nav class="mt-6 flex gap-2 overflow-x-auto border-t border-line pt-4 lg:hidden" aria-label="Jump to feature">
-				{#each DOCTOR_DEMO_FEATURES as feature (feature.id)}
+				{#each activeFeatures as feature (feature.id)}
 					<a
 						class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-canvas px-3 py-1.5 text-xs font-semibold text-ink hover:border-brand hover:text-brand"
 						href="#{feature.id}"
@@ -127,10 +169,10 @@
 		</section>
 
 		<div class="mt-8 lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-			<aside class="sticky top-24 hidden lg:block" aria-label="Doctor features index">
-				<p class="kicker px-2 pb-2">On this page · {DOCTOR_DEMO_FEATURES.length} features</p>
+			<aside class="sticky top-24 hidden lg:block" aria-label={portalCopy.indexLabel}>
+				<p class="kicker px-2 pb-2">On this page</p>
 				<ol class="space-y-0.5 border-l border-line">
-					{#each DOCTOR_DEMO_FEATURES as feature (feature.id)}
+					{#each activeFeatures as feature (feature.id)}
 						<li>
 							<a
 								class="group flex items-baseline gap-2.5 border-l-2 border-transparent py-2 pl-3 text-sm font-medium text-muted transition-colors hover:border-brand hover:bg-white/70 hover:text-ink"
@@ -144,7 +186,7 @@
 			</aside>
 
 			<main class="space-y-8">
-				{#each DOCTOR_DEMO_FEATURES as feature (feature.id)}
+				{#each activeFeatures as feature (feature.id)}
 					{@const activeView = getView(feature.id)}
 					{@const activeMedia = feature.media[activeView]}
 					<section
@@ -177,7 +219,7 @@
 												<span class="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-brand">diversity_3</span>
 												<div class="min-w-0">
 													<p class="text-sm font-semibold text-brand-strong">{item.note.title}</p>
-													<p class="mt-0.5 text-sm leading-relaxed text-[#2c4441]">{item.note.body}</p>
+													<p class="mt-0.5 text-sm leading-relaxed text-ink/85">{item.note.body}</p>
 												</div>
 											</div>
 										{/if}
@@ -188,10 +230,7 @@
 
 						<div class="bg-canvas/55 p-5 sm:p-6">
 							<div class="flex flex-wrap items-center justify-between gap-3">
-								<div class="min-w-0">
-									<p class="kicker">Video demonstration</p>
-									<p class="mt-0.5 text-sm font-semibold text-ink">{activeMedia.label}</p>
-								</div>
+								<p class="min-w-0 text-sm font-semibold text-ink">{activeMedia.label}</p>
 
 								<div
 									class="inline-flex shrink-0 rounded-md border border-line bg-white p-0.5"
@@ -323,20 +362,6 @@
 						</div>
 					</section>
 				{/each}
-
-				<section class="rounded-lg border border-line bg-white p-5 sm:flex sm:items-center sm:justify-between sm:gap-4 sm:p-6">
-					<div>
-						<p class="kicker">Up next</p>
-						<h2 class="display mt-1 text-lg font-bold text-ink">Patient portal walkthrough coming soon</h2>
-						<p class="mt-1 text-sm text-muted">
-							Once the doctor guide is finalized, the patient portal features will be added right alongside it.
-						</p>
-					</div>
-					<a class="btn mt-4 shrink-0 sm:mt-0" href={data.backHref}>
-						<span class="material-symbols-outlined text-lg">arrow_back</span>
-						{data.backLabel}
-					</a>
-				</section>
 			</main>
 		</div>
 	</div>

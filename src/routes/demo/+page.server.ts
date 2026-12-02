@@ -1,3 +1,4 @@
+import type { DemoPortal } from '#lib/demo-features';
 import type { PageServerLoad } from './$types';
 
 const ALLOWED_RETURN_PATHS: Record<string, string> = {
@@ -10,6 +11,7 @@ const ALLOWED_RETURN_PATHS: Record<string, string> = {
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const requested = url.searchParams.get('from') ?? '';
+	const requestedPortal = url.searchParams.get('portal');
 	const user = locals.user;
 
 	let backHref = '/login';
@@ -26,8 +28,20 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		backLabel = 'Back to profile';
 	}
 
+	let initialPortal: DemoPortal = 'doctor';
+	if (requestedPortal === 'doctor' || requestedPortal === 'patient') {
+		initialPortal = requestedPortal;
+	} else if (requested === '/patient/profile' || requested === '/login' || requested === '/register') {
+		initialPortal = 'patient';
+	} else if (requested === '/doctor/profile' || requested === '/doctors/login') {
+		initialPortal = 'doctor';
+	} else if (user?.role === 'patient') {
+		initialPortal = 'patient';
+	}
+
 	return {
 		userRole: user?.role ?? null,
+		initialPortal,
 		backHref,
 		backLabel
 	};
