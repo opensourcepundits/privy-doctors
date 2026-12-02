@@ -84,8 +84,12 @@
 	</form>
 </header>
 
-<div class="px-4 pt-4 lg:max-w-xs lg:px-0">
+<div class="flex flex-col gap-2 px-4 pt-4 sm:flex-row sm:flex-wrap sm:items-center lg:px-0">
 	<InviteColleague name={data.doctor.name} />
+	<a class="btn-line" href="/demo?from=/doctor/profile">
+		<span class="material-symbols-outlined text-lg">play_circle</span>
+		Feature walkthrough
+	</a>
 </div>
 
 {#if form?.message}

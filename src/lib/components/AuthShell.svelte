@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import type { Snippet } from 'svelte';
 
 	let {
@@ -14,6 +15,13 @@
 		children: Snippet;
 		footer?: Snippet;
 	} = $props();
+
+	const demoFrom = $derived(
+		page.url.pathname === '/login' || page.url.pathname === '/doctors/login' || page.url.pathname === '/register'
+			? page.url.pathname
+			: ''
+	);
+	const demoHref = $derived(demoFrom ? `/demo?from=${encodeURIComponent(demoFrom)}` : '/demo');
 
 	const tabs = [
 		{ id: 'patient', label: 'Patient', href: '/login', icon: 'person' },
@@ -42,7 +50,7 @@
 			<p class="kicker !text-brand">{side.kicker}</p>
 			<p class="display mt-3 text-3xl leading-snug">{side.headline}</p>
 			<ul class="mt-8 border-t border-line">
-				{#each side.points as point, index}
+				{#each side.points as point, index (point)}
 					<li class="flex gap-4 border-b border-line py-3 text-[15px]">
 						<span class="nums text-sm text-muted">0{index + 1}</span>{point}
 					</li>
@@ -57,7 +65,7 @@
 			<p class="text-xl font-semibold tracking-tight lg:hidden">care<span class="font-mono font-medium text-brand">OS</span></p>
 
 			<nav class="mt-6 grid grid-cols-2 border-b border-line lg:mt-0" aria-label="Who is signing in">
-				{#each tabs as tab}
+				{#each tabs as tab (tab.id)}
 					<a
 						href={tab.href}
 						aria-current={role === tab.id ? 'page' : undefined}
@@ -83,6 +91,16 @@
 					{@render footer()}
 				</div>
 			{/if}
+
+			<div class="mt-5 border-t border-line pt-4">
+				<a
+					class="inline-flex items-center gap-2 text-sm font-semibold text-brand hover:underline"
+					href={demoHref}
+				>
+					<span class="material-symbols-outlined text-[18px]">play_circle</span>
+					Explore app features &amp; walkthrough
+				</a>
+			</div>
 		</div>
 	</div>
 </main>
