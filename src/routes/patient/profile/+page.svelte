@@ -239,6 +239,10 @@
 			<span class="material-symbols-outlined text-lg">stacked_line_chart</span>
 			My graphs
 		</a>
+		<a class="btn-line" href="/demo?from=/patient/profile">
+			<span class="material-symbols-outlined text-lg">play_circle</span>
+			Feature walkthrough
+		</a>
 	</div>
 
 	{#if !censored}
