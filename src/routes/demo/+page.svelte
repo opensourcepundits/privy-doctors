@@ -56,8 +56,8 @@
 						Every clinical feature, side by side on web and mobile.
 					</h1>
 					<p class="mt-3 text-[15px] leading-relaxed text-muted">
-						Explore how clinicians manage daily bookings, unlock consent-gated charts—including delegated approvals through
-						<strong class="font-semibold text-ink">My Circle</strong>—inspect the full medical timeline, run consultations, write
+						Explore how clinicians manage daily bookings, unlock consent-gated charts (including delegated approvals through
+						<strong class="font-semibold text-ink">My Circle</strong>), inspect the full medical timeline, run consultations, write
 						e-prescriptions, and track patient follow-up tasks.
 					</p>
 				</div>
@@ -160,9 +160,6 @@
 									<span class="material-symbols-outlined text-[20px]">{feature.icon}</span>
 								</span>
 								<div class="min-w-0">
-									<p class="kicker">
-										<span class="nums !text-brand">{feature.number}</span> · {feature.category}
-									</p>
 									<h2 id="heading-{feature.id}" class="display text-xl font-bold text-ink sm:text-2xl">
 										{feature.title}
 									</h2>
@@ -175,22 +172,27 @@
 
 							<ul class="mt-5 grid gap-3 sm:grid-cols-2">
 								{#each feature.highlights as item (item.label)}
-									<li class="rounded-md border border-line bg-canvas/60 px-3.5 py-3">
+									<li
+										class={[
+											'rounded-md border px-3.5 py-3',
+											item.wide && 'sm:col-span-2',
+											item.note ? 'border-brand-tint bg-brand-wash/70' : 'border-line bg-canvas/60'
+										]}
+									>
 										<p class="text-sm font-semibold text-ink">{item.label}</p>
 										<p class="mt-1 text-xs leading-relaxed text-muted">{item.detail}</p>
+										{#if item.note}
+											<div class="mt-3 flex items-start gap-2.5 border-t border-brand-tint/80 pt-3">
+												<span class="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-brand">diversity_3</span>
+												<div class="min-w-0">
+													<p class="text-xs font-semibold text-brand-strong">{item.note.title}</p>
+													<p class="mt-0.5 text-xs leading-relaxed text-[#2c4441]">{item.note.body}</p>
+												</div>
+											</div>
+										{/if}
 									</li>
 								{/each}
 							</ul>
-
-							{#if feature.callout}
-								<div class="mt-4 flex items-start gap-3 rounded-md border border-brand-tint bg-brand-wash px-4 py-3.5">
-									<span class="material-symbols-outlined mt-0.5 shrink-0 text-[20px] text-brand">diversity_3</span>
-									<div class="min-w-0">
-										<p class="text-sm font-semibold text-brand-strong">{feature.callout.title}</p>
-										<p class="mt-1 text-xs leading-relaxed text-[#2c4441]">{feature.callout.body}</p>
-									</div>
-								</div>
-							{/if}
 						</div>
 
 						<div class="bg-canvas/55 p-5 sm:p-6">
@@ -248,7 +250,7 @@
 											<span class="nums rounded border border-line bg-white px-2.5 py-0.5 text-[11px] text-muted">
 												careOS · desktop
 											</span>
-											<span class="nums text-[10px] font-medium uppercase text-muted">16:9</span>
+											<span class="w-10" aria-hidden="true"></span>
 										</div>
 
 										<div

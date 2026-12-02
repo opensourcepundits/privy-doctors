@@ -11,6 +11,11 @@ export interface DemoMediaSlot {
 export interface DemoHighlight {
 	label: string;
 	detail: string;
+	wide?: boolean;
+	note?: {
+		title: string;
+		body: string;
+	};
 }
 
 export interface DemoFeature {
@@ -21,10 +26,6 @@ export interface DemoFeature {
 	icon: string;
 	summary: string;
 	highlights: DemoHighlight[];
-	callout?: {
-		title: string;
-		body: string;
-	};
 	media: {
 		web: DemoMediaSlot;
 		mobile: DemoMediaSlot;
@@ -59,11 +60,11 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 		],
 		media: {
 			web: {
-				label: 'Clinic home & schedule — Web view',
+				label: 'Clinic home & schedule · Web view',
 				caption: 'Desktop dashboard showing today’s visit queue, upcoming bookings, and inline approval controls.'
 			},
 			mobile: {
-				label: 'Clinic home & schedule — Mobile view',
+				label: 'Clinic home & schedule · Mobile view',
 				caption: 'Mobile clinic home with quick actions, patient search bar, and collapsible booking cards.'
 			}
 		}
@@ -90,7 +91,7 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 			{
 				label: 'Unified Signup Link',
 				detail:
-					'Copy a one-click signup link from the chart to invite the patient later — all prior clinic visits attach automatically to their timeline.'
+					'Copy a one-click signup link from the chart to invite the patient later. All prior clinic visits attach automatically to their timeline.'
 			},
 			{
 				label: 'At-a-glance clinical safety',
@@ -100,11 +101,11 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 		],
 		media: {
 			web: {
-				label: 'Patient management — Web view',
+				label: 'Patient management · Web view',
 				caption: 'Searching the patient index, creating a walk-in patient chart, and sharing a signup link on desktop.'
 			},
 			mobile: {
-				label: 'Patient management — Mobile view',
+				label: 'Patient management · Mobile view',
 				caption: 'Looking up patients and registering a new walk-in patient from a phone.'
 			}
 		}
@@ -116,7 +117,7 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 		title: 'Access Control, QR Unlock & My Circle',
 		icon: 'verified_user',
 		summary:
-			'Every medical record is encrypted and locked by default. Searching a patient never exposes their clinical history until they—or a trusted person they appointed in My Circle—explicitly grant you access.',
+			'Every medical record is encrypted and locked by default. Searching a patient never exposes their clinical history until they, or a trusted person they appointed in My Circle, explicitly grant you access.',
 		highlights: [
 			{
 				label: 'Access granted to people',
@@ -131,20 +132,21 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 			{
 				label: 'My Circle delegated approval',
 				detail:
-					'Through My Circle, patients can authorize trusted family members or caregivers with granular toggles—including approving doctor access requests on their behalf, viewing their chart, or adding outside treatments and scans.'
+					'Through My Circle, patients can authorize trusted family members or caregivers with granular toggles, including approving doctor access requests on their behalf, viewing their chart, or adding outside treatments and scans.',
+				wide: true,
+				note: {
+					title: 'Why My Circle matters in clinic',
+					body: 'When a patient cannot answer an access request themselves, such as an elderly parent, dependent, or someone in an urgent visit, a trusted member of their My Circle with "Accept doctor requests" enabled can approve your access immediately, with full audit attribution.'
+				}
 			}
 		],
-		callout: {
-			title: 'Why My Circle matters in clinic',
-			body: 'When a patient cannot answer an access request themselves—such as an elderly parent, dependent, or someone in an urgent visit—a trusted member of their My Circle with "Accept doctor requests" enabled can approve your access immediately, with full audit attribution.'
-		},
 		media: {
 			web: {
-				label: 'Access control & My Circle — Web view',
+				label: 'Access control & My Circle · Web view',
 				caption: 'Requesting access to a locked record, entering an access code, and seeing approval from the patient or their My Circle trustee.'
 			},
 			mobile: {
-				label: 'Access control & My Circle — Mobile view',
+				label: 'Access control & My Circle · Mobile view',
 				caption: 'Scanning a patient’s QR code with the mobile camera to unlock their chart instantaneously.'
 			}
 		}
@@ -181,11 +183,11 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 		],
 		media: {
 			web: {
-				label: 'Complete medical timeline — Web view',
+				label: 'Complete medical timeline · Web view',
 				caption: 'Browsing the patient’s full timeline, switching chart tabs, and inspecting lab panels and imaging studies on desktop.'
 			},
 			mobile: {
-				label: 'Complete medical timeline — Mobile view',
+				label: 'Complete medical timeline · Mobile view',
 				caption: 'Scrolling the longitudinal medical timeline and opening visit or imaging records on mobile.'
 			}
 		}
@@ -197,7 +199,7 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 		title: 'Consultations, Notes & Disposition',
 		icon: 'stethoscope',
 		summary:
-			'Conduct structured In-Person or Telehealth consultations with a live session timer, rapid intake logging, clinical narrative notes, billing, and medical certificates—all finalized in a single sign-off flow.',
+			'Conduct structured In-Person or Telehealth consultations with a live session timer, rapid intake logging, clinical narrative notes, billing, and medical certificates, all finalized in a single sign-off flow.',
 		highlights: [
 			{
 				label: 'In-Person & Telehealth sessions',
@@ -222,11 +224,11 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 		],
 		media: {
 			web: {
-				label: 'Consultations & disposition — Web view',
+				label: 'Consultations & disposition · Web view',
 				caption: 'Two-column desktop intake workspace, live timer, medical certificate form, billing, and final authorization.'
 			},
 			mobile: {
-				label: 'Consultations & disposition — Mobile view',
+				label: 'Consultations & disposition · Mobile view',
 				caption: 'Logging vitals, symptoms, and finalizing a consultation step-by-step on mobile.'
 			}
 		}
@@ -238,7 +240,7 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 		title: 'e-Prescriptions & Written Script Photos',
 		icon: 'prescriptions',
 		summary:
-			'Create clear, structured e-Prescriptions with dosing schedules and meal tags, or upload a photograph of a handwritten prescription directly—keeping every medication order organized and renewable.',
+			'Create clear, structured e-Prescriptions with dosing schedules and meal tags, or upload a photograph of a handwritten prescription directly, keeping every medication order organized and renewable.',
 		highlights: [
 			{
 				label: 'Smart medication autocomplete',
@@ -263,11 +265,11 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 		],
 		media: {
 			web: {
-				label: 'e-Prescriptions — Web view',
+				label: 'e-Prescriptions · Web view',
 				caption: 'Adding structured medications with frequency and meal tags, or attaching a prescription photo on desktop.'
 			},
 			mobile: {
-				label: 'e-Prescriptions — Mobile view',
+				label: 'e-Prescriptions · Mobile view',
 				caption: 'Capturing a written prescription photo and reviewing medication schedules on mobile.'
 			}
 		}
@@ -294,7 +296,7 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 			{
 				label: 'Structured monitoring plans',
 				detail:
-					'Prescribe recurring tracking routines—such as blood pressure, heart rate, glucose, temperature, or symptoms—and edit plans anytime.'
+					'Prescribe recurring tracking routines (such as blood pressure, heart rate, glucose, temperature, or symptoms) and edit plans anytime.'
 			},
 			{
 				label: 'Stackable graphs & consultation linking',
@@ -304,11 +306,11 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 		],
 		media: {
 			web: {
-				label: 'Tasks & stackable monitoring graphs — Web view',
+				label: 'Tasks & stackable monitoring graphs · Web view',
 				caption: 'Ordering diagnostics, building a monitoring plan, and comparing synchronized stackable graphs on desktop.'
 			},
 			mobile: {
-				label: 'Tasks & stackable monitoring graphs — Mobile view',
+				label: 'Tasks & stackable monitoring graphs · Mobile view',
 				caption: 'Reviewing patient task completion, vaccination cards, and monitoring trends on mobile.'
 			}
 		}
@@ -330,21 +332,22 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 			{
 				label: 'Incoming referral queue',
 				detail:
-					'View referrals sent to you grouped by Incoming, Consultation started, and Completed—or jump in from the Start consultation dropdown.'
+					'View referrals sent to you grouped by Incoming, Consultation started, and Completed, or jump in from the Start consultation dropdown.'
 			},
 			{
 				label: 'Invite a Colleague',
 				detail:
-					'Generate a one-time onboarding link and share it via WhatsApp, Email, SMS, or copy-paste, with the option to rotate the link anytime.'
+					'Generate a one-time onboarding link and share it via WhatsApp, Email, SMS, or copy-paste, with the option to rotate the link anytime.',
+				wide: true
 			}
 		],
 		media: {
 			web: {
-				label: 'Referrals & colleague invites — Web view',
+				label: 'Referrals & colleague invites · Web view',
 				caption: 'Selecting a specialist from the registry, managing incoming referrals, and inviting a colleague on desktop.'
 			},
 			mobile: {
-				label: 'Referrals & colleague invites — Mobile view',
+				label: 'Referrals & colleague invites · Mobile view',
 				caption: 'Opening an incoming referral and sharing a colleague invite via mobile share sheet.'
 			}
 		}
@@ -371,16 +374,17 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 			{
 				label: 'Clinic & at-home visitation hours',
 				detail:
-					'Set up to three separate time ranges per weekday for office visits and at-home visitation from your clinician profile.'
+					'Set up to three separate time ranges per weekday for office visits and at-home visitation from your clinician profile.',
+				wide: true
 			}
 		],
 		media: {
 			web: {
-				label: 'History, analytics & profile hours — Web view',
+				label: 'History, analytics & profile hours · Web view',
 				caption: 'Exporting a PDF report from History, sliding across Practice Data periods, and setting weekly hours on desktop.'
 			},
 			mobile: {
-				label: 'History, analytics & profile hours — Mobile view',
+				label: 'History, analytics & profile hours · Mobile view',
 				caption: 'Checking practice metrics, exporting visit PDFs, and editing clinic availability on mobile.'
 			}
 		}
