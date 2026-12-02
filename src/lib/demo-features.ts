@@ -55,7 +55,8 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 			{
 				label: 'Quick clinical actions',
 				detail:
-					'Launch a new consultation, check incoming referrals, scan a patient QR code, or search the patient index immediately.'
+					'Launch a new consultation, check incoming referrals, scan a patient QR code, or search the patient index immediately.',
+				wide: true
 			}
 		],
 		media: {
