@@ -1,13 +1,47 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import Mention from '#lib/components/Mention.svelte';
 	import MonitoringChartStack from '#lib/components/MonitoringChartStack.svelte';
 	import MonitoringPlanBuilder from '#lib/components/MonitoringPlanBuilder.svelte';
+	import Select from '#lib/components/Select.svelte';
 	import { formatDate } from '#lib/format';
 	import { describeMonitoringPlan } from '#lib/monitoring';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 	let editingPlanId = $state<number | null>(null);
+	let linkOpen = $state(false);
+	let chosenTarget = $state('');
+	let chosenConsultId = $state('');
+	let linking = $state(false);
+
+	const unlinkedSelfPlans = $derived(
+		data.plans.filter((plan) => plan.source === 'self' && plan.consultation_id == null)
+	);
+
+	const linkOptions = $derived([
+		...unlinkedSelfPlans.map((plan) => ({
+			value: `plan:${plan.id}`,
+			label: `Monitoring task · ${plan.title}`
+		})),
+		...data.selfMedicines.map((item) => ({
+			value: `report:${item.id}`,
+			label: `${item.kind === 'treatment' ? 'Self-reported treatment' : 'Self-reported medicine'} · ${item.title}${item.meds ? ` (${item.meds})` : ''}`
+		}))
+	]);
+
+	const consultOptions = $derived(
+		data.completedConsults.map((consult) => ({
+			value: String(consult.id),
+			label: `${formatDate(consult.started_at)} · ${consult.title} (${consult.code})`
+		}))
+	);
+
+	function openLinkFor(target = '') {
+		chosenTarget = target || linkOptions[0]?.value || '';
+		chosenConsultId = chosenConsultId || consultOptions[0]?.value || '';
+		linkOpen = true;
+	}
 </script>
 
 <header class="px-4 pt-5 lg:px-0">
@@ -22,22 +56,125 @@
 				Synchronized stackable graphs across ordered and shared self-tracking plans.
 			</p>
 		</div>
-		<a class="btn-sm" href="/doctor/patients/{data.patient.pid}/consult/orders">
-			<span class="material-symbols-outlined text-[16px]">add_task</span>
-			Order in consultation
-		</a>
+		<button
+			class={linkOpen ? 'btn-sm-line' : 'btn-sm'}
+			type="button"
+			onclick={() => {
+				if (linkOpen) linkOpen = false;
+				else openLinkFor();
+			}}
+		>
+			<span class="material-symbols-outlined text-[16px]">{linkOpen ? 'close' : 'link'}</span>
+			{linkOpen ? 'Close link form' : 'Link to consultation'}
+		</button>
 	</div>
 </header>
 
 <section class="space-y-4 px-4 py-4 pb-8 lg:px-0">
+	{#if form && 'linked' in form && form.linked}
+		<p class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900" role="status">
+			Linked to your completed consultation. It now appears on that visit record.
+		</p>
+	{/if}
+
+	{#if linkOpen}
+		<article class="card space-y-3">
+			<div>
+				<h2 class="display text-base font-semibold text-ink">Link self-reported task or medicine to a completed consultation</h2>
+				<p class="mt-0.5 text-xs text-[#64748B]">
+					Attach a patient’s self-reported monitoring task or medicine/treatment to one of your finalized consultations.
+				</p>
+			</div>
+
+			{#if form && 'linkError' in form && form.linkError}
+				<p class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{form.linkError}</p>
+			{/if}
+
+			{#if !data.completedConsults.length}
+				<p class="text-sm text-[#64748B]">You do not have any completed consultations on file for this patient yet.</p>
+			{:else if !linkOptions.length}
+				<p class="text-sm text-[#64748B]">This patient has no unlinked self-reported monitoring tasks or medicines available to link.</p>
+			{:else}
+				<form
+					class="space-y-3"
+					method="POST"
+					action="?/linkToConsult"
+					use:enhance={() => {
+						linking = true;
+						return async ({ result, update }) => {
+							linking = false;
+							if (result.type === 'success') {
+								linkOpen = false;
+								chosenTarget = '';
+							}
+							await update();
+						};
+					}}
+				>
+					<label class="block text-sm font-semibold" for="link-target">
+						Self-reported task or medicine
+						<Select
+							class="mt-1"
+							id="link-target"
+							name="target"
+							required
+							placeholder="Choose an item"
+							bind:value={chosenTarget}
+							options={linkOptions}
+						/>
+					</label>
+
+					<label class="block text-sm font-semibold" for="link-consult">
+						Your completed consultation
+						<Select
+							class="mt-1"
+							id="link-consult"
+							name="consultation_id"
+							required
+							placeholder="Choose a completed consultation"
+							bind:value={chosenConsultId}
+							options={consultOptions}
+						/>
+					</label>
+
+					<div class="flex flex-wrap gap-2">
+						<button class="btn-sm" type="submit" disabled={linking || !chosenTarget || !chosenConsultId}>
+							<span class="material-symbols-outlined text-[16px]">link</span>
+							{linking ? 'Linking…' : 'Link to consultation'}
+						</button>
+						<button class="btn-sm-line" type="button" onclick={() => (linkOpen = false)}>Cancel</button>
+					</div>
+				</form>
+			{/if}
+		</article>
+	{/if}
+
 	{#if data.plans.length}
 		<div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
 			{#each data.plans as plan (plan.id)}
 				{@const count = data.entries.filter((entry) => entry.plan_id === plan.id).length}
 				<article class="card space-y-2 {editingPlanId === plan.id ? 'sm:col-span-2 lg:col-span-3' : ''}">
 					<div class="flex items-start justify-between gap-2">
-						<p class="text-xs font-semibold text-[#64748B]">{plan.source === 'ordered' ? 'Ordered plan' : 'Patient self-tracking'}</p>
+						<p class="text-xs font-semibold text-[#64748B]">
+							{#if plan.source === 'ordered'}
+								Ordered plan
+							{:else if plan.consultation_id != null}
+								Self-tracking · Linked to {plan.consultation_uid ?? plan.consultation_code ?? 'consultation'}
+							{:else}
+								Patient self-tracking
+							{/if}
+						</p>
 						<div class="flex items-center gap-1.5">
+							{#if plan.source === 'self' && plan.consultation_id == null && data.completedConsults.length}
+								<button
+									class="btn-sm-line"
+									type="button"
+									onclick={() => openLinkFor(`plan:${plan.id}`)}
+								>
+									<span class="material-symbols-outlined text-[14px]">link</span>
+									Link
+								</button>
+							{/if}
 							<button
 								class="btn-sm-line"
 								type="button"
@@ -95,7 +232,12 @@
 	{:else}
 		<article class="card space-y-2 text-sm text-muted">
 			<p>No monitoring plans are on file for this patient yet.</p>
-			<a class="btn-sm" href="/doctor/patients/{data.patient.pid}/consult/orders">Order a monitoring plan during consultation</a>
+			{#if linkOptions.length && data.completedConsults.length}
+				<button class="btn-sm" type="button" onclick={() => openLinkFor()}>
+					<span class="material-symbols-outlined text-[16px]">link</span>
+					Link self-reported medicine to a consultation
+				</button>
+			{/if}
 		</article>
 	{/if}
 </section>

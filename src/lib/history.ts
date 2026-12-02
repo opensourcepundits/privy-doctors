@@ -1,5 +1,13 @@
 import { eyesOn } from '#lib/eyes';
 import { formatDate, formatTime, isoDate, liveProcedureYear, toLive } from '#lib/format';
+import {
+	describeMonitoringPlan,
+	entryIsoDate,
+	formatEntrySummary,
+	type MonitoringEntryRecord,
+	type MonitoringPlanRecord
+} from '#lib/monitoring';
+import { priorityOf } from '#lib/priority';
 import { medsLabel, reportKindLabel, reportShows } from '#lib/report-form';
 
 export type TimelineEvent = {
@@ -20,7 +28,7 @@ export type TimelineEvent = {
 	log?: string[];
 	files?: { href: string; name: string; image: boolean }[];
 	privacy?: {
-		kind: 'encounter' | 'report' | 'lab' | 'imaging' | 'vaccination' | 'procedure';
+		kind: 'encounter' | 'report' | 'lab' | 'imaging' | 'vaccination' | 'procedure' | 'monitoring';
 		id?: number;
 		year?: string;
 		name?: string;
@@ -138,6 +146,31 @@ type Vaccine = {
 	eyes_only?: unknown;
 };
 
+type TimelineTask = {
+	id: number;
+	title: string;
+	detail: string | null;
+	note: string | null;
+	status: string;
+	order_kind?: string | null;
+	doctor_name?: string | null;
+	started_at?: Date | string | null;
+	uploaded_at?: Date | string | null;
+	stored_name?: string | null;
+	file_name?: string | null;
+	monitoring_plan_id?: number | null;
+};
+
+type TimelineVital = {
+	id: number;
+	recorded_at: Date | string;
+	systolic: number | string | null;
+	diastolic: number | string | null;
+	heart_rate: number | string | null;
+	source: string | null;
+	note: string | null;
+};
+
 export type HistorySource = {
 	encounters: Encounter[];
 	reports: Report[];
@@ -145,14 +178,22 @@ export type HistorySource = {
 	imaging: Study[];
 	surgeries: Surgery[];
 	vaccinations?: Vaccine[];
+	tasks?: TimelineTask[];
+	monitoringPlans?: MonitoringPlanRecord[];
+	monitoringEntries?: MonitoringEntryRecord[];
+	vitals?: TimelineVital[];
 };
 
-export type HistorySlice = 'all' | 'consultations' | 'reports' | 'diagnostics' | 'images' | 'procedures' | 'vaccinations';
+export type HistorySlice = 'all' | 'consultations' | 'reports' | 'tasks' | 'diagnostics' | 'images' | 'procedures' | 'vaccinations';
 
-const parts: Record<HistorySlice, Array<'consultations' | 'reports' | 'diagnostics' | 'images' | 'procedures' | 'vaccinations'>> = {
-	all: ['consultations', 'reports', 'diagnostics', 'images', 'procedures', 'vaccinations'],
+const parts: Record<
+	HistorySlice,
+	Array<'consultations' | 'reports' | 'tasks' | 'monitoring' | 'vitals' | 'diagnostics' | 'images' | 'procedures' | 'vaccinations'>
+> = {
+	all: ['consultations', 'reports', 'tasks', 'monitoring', 'vitals', 'diagnostics', 'images', 'procedures', 'vaccinations'],
 	consultations: ['consultations'],
-	reports: ['reports'],
+	reports: ['reports', 'vitals'],
+	tasks: ['tasks', 'monitoring'],
 	diagnostics: ['diagnostics'],
 	images: ['images'],
 	procedures: ['procedures'],
@@ -191,6 +232,9 @@ export function historyEvents(
 		report?: (id: number) => string;
 		procedure?: (item: Surgery) => string;
 		vaccine?: (id: number) => string;
+		tasks?: () => string;
+		monitoring?: (planId: number) => string;
+		vitals?: () => string;
 		privacy?: boolean;
 	}
 ) {
@@ -304,6 +348,140 @@ export function historyEvents(
 					? [{ href: `/files/vaccinations/${shot.id}`, name: shot.proof_name, image: true }]
 					: [],
 				privacy: links.privacy ? { kind: 'vaccination', id: shot.id, on: eyesOn(shot.eyes_only) } : undefined
+			});
+		}
+	}
+	if (include.has('tasks')) {
+		for (const task of source.tasks ?? []) {
+			if (task.order_kind === 'monitoring') continue;
+			if (task.order_kind === 'vaccine' && task.status === 'received') continue;
+			const whenSource = task.uploaded_at ?? task.started_at;
+			const when = whenSource ? stamped(whenSource) : { at: 0, day: 'Pending', year: '' };
+			const isVaccine = task.order_kind === 'vaccine';
+			const done = isVaccine ? task.status === 'received' : Boolean(task.stored_name);
+			const priority = priorityOf(task.detail);
+			const statusMeta = isVaccine
+				? 'Pending vaccination'
+				: done
+					? `Result PDF received${task.file_name ? ` · ${task.file_name}` : ''}`
+					: 'Pending on to-do list';
+			items.push({
+				...when,
+				at: when.at + task.id,
+				kind: isVaccine ? 'Task · Vaccination' : 'Task · Diagnostic',
+				tone: done ? 'bg-emerald-600' : 'bg-sky-700',
+				title: task.title,
+				meta: [statusMeta, priority, task.doctor_name].filter(Boolean).join(' · '),
+				body: task.note ?? (!priority && task.detail ? task.detail : ''),
+				note: '',
+				href: done && !isVaccine ? `/files/tasks/${task.id}` : links.tasks ? links.tasks() : '',
+				link: done && !isVaccine ? 'View result PDF' : links.tasks ? 'Open task' : '',
+				image: ''
+			});
+		}
+	}
+	if (include.has('monitoring')) {
+		const plans = source.monitoringPlans ?? [];
+		const entries = source.monitoringEntries ?? [];
+		const planMap = new Map(plans.map((plan) => [plan.id, plan]));
+
+		for (const plan of plans) {
+			const planEntries = entries.filter((entry) => entry.plan_id === plan.id);
+			const when = stamped(plan.starts_on || plan.created_at);
+			const statusLabel =
+				plan.status === 'completed' ? 'Completed' : plan.status === 'paused' ? 'Paused' : 'Active';
+			items.push({
+				...when,
+				at: when.at + plan.id,
+				kind: plan.source === 'self' ? 'Self-tracked task' : 'Task · Monitoring',
+				tone: 'bg-indigo-600',
+				title: plan.title,
+				meta: [
+					statusLabel,
+					plan.doctor_name,
+					`${planEntries.length} ${planEntries.length === 1 ? 'reading' : 'readings'} logged`
+				]
+					.filter(Boolean)
+					.join(' · '),
+				body: describeMonitoringPlan(plan.formula, plan.starts_on, plan.ends_on),
+				note: plan.instructions ?? '',
+				href: links.monitoring ? links.monitoring(plan.id) : '',
+				link: links.monitoring ? 'Open graph' : '',
+				image: '',
+				privacy:
+					links.privacy && plan.source === 'self'
+						? { kind: 'monitoring', id: plan.id, on: eyesOn(plan.eyes_only) }
+						: undefined
+			});
+		}
+
+		// Group logged readings by (plan_id, recorded_date) for clean daily timeline cards.
+		const dailyGroups = new Map<string, { plan: MonitoringPlanRecord; day: string; entries: MonitoringEntryRecord[] }>();
+		for (const entry of entries) {
+			const plan = planMap.get(entry.plan_id);
+			if (!plan) continue;
+			const day = entryIsoDate(entry);
+			if (!day) continue;
+			const key = `${plan.id}:${day}`;
+			const bucket = dailyGroups.get(key) ?? { plan, day, entries: [] };
+			bucket.entries.push(entry);
+			dailyGroups.set(key, bucket);
+		}
+		for (const group of dailyGroups.values()) {
+			const latestEntry = group.entries.at(-1)!;
+			const when = stamped(latestEntry.recorded_at || group.day);
+			const slotNames = [
+				...new Set(
+					group.entries.map((entry) => {
+						const slot = group.plan.formula.slots.find((s) => s.id === entry.slot_id);
+						return slot?.label ?? entry.slot_label ?? 'Check-in';
+					})
+				)
+			];
+			const readingLines = group.entries.map((entry) => {
+				const slot = group.plan.formula.slots.find((s) => s.id === entry.slot_id);
+				const label = slot?.label ?? entry.slot_label ?? 'Reading';
+				return `${label}: ${formatEntrySummary(group.plan.formula, entry.readings)}`;
+			});
+			const notes = group.entries.map((entry) => entry.note?.trim()).filter(Boolean);
+			items.push({
+				...when,
+				at: when.at + latestEntry.id,
+				kind: 'Self-logged · Monitoring',
+				tone: 'bg-teal-600',
+				title: `${group.plan.title} (${group.entries.length} ${group.entries.length === 1 ? 'reading' : 'readings'})`,
+				meta: slotNames.join(' · '),
+				body: readingLines.join(' · '),
+				note: notes.join(' · '),
+				href: links.monitoring ? links.monitoring(group.plan.id) : '',
+				link: links.monitoring ? 'Open graph' : '',
+				image: ''
+			});
+		}
+	}
+	if (include.has('vitals')) {
+		const planTitles = new Set(
+			(source.monitoringPlans ?? []).map((plan) => plan.title.slice(0, 80).trim().toLowerCase())
+		);
+		for (const vital of source.vitals ?? []) {
+			const sourceNorm = String(vital.source ?? '').trim().toLowerCase();
+			if (sourceNorm && planTitles.has(sourceNorm)) continue;
+			const when = stamped(vital.recorded_at);
+			const bp = vital.systolic != null && vital.diastolic != null ? `${vital.systolic}/${vital.diastolic} mmHg` : '';
+			const hr = vital.heart_rate != null ? `${vital.heart_rate} bpm` : '';
+			if (!bp && !hr) continue;
+			items.push({
+				...when,
+				at: when.at + vital.id,
+				kind: 'Self-logged · Vitals',
+				tone: 'bg-cyan-700',
+				title: bp ? `Blood pressure ${bp}` : `Heart rate ${hr}`,
+				meta: [bp && hr ? `Heart rate ${hr}` : '', vital.source].filter(Boolean).join(' · '),
+				body: vital.note ?? '',
+				note: '',
+				href: links.vitals ? links.vitals() : '',
+				link: links.vitals ? 'Open vitals' : '',
+				image: ''
 			});
 		}
 	}

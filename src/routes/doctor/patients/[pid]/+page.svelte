@@ -53,7 +53,9 @@
 			report: (id: number) => `/doctor/patients/${data.patient.pid}/reports/${id}`,
 			procedure: (item: { year: string; name: string }) =>
 				`/doctor/patients/${data.patient.pid}/procedures?year=${encodeURIComponent(item.year)}&name=${encodeURIComponent(item.name)}`,
-			vaccine: () => `/doctor/patients/${data.patient.pid}?tab=tasks`
+			vaccine: () => `/doctor/patients/${data.patient.pid}?tab=tasks`,
+			tasks: () => `/doctor/patients/${data.patient.pid}?tab=tasks`,
+			monitoring: (planId: number) => `/doctor/patients/${data.patient.pid}/monitoring?plan=${planId}`
 		};
 		const events = historyEvents(
 			{
@@ -62,7 +64,11 @@
 				labs: loaded.labs,
 				imaging: loaded.imaging,
 				surgeries: data.patient.surgeries,
-				vaccinations: loaded.vaccinations
+				vaccinations: loaded.vaccinations,
+				tasks: loaded.tasks,
+				monitoringPlans: loaded.monitoringPlans,
+				monitoringEntries: loaded.monitoringEntries,
+				vitals: loaded.vitals
 			},
 			slice,
 			links

@@ -48,6 +48,7 @@
 	const tests = $derived(record.orders.filter((order) => order.kind === 'test'));
 	const vaccines = $derived(record.orders.filter((order) => order.kind === 'vaccine'));
 	const monitoringOrders = $derived(record.orders.filter((order) => order.kind === 'monitoring'));
+	const linkedMedicines = $derived(record.orders.filter((order) => order.kind === 'linked_medicine'));
 	const referralOrders = $derived(record.orders.filter((order) => order.kind === 'referral'));
 </script>
 
@@ -304,7 +305,7 @@
 	{#if monitoringOrders.length}
 		<article class="card">
 			<div class="flex items-center justify-between gap-2">
-				<p class="kicker">Monitoring plans ordered</p>
+				<p class="kicker">Monitoring plans</p>
 				<a
 					class="text-xs font-semibold text-brand hover:underline"
 					href={portal === 'patient' ? '/patient/monitoring' : `/doctor/patients/${pid}/monitoring`}
@@ -318,6 +319,22 @@
 						<p class="font-semibold">{order.title}</p>
 						{#if order.detail}<p class="text-xs text-brand">{order.detail}</p>{/if}
 						{#if order.note}<p class="mt-0.5 text-xs text-[#64748B]">{order.note}</p>{/if}
+					</li>
+				{/each}
+			</ul>
+		</article>
+	{/if}
+
+	{#if linkedMedicines.length}
+		<article class="card">
+			<p class="kicker">Linked self-reported medicines &amp; treatments</p>
+			<ul class="mt-3 space-y-2">
+				{#each linkedMedicines as order (order.id)}
+					<li class="rounded-lg border border-line bg-[#F8FAFC] p-2.5 text-sm">
+						<p class="font-semibold">{order.title}</p>
+						{#if order.detail}<p class="text-xs text-brand">{order.detail}</p>{/if}
+						{#if order.note}<p class="mt-0.5 text-xs text-[#64748B]">{order.note}</p>{/if}
+						{#if order.completes_on}<p class="mt-0.5 text-xs text-[#64748B]">Until {formatDate(order.completes_on)}</p>{/if}
 					</li>
 				{/each}
 			</ul>

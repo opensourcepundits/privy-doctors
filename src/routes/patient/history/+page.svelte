@@ -12,6 +12,7 @@
 		['all', 'All history'],
 		['consultations', 'Consultations'],
 		['reports', 'Self reports'],
+		['tasks', 'Tasks & tracking'],
 		['diagnostics', 'Diagnostics'],
 		['images', 'Medical images'],
 		['procedures', 'Procedures'],
@@ -29,7 +30,7 @@
 </header>
 
 <nav class="mt-4 flex gap-2 overflow-x-auto px-4 lg:px-0">
-	{#each views as [id, label]}
+	{#each views as [id, label] (id)}
 		<a class="shrink-0 rounded-full px-3 py-2 text-sm font-semibold {view === id ? 'bg-brand text-white' : 'bg-white text-[#64748B]'}" href="?view={id}">{label}</a>
 	{/each}
 </nav>
@@ -47,7 +48,11 @@
 						labs: record.labs,
 						imaging: record.imaging,
 						surgeries: data.patient.surgeries,
-						vaccinations: record.vaccinations
+						vaccinations: record.vaccinations,
+						tasks: record.tasks,
+						monitoringPlans: record.monitoringPlans,
+						monitoringEntries: record.monitoringEntries,
+						vitals: record.vitals
 					},
 					view as HistorySlice,
 					{
@@ -58,6 +63,9 @@
 						report: (id) => `/patient/reports/${id}`,
 						procedure: (item) => `/patient/history/procedures?year=${encodeURIComponent(item.year)}&name=${encodeURIComponent(item.name)}`,
 						vaccine: () => '/patient/vaccinations',
+						tasks: () => '/patient/tasks',
+						monitoring: (planId) => `/patient/monitoring?plan=${planId}`,
+						vitals: () => '/patient/vitals',
 						privacy: true
 					}
 				)}
