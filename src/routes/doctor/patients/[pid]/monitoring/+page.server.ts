@@ -1,14 +1,24 @@
 import { fail } from '@sveltejs/kit';
 import { liveDay } from '#lib/format';
 import { readMonitoringPlanForm } from '#lib/monitoring';
-import { monitoringEntriesForPatient, monitoringPlansForPatient, updateMonitoringPlan } from '#lib/server/clinic';
+import {
+	completedConsultsByDoctor,
+	linkableSelfMedicines,
+	linkSelfMedicineToConsult,
+	linkSelfMonitoringToConsult,
+	monitoringEntriesForPatient,
+	monitoringPlansForPatient,
+	updateMonitoringPlan
+} from '#lib/server/clinic';
 import { requireChart } from '#lib/server/guard';
 
 export async function load({ parent, url }) {
-	const { patient } = await parent();
-	const [plans, allEntries] = await Promise.all([
+	const { doctor, patient } = await parent();
+	const [plans, allEntries, completedConsults, selfMedicines] = await Promise.all([
 		monitoringPlansForPatient(patient.id, { forDoctor: true }),
-		monitoringEntriesForPatient(patient.id)
+		monitoringEntriesForPatient(patient.id),
+		completedConsultsByDoctor(patient.id, doctor.id),
+		linkableSelfMedicines(patient.id)
 	]);
 	const visibleIds = new Set(plans.map((plan) => plan.id));
 	const entries = allEntries.filter((entry) => visibleIds.has(entry.plan_id));
@@ -22,6 +32,8 @@ export async function load({ parent, url }) {
 		today: liveDay(),
 		plans,
 		entries,
+		completedConsults,
+		selfMedicines,
 		initialPlanIds: initialPlanIds.length ? initialPlanIds : plans.slice(0, 1).map((p) => p.id)
 	};
 }
@@ -37,5 +49,26 @@ export const actions = {
 		const updated = await updateMonitoringPlan(patient.id, planId, parsed.value);
 		if ('error' in updated) return fail(400, { message: updated.error });
 		return { updatedPlan: planId };
+	},
+	linkToConsult: async ({ request, params, locals }) => {
+		const { doctor, patient } = await requireChart(locals, params.pid);
+		const data = await request.formData();
+		const target = String(data.get('target') ?? '').trim();
+		const consultId = Number(data.get('consultation_id'));
+		if (!Number.isInteger(consultId) || consultId <= 0) {
+			return fail(400, { linkError: 'Choose one of your completed consultations.' });
+		}
+		const match = /^(plan|report):(\d+)$/.exec(target);
+		if (!match) {
+			return fail(400, { linkError: 'Choose a self-reported task or medicine to link.' });
+		}
+		const kind = match[1];
+		const itemId = Number(match[2]);
+		const result =
+			kind === 'plan'
+				? await linkSelfMonitoringToConsult(patient.id, doctor.id, itemId, consultId)
+				: await linkSelfMedicineToConsult(patient.id, doctor.id, itemId, consultId);
+		if ('error' in result) return fail(400, { linkError: result.error });
+		return { linked: true };
 	}
 };

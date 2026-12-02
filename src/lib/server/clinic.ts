@@ -20,7 +20,7 @@ import {
 	type MonitoringFormula,
 	type MonitoringPlanRecord
 } from '#lib/monitoring';
-import { parseMeds } from '#lib/report-form';
+import { medsLabel, parseMeds } from '#lib/report-form';
 import { CLINIC_DAY, asDate, formatDate, formatLongDate, formatTime, isoDate, liveDay } from '#lib/format';
 import { priorityOf } from '#lib/priority';
 import { addDays, localStamp, openSlots, parseClock, type WindowRow } from '#lib/schedule';
@@ -5643,4 +5643,249 @@ export async function syncMissedMonitoringNotifications(patientId: number, userI
 		if (isMissingMonitoringRelation(error)) return;
 		console.error('Missed monitoring reminder check failed:', error);
 	}
+}
+
+export async function completedConsultsByDoctor(patientId: number, doctorId: number) {
+	const rows = await client<
+		{
+			id: number;
+			code: string;
+			uid: string | null;
+			started_at: Date | string;
+			narrative: string | null;
+			focus: string | null;
+		}[]
+	>`
+		SELECT c.id, c.code, c.uid, c.started_at, c.narrative,
+			(SELECT e.focus FROM encounters e WHERE e.consultation_id = c.id ORDER BY e.id DESC LIMIT 1) AS focus
+		FROM consultations c
+		WHERE c.patient_id = ${patientId}
+		  AND c.doctor_id = ${doctorId}
+		  AND c.status = 'signed'
+		ORDER BY c.started_at DESC, c.id DESC
+	`;
+	const opened = await presentChart(patientId, rows);
+	return opened.map((row) => ({
+		id: row.id,
+		code: row.uid ?? row.code,
+		started_at: row.started_at,
+		title:
+			row.focus?.trim() ||
+			row.narrative?.trim().split('\n')[0]?.slice(0, 80) ||
+			'Completed consultation'
+	}));
+}
+
+export async function linkableSelfMedicines(patientId: number) {
+	const [reports, linkedOrders] = await Promise.all([
+		presentChart(
+			patientId,
+			await client<
+				{
+					id: number;
+					kind: string | null;
+					title: string;
+					occurred_on: Date | string;
+					ended_on: Date | string | null;
+					meds_taken: string | null;
+					detail: string | null;
+					eyes_only: boolean | null;
+				}[]
+			>`
+				SELECT id, kind, title, occurred_on, ended_on, meds_taken, detail, eyes_only
+				FROM self_reports
+				WHERE patient_id = ${patientId}
+				  AND NOT COALESCE(eyes_only, false)
+				ORDER BY occurred_on DESC, id DESC
+			`
+		),
+		presentChart(
+			patientId,
+			await client<{ tags: string | null }[]>`
+				SELECT o.tags
+				FROM consultation_orders o
+				JOIN consultations c ON c.id = o.consultation_id
+				WHERE c.patient_id = ${patientId} AND o.kind = 'linked_medicine'
+			`
+		)
+	]);
+
+	const linkedReportIds = new Set<number>();
+	for (const order of linkedOrders) {
+		const match = /^report:(\d+)$/.exec(String(order.tags ?? '').trim());
+		if (match) linkedReportIds.add(Number(match[1]));
+	}
+
+	return reports
+		.filter((report) => {
+			if (linkedReportIds.has(report.id)) return false;
+			if (report.kind === 'medicine' || report.kind === 'treatment') return true;
+			return parseMeds(report.meds_taken).length > 0;
+		})
+		.map((report) => ({
+			id: report.id,
+			kind: report.kind === 'treatment' ? 'treatment' : 'medicine',
+			title: report.title,
+			occurred_on: report.occurred_on,
+			ended_on: report.ended_on,
+			meds: medsLabel(report.meds_taken),
+			detail: report.detail
+		}));
+}
+
+export async function linkSelfMonitoringToConsult(
+	patientId: number,
+	doctorId: number,
+	planId: number,
+	consultId: number
+) {
+	const [consult] = await client<
+		{ id: number; uid: string | null; code: string; doctor_name: string; pid: string; user_id: number | null }[]
+	>`
+		SELECT c.id, c.uid, c.code, d.name AS doctor_name, p.pid, p.user_id
+		FROM consultations c
+		JOIN doctors d ON d.id = c.doctor_id
+		JOIN patients p ON p.id = c.patient_id
+		WHERE c.id = ${consultId}
+		  AND c.patient_id = ${patientId}
+		  AND c.doctor_id = ${doctorId}
+		  AND c.status = 'signed'
+	`;
+	if (!consult) return { error: 'Choose one of your completed consultations for this patient.' };
+
+	try {
+		const [rawPlan] = await client<Record<string, unknown>[]>`
+			SELECT * FROM monitoring_plans
+			WHERE id = ${planId}
+			  AND patient_id = ${patientId}
+			  AND NOT COALESCE(eyes_only, false)
+		`;
+		if (!rawPlan) return { error: 'Self-reported monitoring task not found.' };
+		const plan = hydrateMonitoringPlan(await presentChart(patientId, rawPlan));
+		if (!plan) return { error: 'Monitoring plan could not be read.' };
+		if (plan.consultation_id != null) return { error: 'This monitoring task is already linked to a consultation.' };
+
+		const summary = describeMonitoringPlan(plan.formula, plan.starts_on, plan.ends_on);
+		await client.begin(async (sql) => {
+			const [order] = await sql<{ id: number }[]>`
+				INSERT INTO consultation_orders (consultation_id, kind, title, detail, note, completes_on)
+				VALUES (
+					${consult.id}, 'monitoring',
+					${await sealText(patientId, 'title', plan.title)},
+					${await sealText(patientId, 'detail', summary)},
+					${plan.instructions ? await sealText(patientId, 'note', plan.instructions) : null},
+					${isoDate(plan.ends_on) || null}
+				)
+				RETURNING id
+			`;
+			const orderUid = chartCode('ORD', doctorId, consult.pid, order.id);
+			await sql`UPDATE consultation_orders SET uid = ${orderUid} WHERE id = ${order.id}`;
+
+			await sql`
+				UPDATE monitoring_plans
+				SET consultation_id = ${consult.id}, order_id = ${order.id}, doctor_id = ${doctorId}
+				WHERE id = ${plan.id} AND patient_id = ${patientId}
+			`;
+
+			if (plan.task_id) {
+				await sql`
+					UPDATE patient_tasks
+					SET consultation_id = ${consult.id},
+						order_id = ${order.id},
+						order_uid = ${orderUid},
+						uid = COALESCE(uid, ${chartCode('TSK', doctorId, consult.pid, plan.task_id)})
+					WHERE id = ${plan.task_id} AND patient_id = ${patientId}
+				`;
+			}
+		});
+
+		await notify(
+			consult.user_id,
+			'Monitoring task linked to consultation',
+			`${consult.doctor_name} linked "${plan.title}" to consultation ${consult.uid ?? consult.code}.`,
+			patientId
+		);
+		return { linked: true as const };
+	} catch (error) {
+		if (isMissingMonitoringRelation(error)) return { error: MISSING_MONITORING_TABLES_MSG };
+		throw error;
+	}
+}
+
+export async function linkSelfMedicineToConsult(
+	patientId: number,
+	doctorId: number,
+	reportId: number,
+	consultId: number
+) {
+	const [consult] = await client<
+		{ id: number; uid: string | null; code: string; doctor_name: string; pid: string; user_id: number | null }[]
+	>`
+		SELECT c.id, c.uid, c.code, d.name AS doctor_name, p.pid, p.user_id
+		FROM consultations c
+		JOIN doctors d ON d.id = c.doctor_id
+		JOIN patients p ON p.id = c.patient_id
+		WHERE c.id = ${consultId}
+		  AND c.patient_id = ${patientId}
+		  AND c.doctor_id = ${doctorId}
+		  AND c.status = 'signed'
+	`;
+	if (!consult) return { error: 'Choose one of your completed consultations for this patient.' };
+
+	const [storedReport] = await client<
+		{
+			id: number;
+			kind: string | null;
+			title: string;
+			ended_on: Date | string | null;
+			meds_taken: string | null;
+			detail: string | null;
+			eyes_only: boolean | null;
+		}[]
+	>`
+		SELECT id, kind, title, ended_on, meds_taken, detail, eyes_only
+		FROM self_reports
+		WHERE id = ${reportId} AND patient_id = ${patientId} AND NOT COALESCE(eyes_only, false)
+	`;
+	if (!storedReport) return { error: 'Self-reported medicine or treatment not found.' };
+	const report = await presentChart(patientId, storedReport);
+
+	const existing = await presentChart(
+		patientId,
+		await client<{ tags: string | null }[]>`
+			SELECT tags FROM consultation_orders
+			WHERE consultation_id = ${consult.id} AND kind = 'linked_medicine'
+		`
+	);
+	const tagValue = `report:${report.id}`;
+	if (existing.some((row) => String(row.tags ?? '').trim() === tagValue)) {
+		return { error: 'This self-reported item is already linked to that consultation.' };
+	}
+
+	const detailText =
+		medsLabel(report.meds_taken) ||
+		(report.kind === 'treatment' ? 'Self-reported treatment' : 'Self-reported medicine');
+
+	const [order] = await client<{ id: number }[]>`
+		INSERT INTO consultation_orders (consultation_id, kind, title, detail, note, tags, completes_on)
+		VALUES (
+			${consult.id}, 'linked_medicine',
+			${await sealText(patientId, 'title', report.title)},
+			${await sealText(patientId, 'detail', detailText)},
+			${report.detail ? await sealText(patientId, 'note', report.detail) : null},
+			${await sealText(patientId, 'tags', tagValue)},
+			${isoDate(report.ended_on) || null}
+		)
+		RETURNING id
+	`;
+	const orderUid = chartCode('ORD', doctorId, consult.pid, order.id);
+	await client`UPDATE consultation_orders SET uid = ${orderUid} WHERE id = ${order.id}`;
+
+	await notify(
+		consult.user_id,
+		'Self-reported medicine linked',
+		`${consult.doctor_name} linked "${report.title}" to consultation ${consult.uid ?? consult.code}.`,
+		patientId
+	);
+	return { linked: true as const };
 }
