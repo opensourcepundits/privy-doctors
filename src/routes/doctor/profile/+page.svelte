@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InviteColleague from '#lib/components/InviteColleague.svelte';
+	import Select from '#lib/components/Select.svelte';
 	import { WEEKDAYS, formatClock, groupByWeekday } from '#lib/schedule';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import type { PageProps } from './$types';
@@ -166,11 +167,7 @@
 			<input type="hidden" name="kind" value="clinic" />
 			<label class="block text-sm font-semibold" for="clinic-day">
 				Day
-				<select class="field mt-1" id="clinic-day" name="weekday" bind:value={clinicDay}>
-					{#each WEEKDAYS as day, index}
-						<option value={index}>{day}</option>
-					{/each}
-				</select>
+				<Select class="mt-1" id="clinic-day" name="weekday" bind:value={clinicDay} options={WEEKDAYS.map((day, index) => ({ value: index, label: day }))} />
 			</label>
 			{#each [0, 1, 2] as index}
 				{#if index < clinicShown}
@@ -227,11 +224,7 @@
 			<input type="hidden" name="kind" value="home" />
 			<label class="block text-sm font-semibold" for="home-day">
 				Day
-				<select class="field mt-1" id="home-day" name="weekday" bind:value={homeDay}>
-					{#each WEEKDAYS as day, index}
-						<option value={index}>{day}</option>
-					{/each}
-				</select>
+				<Select class="mt-1" id="home-day" name="weekday" bind:value={homeDay} options={WEEKDAYS.map((day, index) => ({ value: index, label: day }))} />
 			</label>
 			{#each [0, 1, 2] as index}
 				{#if index < homeShown}

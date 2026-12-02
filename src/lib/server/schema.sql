@@ -586,3 +586,50 @@ CREATE TABLE IF NOT EXISTS patient_trustees (
   created_at timestamp NOT NULL,
   UNIQUE (patient_id, trustee_patient_id)
 );
+
+ALTER TABLE patient_tasks ALTER COLUMN consultation_id DROP NOT NULL;
+
+CREATE TABLE IF NOT EXISTS monitoring_plans (
+  id serial PRIMARY KEY,
+  patient_id int NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  consultation_id int REFERENCES consultations(id) ON DELETE CASCADE,
+  order_id int REFERENCES consultation_orders(id) ON DELETE CASCADE,
+  task_id int REFERENCES patient_tasks(id) ON DELETE CASCADE,
+  doctor_id int REFERENCES doctors(id) ON DELETE SET NULL,
+  source text NOT NULL DEFAULT 'ordered',
+  status text NOT NULL DEFAULT 'active',
+  title text NOT NULL,
+  instructions text,
+  formula jsonb NOT NULL,
+  starts_on date NOT NULL,
+  ends_on date,
+  created_at timestamp NOT NULL DEFAULT now(),
+  completed_at timestamp,
+  eyes_only boolean NOT NULL DEFAULT false
+);
+
+CREATE INDEX IF NOT EXISTS monitoring_plans_patient_idx
+  ON monitoring_plans (patient_id, status, created_at DESC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS monitoring_plans_task_uidx
+  ON monitoring_plans (task_id)
+  WHERE task_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS monitoring_entries (
+  id serial PRIMARY KEY,
+  plan_id int NOT NULL REFERENCES monitoring_plans(id) ON DELETE CASCADE,
+  patient_id int NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  recorded_at timestamp NOT NULL,
+  recorded_date date NOT NULL,
+  slot_id text,
+  slot_label text,
+  readings jsonb NOT NULL,
+  note text,
+  created_at timestamp NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS monitoring_entries_plan_time_idx
+  ON monitoring_entries (plan_id, recorded_at ASC);
+
+CREATE INDEX IF NOT EXISTS monitoring_entries_patient_time_idx
+  ON monitoring_entries (patient_id, recorded_at DESC);

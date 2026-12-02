@@ -1,20 +1,39 @@
 import { redirect } from '@sveltejs/kit';
-import { consultationsFor, encountersFor, imagingFor, labsFor, orderLab, prescriptionsFor, selfReportsFor, tasksForPatient, vaccinationsForPatient } from '#lib/server/clinic';
+import { liveDay } from '#lib/format';
+import { consultationsFor, encountersFor, imagingFor, labsFor, monitoringEntriesForPatient, monitoringPlansForPatient, orderLab, prescriptionsFor, selfReportsFor, tasksForPatient, vaccinationsForPatient } from '#lib/server/clinic';
 import { requireChart } from '#lib/server/guard';
 
 export async function load({ parent }: { parent: () => Promise<{ patient: { id: number } }> }) {
 	const { patient } = await parent();
-	const [encounters, prescriptions, imaging, labs, tasks, reports, consultations, vaccinations] = await Promise.all([
+	const [encounters, prescriptions, imaging, labs, tasks, reports, consultations, vaccinations, monitoringPlans, monitoringEntries] = await Promise.all([
 		encountersFor(patient.id),
 		prescriptionsFor(patient.id),
 		imagingFor(patient.id),
 		labsFor(patient.id),
-		tasksForPatient(patient.id),
+		tasksForPatient(patient.id, { forDoctor: true }),
 		selfReportsFor(patient.id),
 		consultationsFor(patient.id),
-		vaccinationsForPatient(patient.id)
+		vaccinationsForPatient(patient.id),
+		monitoringPlansForPatient(patient.id, { forDoctor: true }),
+		monitoringEntriesForPatient(patient.id)
 	]);
-	return { chart: { encounters, prescriptions, imaging, labs, tasks, reports, consultations, vaccinations } };
+	const visiblePlanIds = new Set(monitoringPlans.map((plan) => plan.id));
+	const visibleEntries = monitoringEntries.filter((entry) => visiblePlanIds.has(entry.plan_id));
+	return {
+		today: liveDay(),
+		chart: {
+			encounters,
+			prescriptions,
+			imaging,
+			labs,
+			tasks,
+			reports,
+			consultations,
+			vaccinations,
+			monitoringPlans,
+			monitoringEntries: visibleEntries
+		}
+	};
 }
 
 export const actions = {

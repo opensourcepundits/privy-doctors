@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import ConsultTimer from '#lib/components/ConsultTimer.svelte';
+	import Select from '#lib/components/Select.svelte';
 	import Mention from '#lib/components/Mention.svelte';
 	import SignupLink from '#lib/components/SignupLink.svelte';
 	import { ageOn, formatDate } from '#lib/format';
@@ -138,11 +139,12 @@
 				<form class="mt-3 space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3" method="POST" action="?/add" use:enhance>
 					<p class="kicker">Add new log item</p>
 					<div class="grid gap-2 sm:grid-cols-3">
-						<select class="field sm:col-span-1" name="kind" bind:value={kind}>
-							<option>Vital Sign</option>
-							<option>Symptom</option>
-							<option>Observation</option>
-						</select>
+						<Select
+							class="sm:col-span-1"
+							name="kind"
+							bind:value={kind}
+							options={['Vital Sign', 'Symptom', 'Observation'].map((item) => ({ value: item, label: item }))}
+						/>
 						<input class="field sm:col-span-2" name="label" placeholder="e.g. SpO2 98% or mild dyspnea" required />
 					</div>
 					<input class="field" name="detail" placeholder="Context, such as sitting or post-exertion" />

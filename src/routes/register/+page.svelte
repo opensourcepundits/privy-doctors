@@ -1,8 +1,10 @@
 <script lang="ts">
 	import AuthShell from '#lib/components/AuthShell.svelte';
+	import Select from '#lib/components/Select.svelte';
 	import type { PageProps } from './$types';
 
 	let { form }: PageProps = $props();
+	let sex = $state(form?.sex === 'Female' || form?.sex === 'Male' ? form.sex : '');
 </script>
 
 <AuthShell role="patient" title="Create an account" intro="This opens your chart. Doctor accounts are issued after verification.">
@@ -27,11 +29,7 @@
 		<label class="block text-sm font-semibold" for="password">Password</label>
 		<input class="field" id="password" name="password" type="password" autocomplete="new-password" minlength="8" required />
 		<label class="block text-sm font-semibold" for="sex">Sex</label>
-		<select class="field" id="sex" name="sex" required>
-			<option value="" disabled selected={form?.sex !== 'Female' && form?.sex !== 'Male'}>Choose</option>
-			<option value="Female" selected={form?.sex === 'Female'}>Female</option>
-			<option value="Male" selected={form?.sex === 'Male'}>Male</option>
-		</select>
+		<Select id="sex" name="sex" required placeholder="Choose" bind:value={sex} options={[{ value: 'Female', label: 'Female' }, { value: 'Male', label: 'Male' }]} />
 		<label class="block text-sm font-semibold" for="dob">Date of birth</label>
 		<input class="field" id="dob" name="dob" type="date" value={form?.dob ?? ''} />
 		<fieldset class="min-w-0 space-y-3 border-0 p-0">

@@ -95,11 +95,13 @@ const TEXT_FIELDS = new Set([
 	'category',
 	'lot',
 	'site',
-	'body'
+	'body',
+	'slot_label'
 ]);
 
 const NUMBER_FIELDS = new Set(['systolic', 'diastolic', 'heart_rate', 'value_num']);
 const JSON_FIELDS = new Set(['allergies', 'conditions', 'surgeries', 'vessels', 'changes']);
+const JSON_OBJECT_FIELDS = new Set(['formula', 'readings']);
 
 const PATIENT_TEXT = [
 	'first_name',
@@ -138,7 +140,15 @@ const DIRECT_TABLES: { table: string; columns: Column[] }[] = [
 	{ table: 'self_reports', columns: cols('title', 'detail', 'duration', 'severity', 'meds_taken', 'kind', 'location') },
 	{ table: 'medical_certificates', columns: cols('reason') },
 	{ table: 'vaccinations', columns: cols('name', 'note', 'lot', 'site', 'proof_name') },
-	{ table: 'notifications', columns: cols('title', 'body') }
+	{ table: 'notifications', columns: cols('title', 'body') },
+	{
+		table: 'monitoring_plans',
+		columns: [...cols('title', 'instructions'), { name: 'formula', kind: 'json' }]
+	},
+	{
+		table: 'monitoring_entries',
+		columns: [...cols('slot_label', 'note'), { name: 'readings', kind: 'json' }]
+	}
 ];
 
 export class ChartDeleted extends Error {
@@ -751,6 +761,7 @@ function walk(patientId: number, value: unknown, state: ChartState): unknown {
 		if (key === 'nic_bidx' || key === 'passport_bidx') continue;
 		if (key === 'dob') next.dob = state.shredded ? null : revealDob(state, patientId, field);
 		else if (JSON_FIELDS.has(key)) next[key] = revealJson(state, patientId, key, field);
+		else if (JSON_OBJECT_FIELDS.has(key)) next[key] = revealJsonObject(state, patientId, key, field);
 		else if (NUMBER_FIELDS.has(key)) next[key] = revealNumber(state, patientId, key, field);
 		else if (TEXT_FIELDS.has(key)) next[key] = revealText(state, patientId, key, field);
 		else next[key] = isContainer(field) ? walk(patientId, field, state) : field;
@@ -821,6 +832,33 @@ function revealJson(state: ChartState, patientId: number, column: string, value:
 		return [];
 	}
 	return Array.isArray(current) ? current : [];
+}
+
+function revealJsonObject(state: ChartState, patientId: number, column: string, value: unknown) {
+	if (state.shredded || value == null) return {};
+	let current: unknown = value;
+	for (let pass = 0; pass < 4 && typeof current === 'string'; pass++) {
+		const text = current.trim();
+		if (isSealedText(text as unknown)) {
+			if (!state.dek) return {};
+			try {
+				current = openString(state.dek, patientId, column, text);
+			} catch {
+				return {};
+			}
+			continue;
+		}
+		if (text.startsWith('{') || text.startsWith('"')) {
+			try {
+				current = JSON.parse(text) as unknown;
+			} catch {
+				return {};
+			}
+			continue;
+		}
+		return {};
+	}
+	return isRecord(current) ? current : {};
 }
 
 function tombstone(column: string) {

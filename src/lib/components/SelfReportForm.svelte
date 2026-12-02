@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ReportMedCards from '#lib/components/ReportMedCards.svelte';
+	import Select from '#lib/components/Select.svelte';
 	import { isReportKind, reportKinds, reportShows, type MedEntry, type SelfReportDraft } from '#lib/report-form';
 
 	let {
@@ -63,14 +64,15 @@
 	{/if}
 	<label class="block text-sm font-semibold" for="kind">
 		What you are reporting
-		<select class="field mt-1" id="kind" name="kind" required bind:value={kind}>
-			{#if !kind}
-				<option value="">Choose</option>
-			{/if}
-			{#each reportKinds as [value, label] (value)}
-				<option {value}>{label}</option>
-			{/each}
-		</select>
+		<Select
+			class="mt-1"
+			id="kind"
+			name="kind"
+			required
+			placeholder="Choose"
+			bind:value={kind}
+			options={reportKinds.map(([value, label]) => ({ value, label }))}
+		/>
 	</label>
 	<label class="block text-sm font-semibold" for="title">
 		Title
@@ -108,12 +110,13 @@
 		</label>
 		<label class="block text-sm font-semibold" for="severity">
 			How strong it felt
-			<select class="field mt-1" id="severity" name="severity" bind:value={severity}>
-				<option value="">Not sure</option>
-				{#each Object.entries(severityLabel) as [value, label] (value)}
-					<option {value}>{label}</option>
-				{/each}
-			</select>
+			<Select
+				class="mt-1"
+				id="severity"
+				name="severity"
+				bind:value={severity}
+				options={[{ value: '', label: 'Not sure' }, ...Object.entries(severityLabel).map(([value, label]) => ({ value, label }))]}
+			/>
 		</label>
 	{/if}
 	<ReportMedCards bind:cards />

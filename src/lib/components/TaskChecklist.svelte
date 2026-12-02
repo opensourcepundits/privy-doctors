@@ -1,21 +1,32 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import Mention from '#lib/components/Mention.svelte';
+	import MonitoringChartStack from '#lib/components/MonitoringChartStack.svelte';
+	import MonitoringCheckIn from '#lib/components/MonitoringCheckIn.svelte';
 	import { formatDate, liveDay } from '#lib/format';
+	import {
+		describeMonitoringPlan,
+		formatEntrySummary,
+		type MonitoringEntryRecord,
+		type MonitoringPlanRecord
+	} from '#lib/monitoring';
 	import { priorityClass, priorityOf } from '#lib/priority';
 
 	type Task = {
 		id: number;
-		consultation_id: number;
-		consultation_code: string;
+		consultation_id: number | null;
+		consultation_code: string | null;
 		consultation_uid?: string | null;
 		uid?: string | null;
 		order_uid?: string | null;
 		order_kind?: string | null;
 		vaccination_id?: number | null;
 		has_proof?: boolean | null;
-		doctor_name: string;
-		started_at: Date | string;
+		monitoring_plan_id?: number | null;
+		monitoring_status?: string | null;
+		monitoring_source?: string | null;
+		doctor_name: string | null;
+		started_at: Date | string | null;
 		title: string;
 		detail: string | null;
 		note: string | null;
@@ -26,18 +37,33 @@
 
 	let {
 		tasks,
+		plans = [],
+		entries = [],
+		today = '',
+		monitorBaseHref = '',
 		upload = false,
 		vaccinate = false,
+		canLogMonitoring = false,
+		canToggleMonitoring = false,
 		message = ''
 	}: {
 		tasks: Task[];
+		plans?: MonitoringPlanRecord[];
+		entries?: MonitoringEntryRecord[];
+		today?: string;
+		monitorBaseHref?: string;
 		upload?: boolean;
 		vaccinate?: boolean;
+		canLogMonitoring?: boolean;
+		canToggleMonitoring?: boolean;
 		message?: string;
 	} = $props();
 
 	let chosen = $state<Record<number, string>>({});
 	let sending = $state<number | null>(null);
+	let expandedCharts = $state<Record<number, boolean>>({});
+
+	const activeToday = $derived(today || liveDay());
 
 	function remember(id: number, input: HTMLInputElement) {
 		chosen[id] = input.files?.[0]?.name ?? '';
@@ -54,20 +80,36 @@
 		};
 	}
 
+	function toggleChart(planId: number) {
+		expandedCharts = { ...expandedCharts, [planId]: !expandedCharts[planId] };
+	}
+
+	function planFor(task: Task) {
+		if (!task.monitoring_plan_id) return null;
+		return plans.find((plan) => plan.id === task.monitoring_plan_id) ?? null;
+	}
+
+	function entriesFor(planId: number) {
+		return entries.filter((entry) => entry.plan_id === planId);
+	}
+
 	const groups = $derived.by(() => {
 		const rows: {
-			consultation_id: number;
-			code: string;
+			key: string;
+			consultation_id: number | null;
+			code: string | null;
 			uid: string | null;
-			doctor_name: string;
-			started_at: Date | string;
+			doctor_name: string | null;
+			started_at: Date | string | null;
 			tasks: Task[];
 		}[] = [];
 		for (const task of tasks) {
-			const last = rows.at(-1);
-			if (last?.consultation_id === task.consultation_id) last.tasks.push(task);
+			const key = task.consultation_id != null ? `c-${task.consultation_id}` : 'self';
+			const existing = rows.find((item) => item.key === key);
+			if (existing) existing.tasks.push(task);
 			else {
 				rows.push({
+					key,
 					consultation_id: task.consultation_id,
 					code: task.consultation_code,
 					uid: task.consultation_uid ?? null,
@@ -87,39 +129,132 @@
 
 {#if groups.length}
 	<div class="space-y-3">
-		{#each groups as group (group.consultation_id)}
+		{#each groups as group (group.key)}
 			<article class="card">
-				<p class="kicker">Consultation {group.uid ?? group.code}</p>
-				<p class="mt-1 text-sm text-[#64748B]">
-					<Mention text={group.doctor_name} /> · {formatDate(group.started_at)}
-				</p>
+				{#if group.consultation_id != null}
+					<p class="kicker">Consultation {group.uid ?? group.code}</p>
+					<p class="mt-1 text-sm text-[#64748B]">
+						{#if group.doctor_name}<Mention text={group.doctor_name} />{/if}
+						{#if group.doctor_name && group.started_at} · {/if}
+						{#if group.started_at}{formatDate(group.started_at)}{/if}
+					</p>
+				{:else}
+					<p class="kicker">Self-started tracking</p>
+					<p class="mt-1 text-sm text-[#64748B]">Personal monitoring plans on your to-do list</p>
+				{/if}
+
 				<ul class="mt-3 space-y-4">
 					{#each group.tasks as task (task.id)}
 						{@const vaccine = task.order_kind === 'vaccine'}
-						{@const done = vaccine ? task.status === 'received' : Boolean(task.stored_name)}
+						{@const monitoring = task.order_kind === 'monitoring'}
+						{@const plan = monitoring ? planFor(task) : null}
+						{@const planEntries = plan ? entriesFor(plan.id) : []}
+						{@const done = vaccine
+							? task.status === 'received'
+							: monitoring
+								? task.status === 'received' || plan?.status === 'completed'
+								: Boolean(task.stored_name)}
 						<li class="flex gap-3">
 							<span
 								class="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border {done
 									? 'border-emerald-600 bg-emerald-600 text-white'
-									: 'border-[#CBD5E1]'}"
+									: monitoring
+										? 'border-brand bg-brand-soft text-brand'
+										: 'border-[#CBD5E1]'}"
 								aria-hidden="true"
 							>
 								{#if done}
 									<span class="material-symbols-outlined text-[14px]">check</span>
+								{:else if monitoring}
+									<span class="material-symbols-outlined text-[13px]">monitoring</span>
 								{/if}
 							</span>
 							<div class="min-w-0 flex-1">
-								<p class="font-semibold">{task.title}</p>
+								<div class="flex flex-wrap items-center gap-2">
+									<p class="font-semibold">{task.title}</p>
+									{#if monitoring}
+										<span
+											class="rounded-full border px-2 py-0.5 text-[11px] font-semibold {done
+												? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+												: plan?.status === 'paused'
+													? 'border-slate-200 bg-slate-100 text-slate-700'
+													: 'border-brand-tint bg-brand-soft text-brand'}"
+										>
+											{done ? 'Completed' : plan?.status === 'paused' ? 'Paused' : 'Active tracking'}
+										</span>
+									{/if}
+								</div>
 								{#if task.uid || task.order_uid}
 									<p class="text-xs text-[#64748B]">{task.uid ? `Task ${task.uid}` : ''}{task.uid && task.order_uid ? ' · ' : ''}{task.order_uid ? `Order ${task.order_uid}` : ''}</p>
 								{/if}
-								{#if priorityOf(task.detail)}
+								{#if monitoring && plan}
+									<p class="mt-0.5 text-sm text-brand">{describeMonitoringPlan(plan.formula, plan.starts_on, plan.ends_on)}</p>
+								{:else if priorityOf(task.detail)}
 									<span class="mt-1 inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold {priorityClass(task.detail)}">{priorityOf(task.detail)}</span>
 								{:else if task.detail}
 									<p class="text-sm text-brand">{task.detail}</p>
 								{/if}
 								{#if task.note}<p class="text-sm text-[#64748B]">{task.note}</p>{/if}
-								{#if vaccine && done}
+
+								{#if monitoring && plan}
+									{@const latest = planEntries.at(-1)}
+									<div class="mt-2.5 space-y-2.5">
+										<p class="text-xs text-muted">
+											<strong class="nums text-ink">{planEntries.length}</strong>
+											{planEntries.length === 1 ? 'reading' : 'readings'} logged
+											{#if latest}
+												· Latest <strong class="nums text-ink">{formatEntrySummary(plan.formula, latest.readings)}</strong>
+												({formatDate(latest.recorded_at)})
+											{/if}
+										</p>
+
+										{#if canLogMonitoring && !done && plan.status !== 'paused'}
+											<MonitoringCheckIn {plan} entries={planEntries} today={activeToday} compact />
+										{/if}
+
+										<div class="flex flex-wrap items-center gap-2">
+											{#if monitorBaseHref}
+												<a class="btn-sm" href="{monitorBaseHref}?plan={plan.id}">
+													<span class="material-symbols-outlined text-[16px]">stacked_line_chart</span>
+													Open stackable graphs
+												</a>
+											{/if}
+											<button
+												class="btn-sm-line"
+												type="button"
+												onclick={() => toggleChart(plan.id)}
+											>
+												<span class="material-symbols-outlined text-[16px]">
+													{expandedCharts[plan.id] ? 'expand_less' : 'show_chart'}
+												</span>
+												{expandedCharts[plan.id] ? 'Hide preview' : 'Preview graphs'}
+											</button>
+											{#if canToggleMonitoring}
+												<form method="POST" action="?/toggleMonitoringStatus" use:enhance>
+													<input type="hidden" name="plan_id" value={plan.id} />
+													<input type="hidden" name="status" value={done ? 'active' : 'completed'} />
+													<button class="btn-sm-line" type="submit">
+														{done ? 'Reopen plan' : 'Mark complete'}
+													</button>
+												</form>
+											{/if}
+										</div>
+
+										{#if expandedCharts[plan.id]}
+											<div class="pt-1">
+												<MonitoringChartStack
+													plans={[plan]}
+													entries={planEntries}
+													today={activeToday}
+													initialPlanIds={[plan.id]}
+													compact
+												/>
+											</div>
+										{/if}
+									</div>
+								{:else if monitoring}
+									<p class="mt-1 text-sm text-[#64748B]">Monitoring plan details unavailable.</p>
+								{:else if vaccine && done}
 									<p class="mt-1 text-sm text-emerald-700">Recorded on the vaccination card</p>
 									{#if task.has_proof && task.vaccination_id}
 										<a class="mt-2 block overflow-hidden rounded-xl border border-[#E2E8F0]" href="/files/vaccinations/{task.vaccination_id}" target="_blank" rel="noreferrer">
@@ -192,5 +327,5 @@
 		{/each}
 	</div>
 {:else}
-	<p class="card text-sm text-[#64748B]">No tests or vaccinations are on this checklist yet.</p>
+	<p class="card text-sm text-[#64748B]">No tests, vaccinations, or monitoring plans are on this checklist yet.</p>
 {/if}

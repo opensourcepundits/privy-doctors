@@ -1,7 +1,7 @@
 import { presentChart, sealText } from './chart-crypto';
 import { client } from './db';
 
-type Kind = 'encounter' | 'prescription' | 'report' | 'lab' | 'imaging' | 'vaccination' | 'procedure';
+type Kind = 'encounter' | 'prescription' | 'report' | 'lab' | 'imaging' | 'vaccination' | 'procedure' | 'monitoring';
 
 export async function setEyesOnly(patientId: number, kind: Kind, id: number, on: boolean, procedure?: { year: string; name: string }) {
 	if (kind === 'procedure') return setProcedureEyes(patientId, procedure?.year ?? '', procedure?.name ?? '', on);
@@ -31,7 +31,9 @@ export async function setEyesOnly(patientId: number, kind: Kind, id: number, on:
 					? await client<{ id: number }[]>`UPDATE labs SET eyes_only = ${on} WHERE id = ${id} AND patient_id = ${patientId} RETURNING id`
 					: kind === 'imaging'
 						? await client<{ id: number }[]>`UPDATE imaging_studies SET eyes_only = ${on} WHERE id = ${id} AND patient_id = ${patientId} RETURNING id`
-						: await client<{ id: number }[]>`UPDATE vaccinations SET eyes_only = ${on} WHERE id = ${id} AND patient_id = ${patientId} RETURNING id`;
+						: kind === 'monitoring'
+							? await client<{ id: number }[]>`UPDATE monitoring_plans SET eyes_only = ${on} WHERE id = ${id} AND patient_id = ${patientId} RETURNING id`
+							: await client<{ id: number }[]>`UPDATE vaccinations SET eyes_only = ${on} WHERE id = ${id} AND patient_id = ${patientId} RETURNING id`;
 	return Boolean(row);
 }
 
