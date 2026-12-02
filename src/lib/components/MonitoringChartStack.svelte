@@ -631,11 +631,6 @@
 										<span>Latest <strong class="nums text-ink">{summary.latestText}</strong></span>
 										<span>Avg <strong class="nums text-ink">{summary.meanText}</strong></span>
 										<span>Range <strong class="nums text-ink">{summary.rangeText}</strong></span>
-										{#if summary.inTargetPct != null}
-											<span class="nums font-semibold {summary.inTargetPct >= 75 ? 'text-emerald-700' : summary.inTargetPct >= 50 ? 'text-amber-700' : 'text-red-700'}">
-												{summary.inTargetPct}% in target
-											</span>
-										{/if}
 									</div>
 								</div>
 
