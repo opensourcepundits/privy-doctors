@@ -14,7 +14,7 @@
 <section class="mx-4 max-w-xl space-y-4 py-4 lg:mx-0">
 	<div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand-tint bg-brand-wash px-4 py-3">
 		<div class="min-w-0 flex-1">
-			<p class="kicker !text-brand">Ongoing treatment or tracking?</p>
+			<p class="text-xs font-semibold text-brand">Ongoing treatment or tracking?</p>
 			<p class="mt-0.5 text-sm font-semibold text-ink">Following a routine like blood pressure 3× a day?</p>
 			<p class="text-xs text-muted">Set up a structured monitoring task with daily check-in slots and stackable graphs.</p>
 		</div>

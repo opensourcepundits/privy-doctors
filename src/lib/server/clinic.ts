@@ -3053,7 +3053,11 @@ export async function deleteConsult(consultId: number, doctorId: number, patient
 				WHERE consultation_id = ${consultId} AND uid IS NOT NULL
 			  )
 		`;
-		await sql`DELETE FROM monitoring_plans WHERE consultation_id = ${consultId}`;
+		try {
+			await sql`DELETE FROM monitoring_plans WHERE consultation_id = ${consultId}`;
+		} catch (error) {
+			if (!isMissingMonitoringRelation(error)) throw error;
+		}
 		await sql`
 			DELETE FROM care_orders
 			WHERE patient_id = ${consult.patient_id}
@@ -3563,33 +3567,55 @@ export async function tasksForPatient(patientId: number, options?: { forDoctor?:
 	await ensureChartLinks(patientId);
 	await ensureVaccinationStore();
 	const forDoctor = Boolean(options?.forDoctor);
-	const rows = await client`
-		SELECT t.*, c.code AS consultation_code, c.uid AS consultation_uid,
-			COALESCE(c.started_at, mp.created_at) AS started_at,
-			d.name AS doctor_name, d.id AS doctor_id,
-			COALESCE(
-				o.kind,
-				CASE
-					WHEN v.id IS NOT NULL THEN 'vaccine'
-					WHEN mp.id IS NOT NULL THEN 'monitoring'
-				END
-			) AS order_kind,
-			v.id AS vaccination_id, (v.proof_name IS NOT NULL) AS has_proof,
-			mp.id AS monitoring_plan_id,
-			mp.status AS monitoring_status,
-			mp.source AS monitoring_source,
-			mp.eyes_only AS monitoring_eyes_only
-		FROM patient_tasks t
-		LEFT JOIN consultations c ON c.id = t.consultation_id
-		LEFT JOIN doctors d ON d.id = c.doctor_id
-		LEFT JOIN consultation_orders o ON o.id = t.order_id
-		LEFT JOIN vaccinations v ON v.task_id = t.id
-		LEFT JOIN monitoring_plans mp ON mp.task_id = t.id
-		WHERE t.patient_id = ${patientId}
-		  AND (${!forDoctor} OR mp.id IS NULL OR NOT COALESCE(mp.eyes_only, false))
-		ORDER BY COALESCE(c.started_at, mp.created_at, NOW()) DESC, t.consultation_id NULLS FIRST, t.id
-	`;
-	return presentChart(patientId, rows);
+	try {
+		const rows = await client`
+			SELECT t.*, c.code AS consultation_code, c.uid AS consultation_uid,
+				COALESCE(c.started_at, mp.created_at) AS started_at,
+				d.name AS doctor_name, d.id AS doctor_id,
+				COALESCE(
+					o.kind,
+					CASE
+						WHEN v.id IS NOT NULL THEN 'vaccine'
+						WHEN mp.id IS NOT NULL THEN 'monitoring'
+					END
+				) AS order_kind,
+				v.id AS vaccination_id, (v.proof_name IS NOT NULL) AS has_proof,
+				mp.id AS monitoring_plan_id,
+				mp.status AS monitoring_status,
+				mp.source AS monitoring_source,
+				mp.eyes_only AS monitoring_eyes_only
+			FROM patient_tasks t
+			LEFT JOIN consultations c ON c.id = t.consultation_id
+			LEFT JOIN doctors d ON d.id = c.doctor_id
+			LEFT JOIN consultation_orders o ON o.id = t.order_id
+			LEFT JOIN vaccinations v ON v.task_id = t.id
+			LEFT JOIN monitoring_plans mp ON mp.task_id = t.id
+			WHERE t.patient_id = ${patientId}
+			  AND (${!forDoctor} OR mp.id IS NULL OR NOT COALESCE(mp.eyes_only, false))
+			ORDER BY COALESCE(c.started_at, mp.created_at, NOW()) DESC, t.consultation_id NULLS FIRST, t.id
+		`;
+		return presentChart(patientId, rows);
+	} catch (error) {
+		if (!isMissingMonitoringRelation(error)) throw error;
+		const rows = await client`
+			SELECT t.*, c.code AS consultation_code, c.uid AS consultation_uid, c.started_at,
+				d.name AS doctor_name, d.id AS doctor_id,
+				COALESCE(o.kind, CASE WHEN v.id IS NOT NULL THEN 'vaccine' END) AS order_kind,
+				v.id AS vaccination_id, (v.proof_name IS NOT NULL) AS has_proof,
+				NULL::int AS monitoring_plan_id,
+				NULL::text AS monitoring_status,
+				NULL::text AS monitoring_source,
+				false AS monitoring_eyes_only
+			FROM patient_tasks t
+			LEFT JOIN consultations c ON c.id = t.consultation_id
+			LEFT JOIN doctors d ON d.id = c.doctor_id
+			LEFT JOIN consultation_orders o ON o.id = t.order_id
+			LEFT JOIN vaccinations v ON v.task_id = t.id
+			WHERE t.patient_id = ${patientId}
+			ORDER BY COALESCE(c.started_at, NOW()) DESC, t.consultation_id NULLS FIRST, t.id
+		`;
+		return presentChart(patientId, rows);
+	}
 }
 
 export async function taskOwned(id: number, patientId: number) {
@@ -4626,7 +4652,11 @@ export async function removeConsultOrder(id: number, consultId?: number) {
 		RETURNING id, proof_name
 	`;
 	for (const vaccination of vaccinations) if (vaccination.proof_name) await deleteVaccineProof(vaccination.id);
-	await client`DELETE FROM monitoring_plans WHERE order_id = ${id}`;
+	try {
+		await client`DELETE FROM monitoring_plans WHERE order_id = ${id}`;
+	} catch (error) {
+		if (!isMissingMonitoringRelation(error)) throw error;
+	}
 	await client`DELETE FROM patient_tasks WHERE order_id = ${id} AND stored_name IS NULL AND status = 'open'`;
 	if (order.kind === 'medication') {
 		const [consult] = await client<{ doctor_id: number; status: string }[]>`
@@ -5134,6 +5164,17 @@ export function shredPatient(patientId: number) {
 	return shredPatientRecord(patientId);
 }
 
+function isMissingMonitoringRelation(error: unknown) {
+	if (!error || typeof error !== 'object') return false;
+	const rec = error as { code?: unknown; message?: unknown };
+	const code = typeof rec.code === 'string' ? rec.code : '';
+	const message = typeof rec.message === 'string' ? rec.message : '';
+	return code === '42P01' || /relation "monitoring_(plans|entries)" does not exist/i.test(message);
+}
+
+const MISSING_MONITORING_TABLES_MSG =
+	'Monitoring tables (monitoring_plans / monitoring_entries) do not exist in this database yet. Run the monitoring SQL script on this database first.';
+
 function hydrateMonitoringPlan(row: Record<string, unknown>): MonitoringPlanRecord | null {
 	const formula = parseMonitoringFormula(row.formula);
 	if (!formula) return null;
@@ -5182,58 +5223,73 @@ export async function monitoringPlansForPatient(
 	options?: { forDoctor?: boolean }
 ): Promise<MonitoringPlanRecord[]> {
 	const forDoctor = Boolean(options?.forDoctor);
-	const rows = await client<Record<string, unknown>[]>`
-		SELECT mp.*, d.name AS doctor_name,
-			c.uid AS consultation_uid, c.code AS consultation_code,
-			t.uid AS task_uid, o.uid AS order_uid
-		FROM monitoring_plans mp
-		LEFT JOIN doctors d ON d.id = mp.doctor_id
-		LEFT JOIN consultations c ON c.id = mp.consultation_id
-		LEFT JOIN patient_tasks t ON t.id = mp.task_id
-		LEFT JOIN consultation_orders o ON o.id = mp.order_id
-		WHERE mp.patient_id = ${patientId}
-		  AND (${!forDoctor} OR NOT COALESCE(mp.eyes_only, false))
-		ORDER BY CASE mp.status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 ELSE 2 END, mp.created_at DESC, mp.id DESC
-	`;
-	const opened = await presentChart(patientId, rows);
-	return opened.map(hydrateMonitoringPlan).filter((item): item is MonitoringPlanRecord => item !== null);
+	try {
+		const rows = await client<Record<string, unknown>[]>`
+			SELECT mp.*, d.name AS doctor_name,
+				c.uid AS consultation_uid, c.code AS consultation_code,
+				t.uid AS task_uid, o.uid AS order_uid
+			FROM monitoring_plans mp
+			LEFT JOIN doctors d ON d.id = mp.doctor_id
+			LEFT JOIN consultations c ON c.id = mp.consultation_id
+			LEFT JOIN patient_tasks t ON t.id = mp.task_id
+			LEFT JOIN consultation_orders o ON o.id = mp.order_id
+			WHERE mp.patient_id = ${patientId}
+			  AND (${!forDoctor} OR NOT COALESCE(mp.eyes_only, false))
+			ORDER BY CASE mp.status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 ELSE 2 END, mp.created_at DESC, mp.id DESC
+		`;
+		const opened = await presentChart(patientId, rows);
+		return opened.map(hydrateMonitoringPlan).filter((item): item is MonitoringPlanRecord => item !== null);
+	} catch (error) {
+		if (isMissingMonitoringRelation(error)) return [];
+		throw error;
+	}
 }
 
 export async function monitoringPlansForConsult(consultId: number, patientId: number): Promise<MonitoringPlanRecord[]> {
-	const rows = await client<Record<string, unknown>[]>`
-		SELECT mp.*, d.name AS doctor_name,
-			c.uid AS consultation_uid, c.code AS consultation_code,
-			t.uid AS task_uid, o.uid AS order_uid
-		FROM monitoring_plans mp
-		LEFT JOIN doctors d ON d.id = mp.doctor_id
-		LEFT JOIN consultations c ON c.id = mp.consultation_id
-		LEFT JOIN patient_tasks t ON t.id = mp.task_id
-		LEFT JOIN consultation_orders o ON o.id = mp.order_id
-		WHERE mp.consultation_id = ${consultId} AND mp.patient_id = ${patientId}
-		ORDER BY mp.id
-	`;
-	const opened = await presentChart(patientId, rows);
-	return opened.map(hydrateMonitoringPlan).filter((item): item is MonitoringPlanRecord => item !== null);
+	try {
+		const rows = await client<Record<string, unknown>[]>`
+			SELECT mp.*, d.name AS doctor_name,
+				c.uid AS consultation_uid, c.code AS consultation_code,
+				t.uid AS task_uid, o.uid AS order_uid
+			FROM monitoring_plans mp
+			LEFT JOIN doctors d ON d.id = mp.doctor_id
+			LEFT JOIN consultations c ON c.id = mp.consultation_id
+			LEFT JOIN patient_tasks t ON t.id = mp.task_id
+			LEFT JOIN consultation_orders o ON o.id = mp.order_id
+			WHERE mp.consultation_id = ${consultId} AND mp.patient_id = ${patientId}
+			ORDER BY mp.id
+		`;
+		const opened = await presentChart(patientId, rows);
+		return opened.map(hydrateMonitoringPlan).filter((item): item is MonitoringPlanRecord => item !== null);
+	} catch (error) {
+		if (isMissingMonitoringRelation(error)) return [];
+		throw error;
+	}
 }
 
 export async function monitoringEntriesForPatient(
 	patientId: number,
 	planId?: number
 ): Promise<MonitoringEntryRecord[]> {
-	const rows =
-		planId != null
-			? await client<Record<string, unknown>[]>`
-				SELECT * FROM monitoring_entries
-				WHERE patient_id = ${patientId} AND plan_id = ${planId}
-				ORDER BY recorded_at ASC, id ASC
-			`
-			: await client<Record<string, unknown>[]>`
-				SELECT * FROM monitoring_entries
-				WHERE patient_id = ${patientId}
-				ORDER BY recorded_at ASC, id ASC
-			`;
-	const opened = await presentChart(patientId, rows);
-	return opened.map(hydrateMonitoringEntry);
+	try {
+		const rows =
+			planId != null
+				? await client<Record<string, unknown>[]>`
+					SELECT * FROM monitoring_entries
+					WHERE patient_id = ${patientId} AND plan_id = ${planId}
+					ORDER BY recorded_at ASC, id ASC
+				`
+				: await client<Record<string, unknown>[]>`
+					SELECT * FROM monitoring_entries
+					WHERE patient_id = ${patientId}
+					ORDER BY recorded_at ASC, id ASC
+				`;
+		const opened = await presentChart(patientId, rows);
+		return opened.map(hydrateMonitoringEntry);
+	} catch (error) {
+		if (isMissingMonitoringRelation(error)) return [];
+		throw error;
+	}
 }
 
 export async function orderMonitoringPlan(
@@ -5254,52 +5310,57 @@ export async function orderMonitoringPlan(
 	);
 	const stamp = nowLocal().stamp;
 
-	await client.begin(async (sql) => {
-		const [order] = await sql<{ id: number }[]>`
-			INSERT INTO consultation_orders (consultation_id, kind, title, detail, note, completes_on)
-			VALUES (
-				${consultId}, 'monitoring',
-				${await sealText(consult.patient_id, 'title', input.title)},
-				${await sealText(consult.patient_id, 'detail', summary)},
-				${input.instructions ? await sealText(consult.patient_id, 'note', input.instructions) : null},
-				${input.endsOn}
-			)
-			RETURNING id
-		`;
-		const orderUid = chartCode('ORD', consult.doctor_id, consult.pid, order.id);
-		await sql`UPDATE consultation_orders SET uid = ${orderUid} WHERE id = ${order.id}`;
+	try {
+		await client.begin(async (sql) => {
+			const [order] = await sql<{ id: number }[]>`
+				INSERT INTO consultation_orders (consultation_id, kind, title, detail, note, completes_on)
+				VALUES (
+					${consultId}, 'monitoring',
+					${await sealText(consult.patient_id, 'title', input.title)},
+					${await sealText(consult.patient_id, 'detail', summary)},
+					${input.instructions ? await sealText(consult.patient_id, 'note', input.instructions) : null},
+					${input.endsOn}
+				)
+				RETURNING id
+			`;
+			const orderUid = chartCode('ORD', consult.doctor_id, consult.pid, order.id);
+			await sql`UPDATE consultation_orders SET uid = ${orderUid} WHERE id = ${order.id}`;
 
-		const [task] = await sql<{ id: number }[]>`
-			INSERT INTO patient_tasks (patient_id, consultation_id, order_id, order_uid, title, detail, note, status)
-			VALUES (
-				${consult.patient_id}, ${consultId}, ${order.id}, ${orderUid},
-				${await sealText(consult.patient_id, 'title', input.title)},
-				${await sealText(consult.patient_id, 'detail', summary)},
-				${input.instructions ? await sealText(consult.patient_id, 'note', input.instructions) : null},
-				'open'
-			)
-			RETURNING id
-		`;
-		await sql`
-			UPDATE patient_tasks
-			SET uid = ${chartCode('TSK', consult.doctor_id, consult.pid, task.id)}
-			WHERE id = ${task.id}
-		`;
+			const [task] = await sql<{ id: number }[]>`
+				INSERT INTO patient_tasks (patient_id, consultation_id, order_id, order_uid, title, detail, note, status)
+				VALUES (
+					${consult.patient_id}, ${consultId}, ${order.id}, ${orderUid},
+					${await sealText(consult.patient_id, 'title', input.title)},
+					${await sealText(consult.patient_id, 'detail', summary)},
+					${input.instructions ? await sealText(consult.patient_id, 'note', input.instructions) : null},
+					'open'
+				)
+				RETURNING id
+			`;
+			await sql`
+				UPDATE patient_tasks
+				SET uid = ${chartCode('TSK', consult.doctor_id, consult.pid, task.id)}
+				WHERE id = ${task.id}
+			`;
 
-		await sql`
-			INSERT INTO monitoring_plans (
-				patient_id, consultation_id, order_id, task_id, doctor_id,
-				source, status, title, instructions, formula, starts_on, ends_on, created_at
-			) VALUES (
-				${consult.patient_id}, ${consultId}, ${order.id}, ${task.id}, ${consult.doctor_id},
-				'ordered', 'active',
-				${await sealText(consult.patient_id, 'title', input.title)},
-				${input.instructions ? await sealText(consult.patient_id, 'instructions', input.instructions) : null},
-				${sealedFormula}::jsonb,
-				${input.startsOn}, ${input.endsOn}, ${stamp}
-			)
-		`;
-	});
+			await sql`
+				INSERT INTO monitoring_plans (
+					patient_id, consultation_id, order_id, task_id, doctor_id,
+					source, status, title, instructions, formula, starts_on, ends_on, created_at
+				) VALUES (
+					${consult.patient_id}, ${consultId}, ${order.id}, ${task.id}, ${consult.doctor_id},
+					'ordered', 'active',
+					${await sealText(consult.patient_id, 'title', input.title)},
+					${input.instructions ? await sealText(consult.patient_id, 'instructions', input.instructions) : null},
+					${sealedFormula}::jsonb,
+					${input.startsOn}, ${input.endsOn}, ${stamp}
+				)
+			`;
+		});
+	} catch (error) {
+		if (isMissingMonitoringRelation(error)) return { error: MISSING_MONITORING_TABLES_MSG };
+		throw error;
+	}
 
 	await notify(
 		consult.user_id,
@@ -5326,91 +5387,106 @@ export async function createSelfMonitoringPlan(
 	);
 	const stamp = nowLocal().stamp;
 
-	const created = await client.begin(async (sql) => {
-		const [task] = await sql<{ id: number }[]>`
-			INSERT INTO patient_tasks (patient_id, consultation_id, title, detail, note, status)
-			VALUES (
-				${patientId}, NULL,
-				${await sealText(patientId, 'title', input.title)},
-				${await sealText(patientId, 'detail', summary)},
-				${input.instructions ? await sealText(patientId, 'note', input.instructions) : null},
-				'open'
-			)
-			RETURNING id
-		`;
-		const [plan] = await sql<{ id: number }[]>`
-			INSERT INTO monitoring_plans (
-				patient_id, task_id, source, status, title, instructions,
-				formula, starts_on, ends_on, created_at, eyes_only
-			) VALUES (
-				${patientId}, ${task.id}, 'self', 'active',
-				${await sealText(patientId, 'title', input.title)},
-				${input.instructions ? await sealText(patientId, 'instructions', input.instructions) : null},
-				${sealedFormula}::jsonb,
-				${input.startsOn}, ${input.endsOn}, ${stamp}, false
-			)
-			RETURNING id
-		`;
-		return { id: plan.id, taskId: task.id };
-	});
-	return created;
+	try {
+		const created = await client.begin(async (sql) => {
+			const [task] = await sql<{ id: number }[]>`
+				INSERT INTO patient_tasks (patient_id, consultation_id, title, detail, note, status)
+				VALUES (
+					${patientId}, NULL,
+					${await sealText(patientId, 'title', input.title)},
+					${await sealText(patientId, 'detail', summary)},
+					${input.instructions ? await sealText(patientId, 'note', input.instructions) : null},
+					'open'
+				)
+				RETURNING id
+			`;
+			const [plan] = await sql<{ id: number }[]>`
+				INSERT INTO monitoring_plans (
+					patient_id, task_id, source, status, title, instructions,
+					formula, starts_on, ends_on, created_at, eyes_only
+				) VALUES (
+					${patientId}, ${task.id}, 'self', 'active',
+					${await sealText(patientId, 'title', input.title)},
+					${input.instructions ? await sealText(patientId, 'instructions', input.instructions) : null},
+					${sealedFormula}::jsonb,
+					${input.startsOn}, ${input.endsOn}, ${stamp}, false
+				)
+				RETURNING id
+			`;
+			return { id: plan.id, taskId: task.id };
+		});
+		return created;
+	} catch (error) {
+		if (isMissingMonitoringRelation(error)) return { error: MISSING_MONITORING_TABLES_MSG };
+		throw error;
+	}
 }
 
 export async function logMonitoringEntry(patientId: number, planId: number, data: FormData) {
-	const [rawPlan] = await client<Record<string, unknown>[]>`
-		SELECT * FROM monitoring_plans WHERE id = ${planId} AND patient_id = ${patientId}
-	`;
-	if (!rawPlan) return { error: 'Monitoring plan not found.' };
-	const plan = hydrateMonitoringPlan(await presentChart(patientId, rawPlan));
-	if (!plan) return { error: 'This monitoring plan could not be read.' };
-
-	const { date, stamp } = nowLocal();
-	const parsed = readMonitoringEntryForm(data, plan.formula, date, stamp);
-	if ('error' in parsed) return { error: parsed.error };
-	const entry = parsed.value;
-	const sealedReadings = JSON.stringify(
-		await sealText(patientId, 'readings', JSON.stringify(entry.readings))
-	);
-
-	const [saved] = await client<{ id: number }[]>`
-		INSERT INTO monitoring_entries (
-			plan_id, patient_id, recorded_at, recorded_date, slot_id, slot_label, readings, note, created_at
-		) VALUES (
-			${plan.id}, ${patientId}, ${entry.recordedAt}, ${entry.recordedDate},
-			${entry.slotId},
-			${entry.slotLabel ? await sealText(patientId, 'slot_label', entry.slotLabel) : null},
-			${sealedReadings}::jsonb,
-			${entry.note ? await sealText(patientId, 'note', entry.note) : null},
-			${stamp}
-		)
-		RETURNING id
-	`;
-
-	// Keep the patient's vitals feed fresh whenever a BP (+ optional HR) monitoring reading is logged.
-	const bpHr = extractBpHrFromEntry(plan.formula, entry.readings);
-	if (bpHr) {
-		const vitalNote = [entry.slotLabel, entry.note].filter(Boolean).join(' · ') || 'Logged from monitoring plan';
-		await client`
-			INSERT INTO vitals (patient_id, recorded_at, systolic, diastolic, heart_rate, source, note)
-			VALUES (
-				${patientId}, ${entry.recordedAt},
-				${await sealText(patientId, 'systolic', String(bpHr.systolic))},
-				${await sealText(patientId, 'diastolic', String(bpHr.diastolic))},
-				${bpHr.heartRate != null ? await sealText(patientId, 'heart_rate', String(bpHr.heartRate)) : null},
-				${plan.title.slice(0, 80)},
-				${await sealText(patientId, 'note', vitalNote)}
-			)
+	try {
+		const [rawPlan] = await client<Record<string, unknown>[]>`
+			SELECT * FROM monitoring_plans WHERE id = ${planId} AND patient_id = ${patientId}
 		`;
-	}
+		if (!rawPlan) return { error: 'Monitoring plan not found.' };
+		const plan = hydrateMonitoringPlan(await presentChart(patientId, rawPlan));
+		if (!plan) return { error: 'This monitoring plan could not be read.' };
 
-	return { saved: true as const, id: saved.id, planId: plan.id };
+		const { date, stamp } = nowLocal();
+		const parsed = readMonitoringEntryForm(data, plan.formula, date, stamp);
+		if ('error' in parsed) return { error: parsed.error };
+		const entry = parsed.value;
+		const sealedReadings = JSON.stringify(
+			await sealText(patientId, 'readings', JSON.stringify(entry.readings))
+		);
+
+		const [saved] = await client<{ id: number }[]>`
+			INSERT INTO monitoring_entries (
+				plan_id, patient_id, recorded_at, recorded_date, slot_id, slot_label, readings, note, created_at
+			) VALUES (
+				${plan.id}, ${patientId}, ${entry.recordedAt}, ${entry.recordedDate},
+				${entry.slotId},
+				${entry.slotLabel ? await sealText(patientId, 'slot_label', entry.slotLabel) : null},
+				${sealedReadings}::jsonb,
+				${entry.note ? await sealText(patientId, 'note', entry.note) : null},
+				${stamp}
+			)
+			RETURNING id
+		`;
+
+		// Keep the patient's vitals feed fresh whenever a BP (+ optional HR) monitoring reading is logged.
+		const bpHr = extractBpHrFromEntry(plan.formula, entry.readings);
+		if (bpHr) {
+			const vitalNote = [entry.slotLabel, entry.note].filter(Boolean).join(' · ') || 'Logged from monitoring plan';
+			await client`
+				INSERT INTO vitals (patient_id, recorded_at, systolic, diastolic, heart_rate, source, note)
+				VALUES (
+					${patientId}, ${entry.recordedAt},
+					${await sealText(patientId, 'systolic', String(bpHr.systolic))},
+					${await sealText(patientId, 'diastolic', String(bpHr.diastolic))},
+					${bpHr.heartRate != null ? await sealText(patientId, 'heart_rate', String(bpHr.heartRate)) : null},
+					${plan.title.slice(0, 80)},
+					${await sealText(patientId, 'note', vitalNote)}
+				)
+			`;
+		}
+
+		return { saved: true as const, id: saved.id, planId: plan.id };
+	} catch (error) {
+		if (isMissingMonitoringRelation(error)) return { error: MISSING_MONITORING_TABLES_MSG };
+		throw error;
+	}
 }
 
 export async function deleteMonitoringEntry(patientId: number, entryId: number) {
-	const [removed] = await client<{ id: number }[]>`
-		DELETE FROM monitoring_entries WHERE id = ${entryId} AND patient_id = ${patientId} RETURNING id
-	`;
-	return Boolean(removed);
+	try {
+		const [removed] = await client<{ id: number }[]>`
+			DELETE FROM monitoring_entries WHERE id = ${entryId} AND patient_id = ${patientId} RETURNING id
+		`;
+		return Boolean(removed);
+	} catch (error) {
+		if (isMissingMonitoringRelation(error)) return false;
+		throw error;
+	}
 }
 
 export async function setMonitoringPlanStatus(
@@ -5418,20 +5494,25 @@ export async function setMonitoringPlanStatus(
 	planId: number,
 	nextStatus: 'active' | 'paused' | 'completed'
 ) {
-	const stamp = nowLocal().stamp;
-	const [plan] = await client<{ id: number; task_id: number | null }[]>`
-		UPDATE monitoring_plans
-		SET status = ${nextStatus}, completed_at = ${nextStatus === 'completed' ? stamp : null}
-		WHERE id = ${planId} AND patient_id = ${patientId}
-		RETURNING id, task_id
-	`;
-	if (!plan) return false;
-	if (plan.task_id) {
-		await client`
-			UPDATE patient_tasks
-			SET status = ${nextStatus === 'completed' ? 'received' : 'open'}
-			WHERE id = ${plan.task_id} AND patient_id = ${patientId}
+	try {
+		const stamp = nowLocal().stamp;
+		const [plan] = await client<{ id: number; task_id: number | null }[]>`
+			UPDATE monitoring_plans
+			SET status = ${nextStatus}, completed_at = ${nextStatus === 'completed' ? stamp : null}
+			WHERE id = ${planId} AND patient_id = ${patientId}
+			RETURNING id, task_id
 		`;
+		if (!plan) return false;
+		if (plan.task_id) {
+			await client`
+				UPDATE patient_tasks
+				SET status = ${nextStatus === 'completed' ? 'received' : 'open'}
+				WHERE id = ${plan.task_id} AND patient_id = ${patientId}
+			`;
+		}
+		return true;
+	} catch (error) {
+		if (isMissingMonitoringRelation(error)) return false;
+		throw error;
 	}
-	return true;
 }

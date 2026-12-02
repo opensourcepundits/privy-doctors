@@ -34,7 +34,7 @@
 				{@const count = data.entries.filter((entry) => entry.plan_id === plan.id).length}
 				<article class="card">
 					<div class="flex items-start justify-between gap-2">
-						<p class="kicker">{plan.source === 'ordered' ? 'Ordered plan' : 'Patient self-tracking'}</p>
+						<p class="text-xs font-semibold text-[#64748B]">{plan.source === 'ordered' ? 'Ordered plan' : 'Patient self-tracking'}</p>
 						<span
 							class="rounded-full border px-2 py-0.5 text-[10px] font-semibold {plan.status === 'completed'
 								? 'border-emerald-200 bg-emerald-50 text-emerald-800'

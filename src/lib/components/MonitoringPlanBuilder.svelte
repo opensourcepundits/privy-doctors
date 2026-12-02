@@ -41,24 +41,28 @@
 	function defaultEnd() {
 		return initialPreset.defaultDays ? addDays(today, initialPreset.defaultDays - 1) : '';
 	}
+	function blankSlotsFormula(source: MonitoringFormula): MonitoringFormula {
+		return { ...cloneFormula(source), slots: [] };
+	}
 	let presetId = $state(initialPreset.id);
 	let title = $state(initialPreset.defaultTitle);
-	let instructions = $state(initialPreset.defaultInstructions);
+	let instructions = $state('');
 	let startsOn = $state(defaultStart());
 	let endsOn = $state(defaultEnd());
 	let durationDays = $state<number | null>(initialPreset.defaultDays);
-	let formula = $state<MonitoringFormula>(cloneFormula(initialPreset.formula));
+	let formula = $state<MonitoringFormula>(blankSlotsFormula(initialPreset.formula));
 	let customSlotName = $state('');
 	let showMetricEditor = $state(false);
 	let submitting = $state(false);
 	let localError = $state('');
 
+	const activePreset = $derived(presetById(presetId));
+
 	function selectPreset(id: string) {
 		const preset = presetById(id);
 		presetId = preset.id;
 		title = preset.defaultTitle;
-		instructions = preset.defaultInstructions;
-		formula = cloneFormula(preset.formula);
+		formula = blankSlotsFormula(preset.formula);
 		durationDays = preset.defaultDays;
 		endsOn = preset.defaultDays ? addDays(startsOn || today, preset.defaultDays - 1) : '';
 		showMetricEditor = preset.id === 'custom';
@@ -82,7 +86,6 @@
 	function toggleSuggestedSlot(suggestion: (typeof SUGGESTED_SLOTS)[number]) {
 		const exists = formula.slots.some((slot) => slot.id === suggestion.id || slot.label.toLowerCase() === suggestion.label.toLowerCase());
 		if (exists) {
-			if (formula.cadence === 'daily' && formula.slots.length <= 1) return;
 			formula = {
 				...formula,
 				slots: formula.slots.filter((slot) => slot.id !== suggestion.id && slot.label.toLowerCase() !== suggestion.label.toLowerCase())
@@ -117,7 +120,6 @@
 	}
 
 	function removeSlot(id: string) {
-		if (formula.cadence === 'daily' && formula.slots.length <= 1) return;
 		formula = {
 			...formula,
 			slots: formula.slots.filter((slot) => slot.id !== id)
@@ -231,8 +233,8 @@
 	{/if}
 
 	<div>
-		<p class="kicker">1 · Situation preset</p>
-		<p class="mt-0.5 text-xs text-muted">
+		<p class="text-sm font-semibold text-ink">1 · Situation preset</p>
+		<p class="mt-0.5 text-xs text-[#64748B]">
 			{role === 'doctor'
 				? 'Pick a clinical template or build a custom monitoring formula. Every field below is editable.'
 				: 'Choose what you are tracking, or choose Custom to set up your own.'}
@@ -268,13 +270,13 @@
 		</label>
 
 		<div class="sm:col-span-2">
-			<p class="kicker">2 · When &amp; how often</p>
+			<p class="text-sm font-semibold text-ink">2 · When &amp; how often</p>
 			<div class="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="Tracking cadence">
 				{#each [['daily', 'Daily check-ins'], ['weekly', 'Weekly target'], ['as_needed', 'As needed']] as [value, label] (value)}
 					<button
 						class="rounded-md border px-3 py-1.5 text-xs font-semibold {formula.cadence === value
 							? 'border-brand bg-brand text-white'
-							: 'border-line bg-white text-muted hover:border-line-strong'}"
+							: 'border-line bg-white text-[#64748B] hover:border-line-strong'}"
 						type="button"
 						onclick={() => setCadence(value as MonitoringCadence)}
 					>
@@ -284,7 +286,7 @@
 			</div>
 
 			{#if formula.cadence === 'weekly'}
-				<label class="mt-2 flex items-center gap-2 text-xs font-semibold text-muted">
+				<label class="mt-2 flex items-center gap-2 text-xs font-semibold text-[#64748B]">
 					Target check-ins per week
 					<input
 						class="field !h-9 !w-20 text-sm"
@@ -301,35 +303,35 @@
 			{/if}
 
 			<div class="mt-2.5">
-				<p class="text-xs font-semibold text-muted">
-					Check-in times / situations <span class="font-normal">({formula.slots.length}/6 selected)</span>
+				<p class="text-xs font-semibold text-[#64748B]">
+					Check-in times / situations <span class="font-normal">({formula.slots.length} selected)</span>
 				</p>
-				<div class="mt-1.5 flex flex-wrap gap-1.5">
-					{#each formula.slots as slot (slot.id)}
-						<span class="inline-flex items-center gap-1.5 rounded-full border border-line bg-white py-1 pr-1.5 pl-2.5 text-xs font-semibold">
-							<span class="h-2.5 w-2.5 rounded-full" style:background={slot.color}></span>
-							{slot.label}
-							{#if formula.cadence !== 'daily' || formula.slots.length > 1}
+				{#if formula.slots.length}
+					<div class="mt-1.5 flex flex-wrap gap-1.5">
+						{#each formula.slots as slot (slot.id)}
+							<span class="inline-flex items-center gap-1.5 rounded-full border border-line bg-white py-1 pr-1.5 pl-2.5 text-xs font-semibold">
+								<span class="h-2.5 w-2.5 rounded-full" style:background={slot.color}></span>
+								{slot.label}
 								<button
-									class="grid h-4 w-4 place-items-center rounded-full text-muted hover:bg-red-50 hover:text-red-600"
+									class="grid h-4 w-4 place-items-center rounded-full text-[#64748B] hover:bg-red-50 hover:text-red-600"
 									type="button"
 									aria-label="Remove {slot.label}"
 									onclick={() => removeSlot(slot.id)}
 								>
 									<span class="material-symbols-outlined text-[13px]">close</span>
 								</button>
-							{/if}
-						</span>
-					{/each}
-				</div>
+							</span>
+						{/each}
+					</div>
+				{/if}
 
 				<div class="mt-2 flex flex-wrap gap-1">
 					{#each SUGGESTED_SLOTS as suggestion (suggestion.id)}
 						{@const active = formula.slots.some((s) => s.id === suggestion.id || s.label.toLowerCase() === suggestion.label.toLowerCase())}
 						<button
-							class="rounded-full border px-2 py-0.5 text-[11px] font-medium transition {active
+							class="rounded-full border px-2 py-0.5 text-xs font-medium transition {active
 								? 'border-brand-tint bg-brand-soft text-brand'
-								: 'border-line bg-[#F8FAFC] text-muted hover:border-line-strong'}"
+								: 'border-line bg-[#F8FAFC] text-[#64748B] hover:border-line-strong'}"
 							type="button"
 							onclick={() => toggleSuggestedSlot(suggestion)}
 						>
@@ -360,7 +362,7 @@
 
 		<div class="sm:col-span-2">
 			<div class="flex items-center justify-between gap-2">
-				<p class="kicker">3 · Measurements &amp; targets ({formula.metrics.length})</p>
+				<p class="text-sm font-semibold text-ink">3 · Measurements &amp; targets ({formula.metrics.length})</p>
 				<button
 					class="text-xs font-semibold text-brand hover:underline"
 					type="button"
@@ -376,13 +378,13 @@
 						<span class="inline-flex items-center gap-1 rounded-md border border-line bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium">
 							<span class="font-semibold">{metric.label}</span>
 							{#if metric.kind === 'bp'}
-								<span class="nums text-muted">mmHg</span>
+								<span class="text-[#64748B]">mmHg</span>
 							{:else if metric.kind === 'number' && metric.unit}
-								<span class="nums text-muted">{metric.unit}</span>
+								<span class="text-[#64748B]">{metric.unit}</span>
 							{:else if metric.kind === 'scale'}
-								<span class="nums text-muted">{metric.min ?? 0}–{metric.max ?? 10}</span>
+								<span class="text-[#64748B]">{metric.min ?? 0}–{metric.max ?? 10}</span>
 							{:else if metric.kind === 'boolean'}
-								<span class="text-muted">{metric.yesLabel ?? 'Done'} / {metric.noLabel ?? 'Skipped'}</span>
+								<span class="text-[#64748B]">{metric.yesLabel ?? 'Done'} / {metric.noLabel ?? 'Skipped'}</span>
 							{/if}
 						</span>
 					{/each}
@@ -392,7 +394,7 @@
 					{#each formula.metrics as metric, index (metric.key)}
 						<div class="rounded-lg border border-line bg-[#F8FAFC] p-2.5">
 							<div class="flex items-center justify-between gap-2">
-								<span class="kicker">{metric.kind === 'bp' ? 'Blood pressure pair' : metric.kind === 'scale' ? 'Rating scale' : metric.kind === 'boolean' ? 'Yes / No check' : 'Numeric value'}</span>
+								<span class="text-xs font-semibold text-[#64748B]">{metric.kind === 'bp' ? 'Blood pressure pair' : metric.kind === 'scale' ? 'Rating scale' : metric.kind === 'boolean' ? 'Yes / No check' : 'Numeric value'}</span>
 								{#if formula.metrics.length > 1}
 									<button
 										class="text-xs font-semibold text-red-600 hover:underline"
@@ -552,13 +554,13 @@
 		</div>
 
 		<div class="sm:col-span-2">
-			<p class="kicker">4 · Duration</p>
+			<p class="text-sm font-semibold text-ink">4 · Duration</p>
 			<div class="mt-1.5 flex flex-wrap gap-1.5">
 				{#each DURATION_PRESETS as option (option.label)}
 					<button
 						class="rounded-md border px-2.5 py-1 text-xs font-semibold {durationDays === option.days
 							? 'border-brand bg-brand-soft text-brand'
-							: 'border-line bg-white text-muted hover:border-line-strong'}"
+							: 'border-line bg-white text-[#64748B] hover:border-line-strong'}"
 						type="button"
 						onclick={() => pickDuration(option.days)}
 					>
@@ -572,7 +574,7 @@
 					<input class="field mt-1 !h-10 text-sm" name="starts_on" type="date" required bind:value={startsOn} />
 				</label>
 				<label class="block text-xs font-semibold">
-					End date <span class="font-normal text-muted">optional</span>
+					End date <span class="font-normal text-[#64748B]">optional</span>
 					<input
 						class="field mt-1 !h-10 text-sm"
 						name="ends_on"
@@ -586,21 +588,21 @@
 		</div>
 
 		<label class="block text-sm font-semibold sm:col-span-2">
-			Instructions <span class="font-normal text-muted">optional</span>
+			Instructions <span class="font-normal text-[#64748B]">optional</span>
 			<textarea
 				class="field mt-1 !min-h-20 text-sm"
 				name="instructions"
 				maxlength="500"
 				bind:value={instructions}
-				placeholder="What the patient should keep in mind before or after each reading"
+				placeholder={activePreset.defaultInstructions || 'What the patient should keep in mind before or after each reading'}
 			></textarea>
 		</label>
 	</div>
 
 	<div class="rounded-lg border border-brand-tint bg-brand-wash px-3 py-2.5">
-		<p class="kicker !text-brand">Plan formula preview</p>
+		<p class="text-xs font-semibold text-brand">Plan formula preview</p>
 		<p class="mt-0.5 text-sm font-semibold text-ink">{title.trim() || 'Untitled plan'}</p>
-		<p class="text-xs text-muted">{formulaSummary}</p>
+		<p class="text-xs text-[#64748B]">{formulaSummary}</p>
 	</div>
 
 	<div class="flex flex-wrap gap-2 [&>button]:w-auto">

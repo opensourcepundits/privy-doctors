@@ -59,8 +59,8 @@
 		<article class="card space-y-3">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div>
-					<p class="kicker">Quick check-in · Today</p>
-					<h2 class="display text-base font-bold text-ink">{selectedCheckInPlan.title}</h2>
+					<p class="text-xs font-semibold text-[#64748B]">Quick check-in · Today</p>
+					<h2 class="display text-base font-semibold text-ink">{selectedCheckInPlan.title}</h2>
 				</div>
 				{#if activePlans.length > 1}
 					<div class="flex flex-wrap gap-1">
@@ -96,15 +96,15 @@
 		/>
 
 		<div class="space-y-2 pt-2">
-			<h2 class="display text-base font-bold text-ink">Your monitoring plans</h2>
+			<h2 class="display text-base font-semibold text-ink">Your monitoring plans</h2>
 			<div class="grid gap-3 sm:grid-cols-2">
 				{#each data.plans as plan (plan.id)}
 					{@const count = data.entries.filter((entry) => entry.plan_id === plan.id).length}
 					<article class="card space-y-2">
 						<div class="flex items-start justify-between gap-2">
 							<div class="min-w-0">
-								<p class="kicker">{plan.source === 'ordered' ? 'Ordered by clinician' : 'Self-started'}</p>
-								<h3 class="mt-0.5 font-bold text-ink">{plan.title}</h3>
+								<p class="text-xs font-semibold text-[#64748B]">{plan.source === 'ordered' ? 'Ordered by clinician' : 'Self-started'}</p>
+								<h3 class="mt-0.5 font-semibold text-ink">{plan.title}</h3>
 							</div>
 							<div class="flex shrink-0 items-center gap-1.5">
 								{#if !data.preview && plan.source === 'self'}

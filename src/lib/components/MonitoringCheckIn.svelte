@@ -149,7 +149,7 @@
 
 			<div class="flex items-center justify-between gap-2">
 				<div>
-					<p class="text-sm font-bold text-ink">
+					<p class="text-sm font-semibold text-ink">
 						{activeSlot ? `Log ${activeSlot.label}` : 'Log a reading'}
 					</p>
 					{#if activeSlot?.hint}

@@ -99,7 +99,8 @@ export const actions = {
 		const data = await request.formData();
 		const parsed = readMonitoringPlanForm(data, liveDay());
 		if ('error' in parsed) return fail(400, { message: parsed.error, monitoringBuilder: true });
-		await createSelfMonitoringPlan(patient.id, parsed.value);
+		const created = await createSelfMonitoringPlan(patient.id, parsed.value);
+		if ('error' in created) return fail(400, { message: created.error, monitoringBuilder: true });
 		redirect(303, `/patient/tasks?notice=${encodeURIComponent('Monitoring plan added to your to-do list')}`);
 	},
 	logMonitoring: async ({ request, locals }) => {

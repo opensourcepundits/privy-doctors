@@ -384,7 +384,7 @@
 
 			{#if plans.length > 1 && !compact}
 				<div class="border-t border-line pt-2.5">
-					<p class="kicker">Stack plans on the same timeline</p>
+					<p class="text-xs font-semibold text-[#64748B]">Stack plans on the same timeline</p>
 					<div class="mt-1.5 flex flex-wrap gap-1.5">
 						{#each plans as plan (plan.id)}
 							{@const active = selectedPlanIds.includes(plan.id)}
@@ -405,7 +405,7 @@
 
 			{#if availableSlots.length > 1}
 				<div class="flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
-					<span class="kicker mr-1">Situation</span>
+					<span class="mr-1 text-xs font-semibold text-[#64748B]">Situation</span>
 					<button
 						class="rounded-full border px-2.5 py-0.5 text-xs font-semibold {slotFilter === 'all'
 							? 'border-ink bg-ink text-white'
@@ -432,7 +432,7 @@
 
 			{#if allAvailableTracks.length > 1 && !compact}
 				<div class="flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
-					<span class="kicker mr-1">Visible tracks</span>
+					<span class="mr-1 text-xs font-semibold text-[#64748B]">Visible tracks</span>
 					{#each orderedTracks as track (track.id)}
 						{@const shown = !hiddenTrackIds.includes(track.id)}
 						<button
@@ -504,7 +504,7 @@
 							<div class="flex flex-wrap items-start justify-between gap-2">
 								<div class="min-w-0">
 									<div class="flex flex-wrap items-center gap-2">
-										<h3 class="display text-sm font-bold text-ink">{track.metric.label}</h3>
+										<h3 class="display text-sm font-semibold text-ink">{track.metric.label}</h3>
 										{#if track.metric.unit}
 											<span class="nums text-xs text-muted">{track.metric.unit}</span>
 										{/if}
@@ -607,7 +607,7 @@
 										{#each yTicks(dom.min, dom.max, 4) as tick (tick)}
 											{@const ty = yForVal(tick, dom.min, dom.max)}
 											<line x1={PAD_L} y1={ty} x2={PAD_L + PLOT_W} y2={ty} stroke="#e2e8f0" stroke-width="1" />
-											<text x={PAD_L - 8} y={ty + 3} text-anchor="end" class="fill-[#64748b] font-mono text-[10px]">{tick}</text>
+											<text x={PAD_L - 8} y={ty + 3} text-anchor="end" class="fill-[#64748b] font-sans text-[10px]">{tick}</text>
 										{/each}
 
 										<!-- Synchronized crosshair -->
@@ -646,7 +646,7 @@
 
 										<!-- Shared X-axis date ticks -->
 										{#each xTicks as day (day)}
-											<text x={xForDayCenter(day)} y={TRACK_H - 6} text-anchor="middle" class="fill-[#64748b] font-mono text-[10px]">
+											<text x={xForDayCenter(day)} y={TRACK_H - 6} text-anchor="middle" class="fill-[#64748b] font-sans text-[10px]">
 												{shortDayTick(day)}
 											</text>
 										{/each}
@@ -701,7 +701,7 @@
 										{#each yTicks(dom.min, dom.max, 4) as tick (tick)}
 											{@const ty = yForVal(tick, dom.min, dom.max)}
 											<line x1={PAD_L} y1={ty} x2={PAD_L + PLOT_W} y2={ty} stroke="#e2e8f0" stroke-width="1" />
-											<text x={PAD_L - 8} y={ty + 3} text-anchor="end" class="fill-[#64748b] font-mono text-[10px]">{tick}</text>
+											<text x={PAD_L - 8} y={ty + 3} text-anchor="end" class="fill-[#64748b] font-sans text-[10px]">{tick}</text>
 										{/each}
 
 										{#if crosshairX != null}
@@ -757,7 +757,7 @@
 										{/each}
 
 										{#each xTicks as day (day)}
-											<text x={xForDayCenter(day)} y={TRACK_H - 6} text-anchor="middle" class="fill-[#64748b] font-mono text-[10px]">
+											<text x={xForDayCenter(day)} y={TRACK_H - 6} text-anchor="middle" class="fill-[#64748b] font-sans text-[10px]">
 												{shortDayTick(day)}
 											</text>
 										{/each}
@@ -802,7 +802,7 @@
 										{#each [lo, Math.round((lo + hi) / 2), hi] as tick (tick)}
 											{@const ty = yForVal(tick, lo, hi)}
 											<line x1={PAD_L} y1={ty} x2={PAD_L + PLOT_W} y2={ty} stroke="#e2e8f0" stroke-width="1" />
-											<text x={PAD_L - 8} y={ty + 3} text-anchor="end" class="fill-[#64748b] font-mono text-[10px]">{tick}</text>
+											<text x={PAD_L - 8} y={ty + 3} text-anchor="end" class="fill-[#64748b] font-sans text-[10px]">{tick}</text>
 										{/each}
 
 										{#if crosshairX != null}
@@ -828,7 +828,7 @@
 										{/each}
 
 										{#each xTicks as day (day)}
-											<text x={xForDayCenter(day)} y={TRACK_H - 6} text-anchor="middle" class="fill-[#64748b] font-mono text-[10px]">
+											<text x={xForDayCenter(day)} y={TRACK_H - 6} text-anchor="middle" class="fill-[#64748b] font-sans text-[10px]">
 												{shortDayTick(day)}
 											</text>
 										{/each}
@@ -886,7 +886,7 @@
 											</g>
 										{/each}
 										{#each xTicks as day (day)}
-											<text x={xForDayCenter(day)} y="68" text-anchor="middle" class="fill-[#64748b] font-mono text-[10px]">
+											<text x={xForDayCenter(day)} y="68" text-anchor="middle" class="fill-[#64748b] font-sans text-[10px]">
 												{shortDayTick(day)}
 											</text>
 										{/each}
@@ -919,7 +919,7 @@
 							<div class="flex flex-wrap items-center justify-between gap-2">
 								<div>
 									<div class="flex items-center gap-2">
-										<h3 class="display text-sm font-bold text-ink">Check-in schedule</h3>
+										<h3 class="display text-sm font-semibold text-ink">Check-in schedule</h3>
 										{#if selectedPlans.length > 1}
 											<span class="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-muted">{track.plan.title}</span>
 										{/if}
@@ -1010,7 +1010,7 @@
 										{/each}
 									{/each}
 									{#each xTicks as day (day)}
-										<text x={xForDayCenter(day)} y={matrixH - 5} text-anchor="middle" class="fill-[#64748b] font-mono text-[10px]">
+										<text x={xForDayCenter(day)} y={matrixH - 5} text-anchor="middle" class="fill-[#64748b] font-sans text-[10px]">
 											{shortDayTick(day)}
 										</text>
 									{/each}
@@ -1031,7 +1031,7 @@
 					<article class="card space-y-3">
 						<div class="flex flex-wrap items-baseline justify-between gap-2">
 							<div>
-								<h3 class="display text-sm font-bold text-ink">{track.metric.label}</h3>
+								<h3 class="display text-sm font-semibold text-ink">{track.metric.label}</h3>
 								<p class="text-xs text-muted">
 									Compared by situation · Overall avg <strong class="nums text-ink">{summary.meanText}</strong>
 								</p>
