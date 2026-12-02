@@ -1,16 +1,18 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import ConsultTimer from '#lib/components/ConsultTimer.svelte';
+	import MonitoringPlanBuilder from '#lib/components/MonitoringPlanBuilder.svelte';
 	import PrescriptionPhotoField from '#lib/components/PrescriptionPhotoField.svelte';
 	import DoseMarks from '#lib/components/DoseMarks.svelte';
 	import Mention from '#lib/components/Mention.svelte';
 	import { frequencyTags, mealTags, tagsFrom } from '#lib/doses';
 	import { formatDate, isoDate, money, restDays } from '#lib/format';
+	import { describeMonitoringPlan } from '#lib/monitoring';
 	import { priorities, priorityClass, priorityOf, prioritySwatch } from '#lib/priority';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	let open = $state<'medication' | 'referral' | 'test' | 'give' | 'order' | null>(null);
+	let open = $state<'medication' | 'referral' | 'test' | 'give' | 'order' | 'monitoring' | null>(null);
 	let sentFrom = $state('');
 
 	function saving(key: string, after?: () => void): SubmitFunction {
@@ -78,6 +80,7 @@
 	$effect.pre(() => {
 		if (form && 'referral' in form && form.referral) open = 'referral';
 		if (form && 'vaccine' in form && (form.vaccine === 'give' || form.vaccine === 'order')) open = form.vaccine;
+		if (form && 'monitoring' in form && form.monitoring) open = 'monitoring';
 	});
 
 	function postedCertificate() {
@@ -202,7 +205,8 @@
 	const referrals = $derived(data.consult.orders.filter((order) => order.kind === 'referral'));
 	const tests = $derived(data.consult.orders.filter((order) => order.kind === 'test'));
 	const vaccines = $derived(data.consult.orders.filter((order) => order.kind === 'vaccine'));
-	const ready = $derived(Number(meds.length > 0) + Number(referrals.length > 0) + Number(tests.length > 0));
+	const monitoringOrders = $derived(data.consult.orders.filter((order) => order.kind === 'monitoring'));
+	const ready = $derived(Number(meds.length > 0) + Number(referrals.length > 0) + Number(tests.length > 0) + Number(monitoringOrders.length > 0));
 
 	function rememberCompletion() {
 		const body = new FormData();
@@ -321,11 +325,11 @@
 							onblur={() => (medList = false)}
 						/>
 						{#if medList && medQuery.trim()}
-							<ul id="medicine-matches" class="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-[#E2E8F0] bg-white shadow-lg" role="listbox">
+							<ul id="medicine-matches" class="picker-menu" role="listbox">
 								{#each medMatches as med (med.name)}
-									<li class="border-t border-[#E2E8F0] first:border-t-0">
+									<li>
 										<button
-											class="block w-full px-3 py-2 text-left hover:bg-brand-wash"
+											class="picker-option picker-option-block"
 											type="button"
 											role="option"
 											aria-selected="false"
@@ -579,41 +583,43 @@
 						<input class="field" name="title" placeholder="Test" required />
 						<div class="relative">
 							<p class="text-sm font-semibold" id="test-priority-label">Priority</p>
-							<button
-								class="mt-1 flex h-11 w-full items-center justify-between rounded-lg border px-3 font-semibold {priorityClass(testPriority)}"
-								type="button"
-								aria-haspopup="listbox"
-								aria-labelledby="test-priority-label"
-								aria-expanded={priorityOpen}
-								onclick={() => (priorityOpen = !priorityOpen)}
-							>
-								<span class="flex items-center gap-2">
-									<span class="h-2.5 w-2.5 rounded-full {prioritySwatch(testPriority)}"></span>
-									{testPriority}
-								</span>
-								<span class="material-symbols-outlined text-base">expand_more</span>
-							</button>
-							{#if priorityOpen}
-								<ul class="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-lg" role="listbox">
-									{#each priorities as priority (priority)}
-										<li>
-											<button
-												class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-semibold {priorityClass(priority)}"
-												type="button"
-												role="option"
-												aria-selected={testPriority === priority}
-												onclick={() => {
-													testPriority = priority;
-													priorityOpen = false;
-												}}
-											>
-												<span class="h-2.5 w-2.5 rounded-full {prioritySwatch(priority)}"></span>
-												{priority}
-											</button>
-										</li>
-									{/each}
-								</ul>
-							{/if}
+							<div class="picker mt-1">
+								<button
+									class="picker-trigger"
+									type="button"
+									aria-haspopup="listbox"
+									aria-labelledby="test-priority-label"
+									aria-expanded={priorityOpen}
+									onclick={() => (priorityOpen = !priorityOpen)}
+								>
+									<span class="picker-label flex items-center gap-2">
+										<span class="h-2.5 w-2.5 shrink-0 rounded-full {prioritySwatch(testPriority)}"></span>
+										{testPriority}
+									</span>
+									<span class="material-symbols-outlined picker-chevron" aria-hidden="true">{priorityOpen ? 'expand_less' : 'expand_more'}</span>
+								</button>
+								{#if priorityOpen}
+									<ul class="picker-menu" role="listbox">
+										{#each priorities as priority (priority)}
+											<li>
+												<button
+													class="picker-option"
+													class:is-current={testPriority === priority}
+													type="button"
+													role="option"
+													aria-selected={testPriority === priority}
+													onclick={() => {
+														testPriority = priority;
+														priorityOpen = false;
+													}}
+												>
+													<span class="mr-2 inline-block h-2.5 w-2.5 rounded-full {prioritySwatch(priority)}"></span>{priority}
+												</button>
+											</li>
+										{/each}
+									</ul>
+								{/if}
+							</div>
 							<input type="hidden" name="detail" value={testPriority} />
 						</div>
 						<button class="btn" type="submit">Save diagnostic</button>
@@ -728,6 +734,66 @@
 					<input class="field" name="note" placeholder="What the patient should know" maxlength="500" />
 					<button class="btn" type="submit">Put on the patient to-do list</button>
 				</form>
+			{/if}
+		</div>
+	</section>
+
+	<section class="space-y-2">
+		<div class="flex items-center justify-between gap-2">
+			<h2 class="display flex items-center gap-2 text-sm font-bold">
+				<span class="grid h-7 w-7 place-items-center rounded-lg border border-brand-tint bg-brand-soft text-brand">
+					<span class="material-symbols-outlined text-[18px]">monitoring</span>
+				</span>
+				Monitoring &amp; tracking tasks
+			</h2>
+			<button
+				class="inline-flex h-8 items-center gap-1 rounded-lg bg-brand px-2.5 text-xs font-semibold text-white"
+				type="button"
+				onclick={() => (open = open === 'monitoring' ? null : 'monitoring')}
+			>
+				<span class="material-symbols-outlined text-base">{open === 'monitoring' ? 'close' : 'add'}</span>
+				{open === 'monitoring' ? 'Close' : 'Order monitoring plan'}
+			</button>
+		</div>
+		<p class="text-xs text-[#64748B]">
+			Assign a structured monitoring routine (e.g. blood pressure &amp; heart rate 3× daily, glucose, temperature, or symptom tracking). It appears on the patient’s to-do checklist with live stackable graphs.
+		</p>
+		<div class="card space-y-2">
+			{#each monitoringOrders as order (order.id)}
+				{@const plan = data.monitoringPlans.find((item) => item.order_id === order.id)}
+				<div class="flex items-start justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
+					<div class="min-w-0">
+						<p class="text-sm font-bold">{order.title}</p>
+						{#if order.uid}
+							<p class="text-[11px] text-[#64748B]">Order {order.uid}{#if data.consult.uid} · Consultation {data.consult.uid}{/if}</p>
+						{/if}
+						<p class="mt-0.5 text-xs font-medium text-brand">
+							{plan ? describeMonitoringPlan(plan.formula, plan.starts_on, plan.ends_on) : (order.detail ?? '')}
+						</p>
+						{#if order.note}<p class="mt-0.5 text-[11px] text-[#64748B]">{order.note}</p>{/if}
+						<p class="mt-1 inline-block rounded-full border border-brand-tint bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand">On the patient to-do list</p>
+					</div>
+					<form method="POST" action="?/remove" use:enhance={saving('')}>
+						<input type="hidden" name="id" value={order.id} />
+						<button class="grid h-7 w-7 place-items-center rounded-lg text-[#64748B] hover:text-red-600" type="submit" aria-label="Remove monitoring plan">
+							<span class="material-symbols-outlined text-base">close</span>
+						</button>
+					</form>
+				</div>
+			{:else}
+				<p class="text-sm text-[#64748B]">No monitoring plans ordered yet.</p>
+			{/each}
+
+			{#if open === 'monitoring'}
+				<MonitoringPlanBuilder
+					action="?/orderMonitoring"
+					today={data.today}
+					role="doctor"
+					submitLabel="Add to patient to-do list"
+					message={form && 'monitoring' in form && form.monitoring && form.message ? form.message : ''}
+					oncancel={() => (open = null)}
+					onsaved={() => (open = null)}
+				/>
 			{/if}
 		</div>
 	</section>
@@ -864,7 +930,7 @@
 	<div class="rounded-2xl border border-[#E2E8F0] bg-white p-4">
 		<div class="mb-3 flex items-center justify-between text-xs">
 			<span class="text-[#64748B]">Ready for final sign-off</span>
-			<span class="font-bold text-emerald-700">{ready} of 3 categories started</span>
+			<span class="font-bold text-emerald-700">{ready} of 4 categories started</span>
 		</div>
 		<form id="finalize" method="POST" action="?/finalize" use:enhance={saving('finalize')}>
 			{@render problem('finalize')}

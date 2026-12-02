@@ -1,30 +1,72 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import BookingActions from '#lib/components/BookingActions.svelte';
 	import Mention from '#lib/components/Mention.svelte';
+	import MonitoringPlanBuilder from '#lib/components/MonitoringPlanBuilder.svelte';
 	import TaskChecklist from '#lib/components/TaskChecklist.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { dayRelation, formatLongDate, formatTime } from '#lib/format';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	let builderOverride = $state<boolean | null>(null);
+	const builderOpen = $derived(
+		builderOverride ??
+			(Boolean(form && 'monitoringBuilder' in form && form.monitoringBuilder) ||
+				page.url.searchParams.get('new') === 'monitoring')
+	);
 </script>
 
-<header class="px-4 pt-5 lg:px-0">
-	<p class="kicker">From your consultations</p>
-	<h1 class="display text-2xl font-bold">To do</h1>
-	<p class="mt-1 max-w-2xl text-sm text-[#64748B]">
-		Upcoming consultations are listed here, along with tests and vaccinations from a consultation. You can move an approved visit to another open time, and the physician is notified.
-	</p>
+<header class="flex flex-col gap-3 px-4 pt-5 lg:flex-row lg:items-end lg:justify-between lg:px-0">
+	<div>
+		<p class="kicker">From your consultations &amp; care routines</p>
+		<h1 class="display text-2xl font-bold">To do</h1>
+		<p class="mt-1 max-w-2xl text-sm text-[#64748B]">
+			Upcoming visits, diagnostic tests, vaccinations, and daily monitoring plans live here. Log readings by situation and open stackable graphs to see trends.
+		</p>
+	</div>
+	<div class="flex flex-wrap gap-2">
+		{#if !data.preview}
+			<button
+				class="btn-sm"
+				type="button"
+				onclick={() => (builderOverride = !builderOpen)}
+			>
+				<span class="material-symbols-outlined text-[16px]">{builderOpen ? 'close' : 'add_task'}</span>
+				{builderOpen ? 'Close builder' : 'Add monitoring plan'}
+			</button>
+		{/if}
+		<a class="btn-sm-line" href="/patient/monitoring">
+			<span class="material-symbols-outlined text-[16px]">stacked_line_chart</span>
+			Stackable graphs
+		</a>
+	</div>
 </header>
+
+{#if builderOpen && !data.preview}
+	<section class="px-4 pt-4 lg:px-0">
+		<MonitoringPlanBuilder
+			action="?/createMonitoring"
+			today={data.today}
+			role="patient"
+			submitLabel="Add monitoring plan to my to-do list"
+			message={form && 'monitoringBuilder' in form && form.monitoringBuilder && form.message ? form.message : ''}
+			oncancel={() => (builderOverride = false)}
+			onsaved={() => (builderOverride = false)}
+		/>
+	</section>
+{/if}
 
 <section id="visits" class="px-4 pt-4 lg:px-0">
 	<h2 class="display text-lg font-semibold">Upcoming consultations</h2>
 	{#await data.visits}
 		<div class="pt-3"><Skeleton count={2} /></div>
 	{:then visits}
-		{#if form?.message}<p class="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{form.message}</p>{/if}
+		{#if form?.message && !('monitoringBuilder' in form)}
+			<p class="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{form.message}</p>
+		{/if}
 		<div class="mt-3 grid gap-3 lg:grid-cols-2">
-			{#each visits as visit}
+			{#each visits as visit (visit.id)}
 				<article class="card">
 					<p class="kicker">{dayRelation(visit.starts_at)} · {visit.title}</p>
 					<p class="mt-1 font-semibold">{formatLongDate(visit.starts_at)} · {formatTime(visit.starts_at)}</p>
@@ -42,13 +84,24 @@
 	{/await}
 </section>
 
-{#await data.tasks}
+{#await Promise.all([data.tasks, data.monitoring])}
 	<div class="px-4 py-4 lg:px-0"><Skeleton count={3} /></div>
-{:then tasks}
-	{@const done = tasks.filter((task) => (task.order_kind === 'vaccine' ? task.status === 'received' : task.stored_name)).length}
-	<p class="px-4 text-sm font-semibold lg:px-0">{done} of {tasks.length} complete</p>
+{:then [tasks, monitoring]}
+	{@const done = tasks.filter((task) => (task.order_kind === 'vaccine' || task.order_kind === 'monitoring' ? task.status === 'received' : Boolean(task.stored_name))).length}
+	<p class="px-4 pt-4 text-sm font-semibold lg:px-0">{done} of {tasks.length} complete</p>
 	<section class="px-4 py-4 lg:px-0">
-		<TaskChecklist {tasks} upload vaccinate={!data.preview} message={form && 'message' in form ? form.message : ''} />
+		<TaskChecklist
+			{tasks}
+			plans={monitoring.plans}
+			entries={monitoring.entries}
+			today={data.today}
+			monitorBaseHref="/patient/monitoring"
+			upload
+			vaccinate={!data.preview}
+			canLogMonitoring={!data.preview}
+			canToggleMonitoring={!data.preview}
+			message={form && 'message' in form && !('monitoringBuilder' in form) ? form.message : ''}
+		/>
 	</section>
 {:catch}
 	<p class="px-4 py-4 text-sm text-[#64748B] lg:px-0">The checklist could not be loaded.</p>

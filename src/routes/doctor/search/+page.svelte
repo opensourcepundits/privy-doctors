@@ -1,11 +1,13 @@
 <script lang="ts">
 	import IncomingMenu from '#lib/components/IncomingMenu.svelte';
+	import Select from '#lib/components/Select.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { ageLabel, initials } from '#lib/format';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	let opened = $state(false);
+	let sex = $state(form?.sex === 'Female' || form?.sex === 'Male' ? form.sex : '');
 	const showNew = $derived(opened || Boolean(form?.offerNew));
 	const searched = $derived(data.q.trim().length > 0);
 
@@ -81,11 +83,7 @@
 			</label>
 			<label class="block text-sm font-semibold" for="sex">
 				Sex <span class="text-red-600" aria-hidden="true">*</span>
-				<select class="field mt-1" id="sex" name="sex" required>
-					<option value="" selected={!form?.sex}>Select</option>
-					<option value="Female" selected={form?.sex === 'Female'}>Female</option>
-					<option value="Male" selected={form?.sex === 'Male'}>Male</option>
-				</select>
+				<Select class="mt-1" id="sex" name="sex" required placeholder="Select" bind:value={sex} options={[{ value: 'Female', label: 'Female' }, { value: 'Male', label: 'Male' }]} />
 			</label>
 		</div>
 		<div>

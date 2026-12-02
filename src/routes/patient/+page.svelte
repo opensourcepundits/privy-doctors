@@ -6,6 +6,7 @@
 	import Mention from '#lib/components/Mention.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { appointmentStatus, dayRelation, formatDate, formatLongDate, formatTime, initials, isoDate, liveCopy, restDays, toLive } from '#lib/format';
+	import { entryIsoDate } from '#lib/monitoring';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -149,14 +150,52 @@
 								{/if}
 							</li>
 						{/each}
-						{#each home.tasks as task}
+						{#each home.tasks as task (task.id)}
+							{@const isVaccine = task.order_kind === 'vaccine'}
+							{@const isMonitoring = task.order_kind === 'monitoring'}
+							{@const plan = isMonitoring ? home.monitoringPlans.find((p) => p.id === task.monitoring_plan_id) : null}
+							{@const done = isVaccine || isMonitoring ? task.status === 'received' : Boolean(task.stored_name)}
+							{@const todayLogged = plan ? home.monitoringEntries.filter((e) => e.plan_id === plan.id && entryIsoDate(e) === data.today).length : 0}
+							{@const todayTarget = plan?.formula.cadence === 'daily' ? plan.formula.slots.length : 0}
 							<li class="flex items-start gap-3 border-b border-line px-4 py-3 last:border-b-0">
-								<span class="material-symbols-outlined mt-0.5 text-xl {task.stored_name ? 'text-emerald-700' : 'text-muted'}">{task.stored_name ? 'check_box' : 'check_box_outline_blank'}</span>
+								<span class="material-symbols-outlined mt-0.5 text-xl {done ? 'text-emerald-700' : isMonitoring ? 'text-brand' : 'text-muted'}">
+									{done ? 'check_box' : isMonitoring ? 'monitoring' : 'check_box_outline_blank'}
+								</span>
 								<div class="min-w-0">
 									<p class="font-semibold">{task.title}</p>
-									<p class="text-sm text-muted">Consultation <span class="nums">{task.consultation_uid ?? task.consultation_code}</span> · <Mention text={task.doctor_name} /></p>
+									{#if task.consultation_uid || task.consultation_code || task.doctor_name}
+										<p class="text-sm text-muted">
+											{#if task.consultation_uid || task.consultation_code}Consultation <span class="nums">{task.consultation_uid ?? task.consultation_code}</span>{/if}
+											{#if (task.consultation_uid || task.consultation_code) && task.doctor_name} · {/if}
+											{#if task.doctor_name}<Mention text={task.doctor_name} />{/if}
+										</p>
+									{:else if isMonitoring}
+										<p class="text-sm text-muted">Self-started monitoring plan</p>
+									{/if}
 									{#if task.order_uid}<p class="nums text-xs text-muted">Order {task.order_uid}</p>{/if}
-									{#if task.stored_name}
+									{#if isMonitoring && plan}
+										<p class="mt-0.5 text-xs text-muted">
+											{#if done}
+												Completed
+											{:else if todayTarget > 0}
+												<span class="nums font-semibold text-ink">{todayLogged} of {todayTarget}</span> check-ins logged today
+											{:else}
+												<span class="nums font-semibold text-ink">{todayLogged}</span> logged today
+											{/if}
+										</p>
+										<div class="mt-1 flex flex-wrap gap-3 text-sm font-semibold text-brand">
+											{#if !done}
+												<a href="/patient/tasks">Log reading</a>
+											{/if}
+											<a href="/patient/monitoring?plan={plan.id}">View graphs</a>
+										</div>
+									{:else if isVaccine}
+										{#if done}
+											<p class="text-sm text-emerald-700">Recorded on your vaccination card</p>
+										{:else}
+											<a class="mt-1 inline-flex text-sm font-semibold text-brand" href="/patient/tasks">Record vaccination</a>
+										{/if}
+									{:else if task.stored_name}
 										<p class="text-sm text-emerald-700">Result PDF received</p>
 									{:else}
 										<a class="mt-1 inline-flex text-sm font-semibold text-brand" href="/patient/tasks">Upload the result PDF</a>

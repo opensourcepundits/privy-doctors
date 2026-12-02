@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import Mention from '#lib/components/Mention.svelte';
+	import Select from '#lib/components/Select.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import Badge from '#lib/components/Badge.svelte';
 	import { appointmentStatus, dayRelation, formatLongDate, formatTime, isoDate, toLive } from '#lib/format';
@@ -191,34 +192,21 @@
 			<input class="field field-search !pr-3" bind:value={query} placeholder="Search by doctor name" autocomplete="off" />
 		</label>
 		<div class="mt-3 grid gap-3 sm:grid-cols-2 lg:mt-0 lg:w-[28rem] lg:shrink-0">
-			<label class="relative block" for="specialty">
-				<span class="pointer-events-none absolute top-2.5 left-3.5 text-[0.68rem] font-bold tracking-[0.08em] text-[#64748B] uppercase lg:hidden">Specialty</span>
-				<select
-					class="h-16 w-full appearance-none rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pt-6 pr-12 pb-2 pl-3.5 text-sm font-semibold text-[#0F172A] outline-none select-brand lg:h-11 lg:rounded-xl lg:py-0 lg:pr-10 lg:pl-3"
+			<label class="block min-w-0" for="specialty">
+				<span class="sr-only">Specialty</span>
+				<Select
 					id="specialty"
-					aria-label="Specialty"
 					bind:value={specialty}
-				>
-					<option value="All">All specialties</option>
-					{#each specialties as item}
-						<option value={item}>{item}</option>
-					{/each}
-				</select>
-				<span class="material-symbols-outlined pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-brand" aria-hidden="true">expand_more</span>
+					options={[{ value: 'All', label: 'All specialties' }, ...specialties.map((item) => ({ value: item, label: item }))]}
+				/>
 			</label>
-			<label class="relative block" for="gender">
-				<span class="pointer-events-none absolute top-2.5 left-3.5 text-[0.68rem] font-bold tracking-[0.08em] text-[#64748B] uppercase lg:hidden">Gender</span>
-				<select
-					class="h-16 w-full appearance-none rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pt-6 pr-12 pb-2 pl-3.5 text-sm font-semibold text-[#0F172A] outline-none select-brand lg:h-11 lg:rounded-xl lg:py-0 lg:pr-10 lg:pl-3"
+			<label class="block min-w-0" for="gender">
+				<span class="sr-only">Gender</span>
+				<Select
 					id="gender"
-					aria-label="Gender"
 					bind:value={gender}
-				>
-					<option value="All">Anyone</option>
-					<option value="Female">Female</option>
-					<option value="Male">Male</option>
-				</select>
-				<span class="material-symbols-outlined pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-brand" aria-hidden="true">expand_more</span>
+					options={[{ value: 'All', label: 'Anyone' }, { value: 'Female', label: 'Female' }, { value: 'Male', label: 'Male' }]}
+				/>
 			</label>
 		</div>
 	</div>

@@ -1,19 +1,19 @@
 import { eyesOn } from '#lib/eyes';
 import { certificateActive, isoDate, liveDay } from '#lib/format';
 import { parseMeds } from '#lib/report-form';
-import { actingPatient, careOrdersFor, certificatesForPatient, latestVital, patientAppointments, pendingChartRequests, prescriptionsFor, selfReportsFor, tasksForPatient, taskVisits } from '#lib/server/clinic';
+import { actingPatient, careOrdersFor, certificatesForPatient, latestVital, monitoringEntriesForPatient, monitoringPlansForPatient, patientAppointments, pendingChartRequests, prescriptionsFor, selfReportsFor, tasksForPatient, taskVisits } from '#lib/server/clinic';
 import { answerChartRequest } from '#lib/server/answers';
 
 export function load({ locals }: { locals: App.Locals }) {
-	return { home: homeFor(locals) };
+	return { home: homeFor(locals), today: liveDay() };
 }
 
 async function homeFor(locals: App.Locals) {
-	const empty = { today: [], upcoming: [], active: [], reported: [], orders: [], vital: null, tasks: [], requests: [], visitTasks: [], certificates: [] };
+	const empty = { today: [], upcoming: [], active: [], reported: [], orders: [], vital: null, tasks: [], requests: [], visitTasks: [], certificates: [], monitoringPlans: [], monitoringEntries: [] };
 	if (!locals.user) return empty;
 	const patient = await actingPatient(locals.user);
 	if (!patient) return empty;
-	const [visits, prescriptions, reports, orders, vital, tasks, requests, visitTasks, certificates] = await Promise.all([
+	const [visits, prescriptions, reports, orders, vital, tasks, requests, visitTasks, certificates, monitoringPlans, monitoringEntries] = await Promise.all([
 		patientAppointments(patient.id),
 		prescriptionsFor(patient.id),
 		selfReportsFor(patient.id),
@@ -22,7 +22,9 @@ async function homeFor(locals: App.Locals) {
 		tasksForPatient(patient.id),
 		pendingChartRequests(patient.id),
 		taskVisits(patient.id),
-		certificatesForPatient(patient.id)
+		certificatesForPatient(patient.id),
+		monitoringPlansForPatient(patient.id),
+		monitoringEntriesForPatient(patient.id)
 	]);
 	const active = prescriptions.filter((item) => item.status === 'active');
 	return {
@@ -35,7 +37,9 @@ async function homeFor(locals: App.Locals) {
 		tasks,
 		requests,
 		visitTasks,
-		certificates: certificates.filter((item) => certificateActive(item.rest_from, item.rest_until))
+		certificates: certificates.filter((item) => certificateActive(item.rest_from, item.rest_until)),
+		monitoringPlans,
+		monitoringEntries
 	};
 }
 

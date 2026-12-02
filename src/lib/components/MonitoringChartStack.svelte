@@ -1,0 +1,1157 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { formatDate, formatTime } from '#lib/format';
+	import {
+		buildDateWindow,
+		computeAdherence,
+		entryIsoDate,
+		entryTimeMs,
+		formatEntrySummary,
+		formatReading,
+		isBpReading,
+		isReadingInTarget,
+		slotColorAt,
+		summarizeMetric,
+		targetLabel,
+		type MonitoringEntryRecord,
+		type MonitoringMetric,
+		type MonitoringPlanRecord,
+		type MonitoringSlot,
+		type TimeRangeKey
+	} from '#lib/monitoring';
+
+	let {
+		plans,
+		entries,
+		today,
+		initialPlanIds = [],
+		allowDeleteEntry = false,
+		deleteAction = '?/deleteEntry',
+		compact = false
+	}: {
+		plans: MonitoringPlanRecord[];
+		entries: MonitoringEntryRecord[];
+		today: string;
+		initialPlanIds?: number[];
+		allowDeleteEntry?: boolean;
+		deleteAction?: string;
+		compact?: boolean;
+	} = $props();
+
+	type StackTrack =
+		| {
+				id: string;
+				kind: 'metric';
+				plan: MonitoringPlanRecord;
+				metric: MonitoringMetric;
+		  }
+		| {
+				id: string;
+				kind: 'adherence';
+				plan: MonitoringPlanRecord;
+		  };
+
+	const VIEW_W = 680;
+	const PAD_L = 46;
+	const PAD_R = 16;
+	const PAD_T = 14;
+	const PAD_B = 24;
+	const PLOT_W = VIEW_W - PAD_L - PAD_R;
+	const TRACK_H = 164;
+	const PLOT_H = TRACK_H - PAD_T - PAD_B;
+
+	let customPlanIds = $state<number[] | null>(null);
+	let range = $state<TimeRangeKey>('14d');
+	let viewMode = $state<'trend' | 'slots'>('trend');
+	let slotFilter = $state<string>('all');
+	let hiddenTrackIds = $state<string[]>([]);
+	let trackOrder = $state<string[]>([]);
+	let hoverDay = $state<string | null>(null);
+	let hoverEntryId = $state<number | null>(null);
+	let showLog = $state(false);
+
+	const selectedPlanIds = $derived.by(() => {
+		if (customPlanIds && customPlanIds.length) {
+			const valid = customPlanIds.filter((id) => plans.some((plan) => plan.id === id));
+			if (valid.length) return valid;
+		}
+		const seeded = initialPlanIds.filter((id) => plans.some((plan) => plan.id === id));
+		if (seeded.length) return seeded;
+		return plans.length ? [plans[0].id] : [];
+	});
+
+	const selectedPlans = $derived(
+		plans.filter((plan) => selectedPlanIds.includes(plan.id))
+	);
+
+	function togglePlan(planId: number) {
+		if (selectedPlanIds.includes(planId)) {
+			if (selectedPlanIds.length <= 1) return;
+			customPlanIds = selectedPlanIds.filter((id) => id !== planId);
+		} else {
+			customPlanIds = [...selectedPlanIds, planId];
+		}
+		slotFilter = 'all';
+	}
+
+	const allAvailableTracks = $derived.by<StackTrack[]>(() => {
+		const list: StackTrack[] = [];
+		for (const plan of selectedPlans) {
+			for (const metric of plan.formula.metrics) {
+				list.push({ id: `${plan.id}:${metric.key}`, kind: 'metric', plan, metric });
+			}
+			if (plan.formula.cadence === 'daily' && plan.formula.slots.length > 0) {
+				list.push({ id: `${plan.id}:_adherence`, kind: 'adherence', plan });
+			}
+		}
+		return list;
+	});
+
+	const orderedTracks = $derived.by(() => {
+		const rank = new Map(trackOrder.map((id, idx) => [id, idx]));
+		return [...allAvailableTracks].sort((a, b) => {
+			const ra = rank.get(a.id) ?? 999;
+			const rb = rank.get(b.id) ?? 999;
+			return ra - rb;
+		});
+	});
+
+	const visibleTracks = $derived(
+		orderedTracks.filter((track) => !hiddenTrackIds.includes(track.id))
+	);
+
+	function toggleTrack(id: string) {
+		if (hiddenTrackIds.includes(id)) {
+			hiddenTrackIds = hiddenTrackIds.filter((item) => item !== id);
+		} else if (visibleTracks.length > 1) {
+			hiddenTrackIds = [...hiddenTrackIds, id];
+		}
+	}
+
+	function moveTrack(id: string, delta: -1 | 1) {
+		const current = orderedTracks.map((t) => t.id);
+		const idx = current.indexOf(id);
+		const nextIdx = idx + delta;
+		if (idx < 0 || nextIdx < 0 || nextIdx >= current.length) return;
+		const copy = [...current];
+		const [item] = copy.splice(idx, 1);
+		copy.splice(nextIdx, 0, item);
+		trackOrder = copy;
+	}
+
+	// Collect unique slot labels across selected plans for the context filter bar.
+	const availableSlots = $derived.by(() => {
+		const seen: Record<string, { key: string; label: string; color: string }> = {};
+		const list: { key: string; label: string; color: string }[] = [];
+		for (const plan of selectedPlans) {
+			for (const [index, slot] of plan.formula.slots.entries()) {
+				const key = slot.label.toLowerCase();
+				if (!seen[key]) {
+					const item = { key, label: slot.label, color: slot.color || slotColorAt(index) };
+					seen[key] = item;
+					list.push(item);
+				}
+			}
+		}
+		return list;
+	});
+
+	const selectedEntries = $derived(
+		entries.filter((entry) => selectedPlanIds.includes(entry.plan_id))
+	);
+
+	const days = $derived(
+		buildDateWindow(
+			range,
+			selectedEntries.map((entry) => entryIsoDate(entry)),
+			today
+		)
+	);
+
+	const windowStartDay = $derived(days[0] ?? today);
+	const windowEndDay = $derived(days.at(-1) ?? today);
+	const windowStartMs = $derived(Date.parse(`${windowStartDay}T00:00:00`));
+	const windowEndMs = $derived(Date.parse(`${windowEndDay}T23:59:59`));
+	const windowSpanMs = $derived(Math.max(86_400_000, windowEndMs - windowStartMs));
+
+	const filteredEntries = $derived.by(() => {
+		return selectedEntries.filter((entry) => {
+			const day = entryIsoDate(entry);
+			if (day < windowStartDay || day > windowEndDay) return false;
+			if (slotFilter === 'all') return true;
+			const plan = selectedPlans.find((p) => p.id === entry.plan_id);
+			const matched = plan?.formula.slots.find((s) => s.id === entry.slot_id);
+			const label = (matched?.label ?? entry.slot_label ?? '').toLowerCase();
+			return label === slotFilter;
+		});
+	});
+
+	function entriesForPlan(planId: number) {
+		return filteredEntries.filter((entry) => entry.plan_id === planId);
+	}
+
+	function allWindowEntriesForPlan(planId: number) {
+		return selectedEntries.filter((entry) => {
+			if (entry.plan_id !== planId) return false;
+			const day = entryIsoDate(entry);
+			return day >= windowStartDay && day <= windowEndDay;
+		});
+	}
+
+	function xForMs(ms: number) {
+		const ratio = Math.max(0, Math.min(1, (ms - windowStartMs) / windowSpanMs));
+		return PAD_L + ratio * PLOT_W;
+	}
+
+	function xForDayCenter(day: string) {
+		const idx = days.indexOf(day);
+		if (idx < 0) return PAD_L;
+		const cellW = PLOT_W / Math.max(1, days.length);
+		return PAD_L + (idx + 0.5) * cellW;
+	}
+
+	function xForEntry(entry: MonitoringEntryRecord) {
+		const ms = entryTimeMs(entry);
+		if (ms >= windowStartMs && ms <= windowEndMs) return xForMs(ms);
+		return xForDayCenter(entryIsoDate(entry));
+	}
+
+	function slotColorFor(plan: MonitoringPlanRecord, entry: MonitoringEntryRecord) {
+		const idx = plan.formula.slots.findIndex((s) => s.id === entry.slot_id);
+		if (idx >= 0) return plan.formula.slots[idx].color || slotColorAt(idx);
+		return '#475569';
+	}
+
+	function slotLabelFor(plan: MonitoringPlanRecord, entry: MonitoringEntryRecord) {
+		const found = plan.formula.slots.find((s) => s.id === entry.slot_id);
+		return found?.label ?? entry.slot_label ?? 'Check-in';
+	}
+
+	function slotShapeIndex(plan: MonitoringPlanRecord, entry: MonitoringEntryRecord) {
+		const idx = plan.formula.slots.findIndex((s) => s.id === entry.slot_id);
+		return idx >= 0 ? idx % 4 : 0;
+	}
+
+	function shortDayTick(day: string) {
+		const parsed = Date.parse(`${day}T12:00:00`);
+		if (Number.isNaN(parsed)) return day.slice(5);
+		return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(parsed));
+	}
+
+	const xTicks = $derived.by(() => {
+		const count = days.length;
+		if (count <= 7) return days;
+		const step = Math.max(1, Math.ceil(count / 6));
+		const picks: string[] = [];
+		for (let i = 0; i < count; i += step) picks.push(days[i]);
+		if (picks.at(-1) !== days.at(-1)) picks.push(days.at(-1)!);
+		return picks;
+	});
+
+	function domainForNumeric(metric: MonitoringMetric, planEntries: MonitoringEntryRecord[]) {
+		const nums: number[] = [];
+		for (const entry of planEntries) {
+			const val = entry.readings[metric.key];
+			if (typeof val === 'number' && Number.isFinite(val)) nums.push(val);
+		}
+		if (metric.kind === 'scale') {
+			return { min: metric.min ?? 0, max: metric.max ?? 10 };
+		}
+		if (metric.targetMin != null) nums.push(metric.targetMin);
+		if (metric.targetMax != null) nums.push(metric.targetMax);
+		if (!nums.length) return { min: 0, max: 100 };
+		const rawMin = Math.min(...nums);
+		const rawMax = Math.max(...nums);
+		const pad = Math.max(2, (rawMax - rawMin) * 0.18 || Math.abs(rawMax) * 0.1 || 5);
+		return { min: Math.floor(rawMin - pad), max: Math.ceil(rawMax + pad) };
+	}
+
+	function domainForBp(metric: MonitoringMetric, planEntries: MonitoringEntryRecord[]) {
+		const nums: number[] = [];
+		for (const entry of planEntries) {
+			const val = entry.readings[metric.key];
+			if (isBpReading(val)) {
+				nums.push(val.sys, val.dia);
+			}
+		}
+		if (metric.targetSysMax != null) nums.push(metric.targetSysMax);
+		if (metric.targetDiaMin != null) nums.push(metric.targetDiaMin);
+		if (!nums.length) return { min: 50, max: 160 };
+		const rawMin = Math.min(...nums);
+		const rawMax = Math.max(...nums);
+		return {
+			min: Math.max(30, Math.floor((rawMin - 12) / 10) * 10),
+			max: Math.ceil((rawMax + 12) / 10) * 10
+		};
+	}
+
+	function yForVal(val: number, min: number, max: number) {
+		const span = Math.max(1e-6, max - min);
+		const clamped = Math.max(min, Math.min(max, val));
+		return PAD_T + (1 - (clamped - min) / span) * PLOT_H;
+	}
+
+	function yTicks(min: number, max: number, steps = 4) {
+		const list: number[] = [];
+		for (let i = 0; i <= steps; i += 1) {
+			const v = min + ((max - min) * i) / steps;
+			list.push(Math.round(v * 10) / 10);
+		}
+		return list;
+	}
+
+	function severityColor(val: number, min: number, max: number) {
+		const ratio = (val - min) / Math.max(1, max - min);
+		if (ratio <= 0.35) return '#059669';
+		if (ratio <= 0.65) return '#d97706';
+		return '#be123c';
+	}
+
+	function inspectEntry(entry: MonitoringEntryRecord) {
+		hoverEntryId = entry.id;
+		hoverDay = entryIsoDate(entry);
+	}
+
+	function clearHover() {
+		hoverEntryId = null;
+		hoverDay = null;
+	}
+
+	const hoveredEntry = $derived(
+		hoverEntryId != null ? filteredEntries.find((entry) => entry.id === hoverEntryId) ?? null : null
+	);
+
+	const crosshairX = $derived.by(() => {
+		if (hoveredEntry) return xForEntry(hoveredEntry);
+		if (hoverDay) return xForDayCenter(hoverDay);
+		return null;
+	});
+
+	const daySnapshot = $derived.by(() => {
+		const day = hoveredEntry ? entryIsoDate(hoveredEntry) : hoverDay;
+		if (!day) return null;
+		const matching = filteredEntries.filter((entry) => entryIsoDate(entry) === day);
+		return { day, entries: matching };
+	});
+
+	const reverseEntries = $derived([...filteredEntries].reverse());
+
+	function planById(id: number) {
+		return plans.find((plan) => plan.id === id);
+	}
+</script>
+
+{#if !plans.length}
+	<div class="card text-sm text-muted">No monitoring plans have been created yet.</div>
+{:else}
+	<div class="space-y-3">
+		<!-- Top control bar -->
+		<div class="card space-y-3">
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Time range">
+					{#each [['7d', '7 days'], ['14d', '14 days'], ['30d', '30 days'], ['all', 'All']] as [key, label] (key)}
+						<button
+							class="rounded-md border px-2.5 py-1 text-xs font-semibold transition {range === key
+								? 'border-brand bg-brand text-white'
+								: 'border-line bg-white text-muted hover:border-line-strong'}"
+							type="button"
+							onclick={() => (range = key as TimeRangeKey)}
+						>
+							{label}
+						</button>
+					{/each}
+				</div>
+
+				<div class="flex rounded-md border border-line-strong bg-white p-0.5 text-xs font-semibold" role="group" aria-label="Visual mode">
+					<button
+						class="inline-flex items-center gap-1 rounded px-2.5 py-1 {viewMode === 'trend' ? 'bg-ink text-white' : 'text-muted'}"
+						type="button"
+						onclick={() => (viewMode = 'trend')}
+					>
+						<span class="material-symbols-outlined text-[15px]">stacked_line_chart</span>
+						Stacked timeline
+					</button>
+					<button
+						class="inline-flex items-center gap-1 rounded px-2.5 py-1 {viewMode === 'slots' ? 'bg-ink text-white' : 'text-muted'}"
+						type="button"
+						onclick={() => (viewMode = 'slots')}
+					>
+						<span class="material-symbols-outlined text-[15px]">bar_chart</span>
+						By time of day
+					</button>
+				</div>
+			</div>
+
+			{#if plans.length > 1 && !compact}
+				<div class="border-t border-line pt-2.5">
+					<p class="kicker">Stack plans on the same timeline</p>
+					<div class="mt-1.5 flex flex-wrap gap-1.5">
+						{#each plans as plan (plan.id)}
+							{@const active = selectedPlanIds.includes(plan.id)}
+							<button
+								class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition {active
+									? 'border-brand bg-brand-soft text-brand'
+									: 'border-line bg-[#F8FAFC] text-muted hover:border-line-strong'}"
+								type="button"
+								onclick={() => togglePlan(plan.id)}
+							>
+								<span class="material-symbols-outlined text-[14px]">{active ? 'layers' : 'add'}</span>
+								{plan.title}
+							</button>
+						{/each}
+					</div>
+				</div>
+			{/if}
+
+			{#if availableSlots.length > 1}
+				<div class="flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
+					<span class="kicker mr-1">Situation</span>
+					<button
+						class="rounded-full border px-2.5 py-0.5 text-xs font-semibold {slotFilter === 'all'
+							? 'border-ink bg-ink text-white'
+							: 'border-line bg-white text-muted'}"
+						type="button"
+						onclick={() => (slotFilter = 'all')}
+					>
+						All
+					</button>
+					{#each availableSlots as slot (slot.key)}
+						<button
+							class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold {slotFilter === slot.key
+								? 'border-ink bg-ink text-white'
+								: 'border-line bg-white text-ink hover:border-line-strong'}"
+							type="button"
+							onclick={() => (slotFilter = slotFilter === slot.key ? 'all' : slot.key)}
+						>
+							<span class="h-2 w-2 rounded-full" style:background={slotFilter === slot.key ? 'white' : slot.color}></span>
+							{slot.label}
+						</button>
+					{/each}
+				</div>
+			{/if}
+
+			{#if allAvailableTracks.length > 1 && !compact}
+				<div class="flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
+					<span class="kicker mr-1">Visible tracks</span>
+					{#each orderedTracks as track (track.id)}
+						{@const shown = !hiddenTrackIds.includes(track.id)}
+						<button
+							class="rounded-md border px-2 py-0.5 text-[11px] font-semibold transition {shown
+								? 'border-brand-tint bg-brand-wash text-brand'
+								: 'border-line bg-white text-muted opacity-60'}"
+							type="button"
+							onclick={() => toggleTrack(track.id)}
+						>
+							{shown ? '✓' : '+'}
+							{track.kind === 'metric' ? track.metric.label : 'Check-in adherence'}
+							{#if selectedPlans.length > 1}
+								<span class="font-normal text-muted">· {track.plan.title}</span>
+							{/if}
+						</button>
+					{/each}
+				</div>
+			{/if}
+		</div>
+
+		<!-- Live synchronized hover readout strip -->
+		{#if daySnapshot && viewMode === 'trend'}
+			<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-tint bg-brand-wash px-3 py-2 text-xs">
+				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+					<span class="nums font-bold text-brand">
+						{hoveredEntry
+							? `${formatDate(hoveredEntry.recorded_at)} · ${formatTime(hoveredEntry.recorded_at)}`
+							: formatDate(daySnapshot.day)}
+					</span>
+					{#if hoveredEntry}
+						{@const owner = planById(hoveredEntry.plan_id)}
+						{#if owner}
+							<span class="rounded-full bg-white px-2 py-0.5 font-semibold text-ink">
+								{slotLabelFor(owner, hoveredEntry)}
+							</span>
+							<span class="nums font-semibold text-ink">{formatEntrySummary(owner.formula, hoveredEntry.readings)}</span>
+							{#if hoveredEntry.note}
+								<span class="italic text-muted">“{hoveredEntry.note}”</span>
+							{/if}
+						{/if}
+					{:else if daySnapshot.entries.length}
+						{#each daySnapshot.entries.slice(0, 4) as item (item.id)}
+							{@const owner = planById(item.plan_id)}
+							{#if owner}
+								<span class="nums text-ink">
+									<strong>{slotLabelFor(owner, item)}:</strong> {formatEntrySummary(owner.formula, item.readings)}
+								</span>
+							{/if}
+						{/each}
+					{:else}
+						<span class="text-muted">No readings logged on this day.</span>
+					{/if}
+				</div>
+				<button class="text-[11px] font-semibold text-muted hover:text-ink" type="button" onclick={clearHover}>Clear</button>
+			</div>
+		{/if}
+
+		<!-- Stacked tracks -->
+		{#if viewMode === 'trend'}
+			<div class="overflow-hidden rounded-lg border border-line bg-white">
+				{#each visibleTracks as track, trackIndex (track.id)}
+					{@const isLast = trackIndex === visibleTracks.length - 1}
+					<div class="border-b border-line p-3.5 last:border-b-0">
+						{#if track.kind === 'metric'}
+							{@const planEntries = entriesForPlan(track.plan.id)}
+							{@const summary = summarizeMetric(track.metric, planEntries, track.plan.formula.slots)}
+							{@const targetText = targetLabel(track.metric)}
+
+							<div class="flex flex-wrap items-start justify-between gap-2">
+								<div class="min-w-0">
+									<div class="flex flex-wrap items-center gap-2">
+										<h3 class="display text-sm font-bold text-ink">{track.metric.label}</h3>
+										{#if track.metric.unit}
+											<span class="nums text-xs text-muted">{track.metric.unit}</span>
+										{/if}
+										{#if selectedPlans.length > 1}
+											<span class="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-muted">{track.plan.title}</span>
+										{/if}
+										{#if targetText}
+											<span class="nums rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">{targetText}</span>
+										{/if}
+									</div>
+									<div class="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted">
+										<span>Latest <strong class="nums text-ink">{summary.latestText}</strong></span>
+										<span>Avg <strong class="nums text-ink">{summary.meanText}</strong></span>
+										<span>Range <strong class="nums text-ink">{summary.rangeText}</strong></span>
+										{#if summary.inTargetPct != null}
+											<span class="nums font-semibold {summary.inTargetPct >= 75 ? 'text-emerald-700' : summary.inTargetPct >= 50 ? 'text-amber-700' : 'text-red-700'}">
+												{summary.inTargetPct}% in target
+											</span>
+										{/if}
+									</div>
+								</div>
+
+								{#if visibleTracks.length > 1 && !compact}
+									<div class="flex shrink-0 items-center gap-0.5">
+										<button
+											class="grid h-7 w-7 place-items-center rounded text-muted hover:bg-[#F1F5F9] disabled:opacity-30"
+											type="button"
+											aria-label="Move {track.metric.label} up"
+											disabled={trackIndex === 0}
+											onclick={() => moveTrack(track.id, -1)}
+										>
+											<span class="material-symbols-outlined text-[16px]">arrow_upward</span>
+										</button>
+										<button
+											class="grid h-7 w-7 place-items-center rounded text-muted hover:bg-[#F1F5F9] disabled:opacity-30"
+											type="button"
+											aria-label="Move {track.metric.label} down"
+											disabled={isLast}
+											onclick={() => moveTrack(track.id, 1)}
+										>
+											<span class="material-symbols-outlined text-[16px]">arrow_downward</span>
+										</button>
+									</div>
+								{/if}
+							</div>
+
+							<!-- SVG Metric Track -->
+							{#if track.metric.kind === 'bp'}
+								{@const dom = domainForBp(track.metric, planEntries)}
+								{@const bpPoints = planEntries
+									.map((entry) => {
+										const val = entry.readings[track.metric.key];
+										if (!isBpReading(val)) return null;
+										const ok = isReadingInTarget(track.metric, val);
+										return {
+											entry,
+											x: xForEntry(entry),
+											ySys: yForVal(val.sys, dom.min, dom.max),
+											yDia: yForVal(val.dia, dom.min, dom.max),
+											sys: val.sys,
+											dia: val.dia,
+											color: slotColorFor(track.plan, entry),
+											inTarget: ok
+										};
+									})
+									.filter((p): p is NonNullable<typeof p> => p !== null)}
+								{@const sysPath = bpPoints.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.ySys.toFixed(1)}`).join(' ')}
+								{@const diaPath = bpPoints.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.yDia.toFixed(1)}`).join(' ')}
+
+								<div class="mt-2 overflow-x-auto">
+									<svg
+										class="block w-full min-w-[320px] select-none"
+										viewBox="0 0 {VIEW_W} {TRACK_H}"
+										role="img"
+										aria-label="{track.metric.label} trend chart"
+									>
+										<!-- Target bands -->
+										{#if track.metric.targetSysMin != null && track.metric.targetSysMax != null}
+											<rect
+												x={PAD_L}
+												y={yForVal(track.metric.targetSysMax, dom.min, dom.max)}
+												width={PLOT_W}
+												height={Math.max(2, yForVal(track.metric.targetSysMin, dom.min, dom.max) - yForVal(track.metric.targetSysMax, dom.min, dom.max))}
+												fill="#10b981"
+												fill-opacity="0.10"
+											/>
+										{/if}
+										{#if track.metric.targetDiaMin != null && track.metric.targetDiaMax != null}
+											<rect
+												x={PAD_L}
+												y={yForVal(track.metric.targetDiaMax, dom.min, dom.max)}
+												width={PLOT_W}
+												height={Math.max(2, yForVal(track.metric.targetDiaMin, dom.min, dom.max) - yForVal(track.metric.targetDiaMax, dom.min, dom.max))}
+												fill="#0d9488"
+												fill-opacity="0.10"
+											/>
+										{/if}
+
+										<!-- Horizontal gridlines & Y ticks -->
+										{#each yTicks(dom.min, dom.max, 4) as tick (tick)}
+											{@const ty = yForVal(tick, dom.min, dom.max)}
+											<line x1={PAD_L} y1={ty} x2={PAD_L + PLOT_W} y2={ty} stroke="#e2e8f0" stroke-width="1" />
+											<text x={PAD_L - 8} y={ty + 3} text-anchor="end" class="fill-[#64748b] font-mono text-[10px]">{tick}</text>
+										{/each}
+
+										<!-- Synchronized crosshair -->
+										{#if crosshairX != null}
+											<line x1={crosshairX} y1={PAD_T} x2={crosshairX} y2={PAD_T + PLOT_H} stroke="#26487a" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
+										{/if}
+
+										<!-- Subtle trend lines -->
+										{#if bpPoints.length > 1}
+											<path d={sysPath} fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-opacity="0.55" />
+											<path d={diaPath} fill="none" stroke="#94a3b8" stroke-width="1.25" stroke-dasharray="3 3" stroke-opacity="0.55" />
+										{/if}
+
+										<!-- Pulse-pressure stems & systolic/diastolic points -->
+										{#each bpPoints as pt (pt.entry.id)}
+											{@const active = hoverEntryId === pt.entry.id}
+											<g
+												class="cursor-pointer"
+												onmouseenter={() => inspectEntry(pt.entry)}
+												onclick={() => inspectEntry(pt.entry)}
+												role="button"
+												tabindex="0"
+												aria-label="{formatDate(pt.entry.recorded_at)} {pt.sys}/{pt.dia} mmHg"
+												onkeydown={(event) => {
+													if (event.key === 'Enter' || event.key === ' ') inspectEntry(pt.entry);
+												}}
+											>
+												{#if pt.inTarget === false}
+													<circle cx={pt.x} cy={pt.ySys} r={active ? 8.5 : 7} fill="#be123c" fill-opacity="0.16" />
+												{/if}
+												<line x1={pt.x} y1={pt.ySys} x2={pt.x} y2={pt.yDia} stroke={pt.color} stroke-width={active ? 3 : 2} stroke-opacity="0.65" />
+												<circle cx={pt.x} cy={pt.ySys} r={active ? 5 : 4} fill={pt.color} stroke="white" stroke-width="1.2" />
+												<circle cx={pt.x} cy={pt.yDia} r={active ? 4.5 : 3.5} fill="white" stroke={pt.color} stroke-width="2" />
+											</g>
+										{/each}
+
+										<!-- Shared X-axis date ticks -->
+										{#each xTicks as day (day)}
+											<text x={xForDayCenter(day)} y={TRACK_H - 6} text-anchor="middle" class="fill-[#64748b] font-mono text-[10px]">
+												{shortDayTick(day)}
+											</text>
+										{/each}
+
+										{#if !bpPoints.length}
+											<text x={PAD_L + PLOT_W / 2} y={PAD_T + PLOT_H / 2} text-anchor="middle" class="fill-[#94a3b8] text-[12px]">
+												No blood pressure readings in this window
+											</text>
+										{/if}
+									</svg>
+								</div>
+							{:else if track.metric.kind === 'number'}
+								{@const dom = domainForNumeric(track.metric, planEntries)}
+								{@const numPoints = planEntries
+									.map((entry) => {
+										const val = entry.readings[track.metric.key];
+										if (typeof val !== 'number' || !Number.isFinite(val)) return null;
+										return {
+											entry,
+											x: xForEntry(entry),
+											y: yForVal(val, dom.min, dom.max),
+											val,
+											color: slotColorFor(track.plan, entry),
+											shape: slotShapeIndex(track.plan, entry),
+											inTarget: isReadingInTarget(track.metric, val)
+										};
+									})
+									.filter((p): p is NonNullable<typeof p> => p !== null)}
+								{@const linePath = numPoints.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+
+								<div class="mt-2 overflow-x-auto">
+									<svg
+										class="block w-full min-w-[320px] select-none"
+										viewBox="0 0 {VIEW_W} {TRACK_H}"
+										role="img"
+										aria-label="{track.metric.label} trend chart"
+									>
+										<!-- Target zone -->
+										{#if track.metric.targetMin != null || track.metric.targetMax != null}
+											{@const topVal = track.metric.targetMax ?? dom.max}
+											{@const botVal = track.metric.targetMin ?? dom.min}
+											<rect
+												x={PAD_L}
+												y={yForVal(topVal, dom.min, dom.max)}
+												width={PLOT_W}
+												height={Math.max(2, yForVal(botVal, dom.min, dom.max) - yForVal(topVal, dom.min, dom.max))}
+												fill="#10b981"
+												fill-opacity="0.11"
+											/>
+										{/if}
+
+										{#each yTicks(dom.min, dom.max, 4) as tick (tick)}
+											{@const ty = yForVal(tick, dom.min, dom.max)}
+											<line x1={PAD_L} y1={ty} x2={PAD_L + PLOT_W} y2={ty} stroke="#e2e8f0" stroke-width="1" />
+											<text x={PAD_L - 8} y={ty + 3} text-anchor="end" class="fill-[#64748b] font-mono text-[10px]">{tick}</text>
+										{/each}
+
+										{#if crosshairX != null}
+											<line x1={crosshairX} y1={PAD_T} x2={crosshairX} y2={PAD_T + PLOT_H} stroke="#26487a" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
+										{/if}
+
+										{#if numPoints.length > 1}
+											<path d={linePath} fill="none" stroke="#64748b" stroke-width="1.75" stroke-opacity="0.65" />
+										{/if}
+
+										{#each numPoints as pt (pt.entry.id)}
+											{@const active = hoverEntryId === pt.entry.id}
+											<g
+												class="cursor-pointer"
+												onmouseenter={() => inspectEntry(pt.entry)}
+												onclick={() => inspectEntry(pt.entry)}
+												role="button"
+												tabindex="0"
+												aria-label="{formatDate(pt.entry.recorded_at)} {pt.val} {track.metric.unit ?? ''}"
+												onkeydown={(event) => {
+													if (event.key === 'Enter' || event.key === ' ') inspectEntry(pt.entry);
+												}}
+											>
+												{#if pt.inTarget === false}
+													<circle cx={pt.x} cy={pt.y} r={active ? 8.5 : 7} fill="#be123c" fill-opacity="0.16" />
+												{/if}
+												{#if pt.shape === 1}
+													<rect
+														x={pt.x - (active ? 4.5 : 3.5)}
+														y={pt.y - (active ? 4.5 : 3.5)}
+														width={active ? 9 : 7}
+														height={active ? 9 : 7}
+														transform="rotate(45 {pt.x} {pt.y})"
+														fill={pt.color}
+														stroke="white"
+														stroke-width="1.2"
+													/>
+												{:else if pt.shape === 2}
+													<rect
+														x={pt.x - (active ? 4.5 : 3.5)}
+														y={pt.y - (active ? 4.5 : 3.5)}
+														width={active ? 9 : 7}
+														height={active ? 9 : 7}
+														rx="1"
+														fill={pt.color}
+														stroke="white"
+														stroke-width="1.2"
+													/>
+												{:else}
+													<circle cx={pt.x} cy={pt.y} r={active ? 5 : 4} fill={pt.color} stroke="white" stroke-width="1.2" />
+												{/if}
+											</g>
+										{/each}
+
+										{#each xTicks as day (day)}
+											<text x={xForDayCenter(day)} y={TRACK_H - 6} text-anchor="middle" class="fill-[#64748b] font-mono text-[10px]">
+												{shortDayTick(day)}
+											</text>
+										{/each}
+
+										{#if !numPoints.length}
+											<text x={PAD_L + PLOT_W / 2} y={PAD_T + PLOT_H / 2} text-anchor="middle" class="fill-[#94a3b8] text-[12px]">
+												No {track.metric.label.toLowerCase()} readings in this window
+											</text>
+										{/if}
+									</svg>
+								</div>
+							{:else if track.metric.kind === 'scale'}
+								{@const lo = track.metric.min ?? 0}
+								{@const hi = track.metric.max ?? 10}
+								{@const scalePoints = planEntries
+									.map((entry) => {
+										const val = entry.readings[track.metric.key];
+										if (typeof val !== 'number' || !Number.isFinite(val)) return null;
+										return {
+											entry,
+											x: xForEntry(entry),
+											y: yForVal(val, lo, hi),
+											val,
+											color: severityColor(val, lo, hi)
+										};
+									})
+									.filter((p): p is NonNullable<typeof p> => p !== null)}
+								{@const baseY = yForVal(lo, lo, hi)}
+
+								<div class="mt-2 overflow-x-auto">
+									<svg
+										class="block w-full min-w-[320px] select-none"
+										viewBox="0 0 {VIEW_W} {TRACK_H}"
+										role="img"
+										aria-label="{track.metric.label} rating chart"
+									>
+										{#if track.metric.targetMax != null}
+											{@const ty = yForVal(track.metric.targetMax, lo, hi)}
+											<rect x={PAD_L} y={ty} width={PLOT_W} height={Math.max(2, baseY - ty)} fill="#10b981" fill-opacity="0.09" />
+										{/if}
+
+										{#each [lo, Math.round((lo + hi) / 2), hi] as tick (tick)}
+											{@const ty = yForVal(tick, lo, hi)}
+											<line x1={PAD_L} y1={ty} x2={PAD_L + PLOT_W} y2={ty} stroke="#e2e8f0" stroke-width="1" />
+											<text x={PAD_L - 8} y={ty + 3} text-anchor="end" class="fill-[#64748b] font-mono text-[10px]">{tick}</text>
+										{/each}
+
+										{#if crosshairX != null}
+											<line x1={crosshairX} y1={PAD_T} x2={crosshairX} y2={PAD_T + PLOT_H} stroke="#26487a" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
+										{/if}
+
+										{#each scalePoints as pt (pt.entry.id)}
+											{@const active = hoverEntryId === pt.entry.id}
+											<g
+												class="cursor-pointer"
+												onmouseenter={() => inspectEntry(pt.entry)}
+												onclick={() => inspectEntry(pt.entry)}
+												role="button"
+												tabindex="0"
+												aria-label="{formatDate(pt.entry.recorded_at)} {pt.val} of {hi}"
+												onkeydown={(event) => {
+													if (event.key === 'Enter' || event.key === ' ') inspectEntry(pt.entry);
+												}}
+											>
+												<line x1={pt.x} y1={baseY} x2={pt.x} y2={pt.y} stroke={pt.color} stroke-width={active ? 4 : 3} stroke-linecap="round" stroke-opacity="0.75" />
+												<circle cx={pt.x} cy={pt.y} r={active ? 5 : 4} fill={pt.color} stroke="white" stroke-width="1.2" />
+											</g>
+										{/each}
+
+										{#each xTicks as day (day)}
+											<text x={xForDayCenter(day)} y={TRACK_H - 6} text-anchor="middle" class="fill-[#64748b] font-mono text-[10px]">
+												{shortDayTick(day)}
+											</text>
+										{/each}
+
+										{#if !scalePoints.length}
+											<text x={PAD_L + PLOT_W / 2} y={PAD_T + PLOT_H / 2} text-anchor="middle" class="fill-[#94a3b8] text-[12px]">
+												No ratings logged in this window
+											</text>
+										{/if}
+									</svg>
+								</div>
+							{:else if track.metric.kind === 'boolean'}
+								{@const boolPoints = planEntries
+									.map((entry) => {
+										const val = entry.readings[track.metric.key];
+										if (typeof val !== 'boolean') return null;
+										return { entry, x: xForEntry(entry), yes: val };
+									})
+									.filter((p): p is NonNullable<typeof p> => p !== null)}
+
+								<div class="mt-2 overflow-x-auto">
+									<svg
+										class="block w-full min-w-[320px] select-none"
+										viewBox="0 0 {VIEW_W} 76"
+										role="img"
+										aria-label="{track.metric.label} completion strip"
+									>
+										<line x1={PAD_L} y1="28" x2={PAD_L + PLOT_W} y2="28" stroke="#e2e8f0" stroke-width="1.5" />
+										{#if crosshairX != null}
+											<line x1={crosshairX} y1="6" x2={crosshairX} y2="52" stroke="#26487a" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
+										{/if}
+										{#each boolPoints as pt (pt.entry.id)}
+											{@const active = hoverEntryId === pt.entry.id}
+											<g
+												class="cursor-pointer"
+												onmouseenter={() => inspectEntry(pt.entry)}
+												onclick={() => inspectEntry(pt.entry)}
+												role="button"
+												tabindex="0"
+												aria-label="{formatDate(pt.entry.recorded_at)} {pt.yes ? (track.metric.yesLabel ?? 'Done') : (track.metric.noLabel ?? 'Skipped')}"
+												onkeydown={(event) => {
+													if (event.key === 'Enter' || event.key === ' ') inspectEntry(pt.entry);
+												}}
+											>
+												<rect
+													x={pt.x - (active ? 6 : 5)}
+													y={28 - (active ? 6 : 5)}
+													width={active ? 12 : 10}
+													height={active ? 12 : 10}
+													rx="2.5"
+													fill={pt.yes ? '#059669' : '#cbd5e1'}
+													stroke="white"
+													stroke-width="1.5"
+												/>
+											</g>
+										{/each}
+										{#each xTicks as day (day)}
+											<text x={xForDayCenter(day)} y="68" text-anchor="middle" class="fill-[#64748b] font-mono text-[10px]">
+												{shortDayTick(day)}
+											</text>
+										{/each}
+									</svg>
+								</div>
+							{/if}
+
+							<!-- Compact per-slot averages footer -->
+							{#if summary.slotStats.length > 1}
+								<div class="mt-2 flex flex-wrap gap-1.5 border-t border-[#F1F5F9] pt-2">
+									{#each summary.slotStats as stat (stat.slotId)}
+										<span class="inline-flex items-center gap-1.5 rounded-md bg-[#F8FAFC] px-2 py-0.5 text-[11px] text-muted">
+											<span class="h-2 w-2 rounded-full" style:background={stat.color}></span>
+											<span class="font-medium text-ink">{stat.label}</span>
+											<span class="nums">avg {stat.meanText}</span>
+											<span class="nums opacity-70">({stat.count})</span>
+										</span>
+									{/each}
+								</div>
+							{/if}
+						{:else}
+							<!-- Check-in Adherence Matrix Track aligned to exact same X-axis -->
+							{@const planAllEntries = allWindowEntriesForPlan(track.plan.id)}
+							{@const adh = computeAdherence(track.plan, planAllEntries, days, today)}
+							{@const slotCount = track.plan.formula.slots.length}
+							{@const rowH = 18}
+							{@const matrixH = PAD_T + slotCount * rowH + 26}
+							{@const cellW = PLOT_W / Math.max(1, days.length)}
+
+							<div class="flex flex-wrap items-center justify-between gap-2">
+								<div>
+									<div class="flex items-center gap-2">
+										<h3 class="display text-sm font-bold text-ink">Check-in schedule</h3>
+										{#if selectedPlans.length > 1}
+											<span class="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-muted">{track.plan.title}</span>
+										{/if}
+									</div>
+									<p class="mt-0.5 text-xs text-muted">
+										<strong class="nums text-ink">{adh.completed}</strong>
+										{#if adh.expected > 0}
+											of <strong class="nums text-ink">{adh.expected}</strong> check-ins completed
+											{#if adh.rate != null}
+												· <strong class="nums {adh.rate >= 75 ? 'text-emerald-700' : adh.rate >= 50 ? 'text-amber-700' : 'text-red-700'}">{adh.rate}%</strong>
+											{/if}
+										{:else}
+											check-ins logged
+										{/if}
+									</p>
+								</div>
+								{#if visibleTracks.length > 1 && !compact}
+									<div class="flex shrink-0 items-center gap-0.5">
+										<button
+											class="grid h-7 w-7 place-items-center rounded text-muted hover:bg-[#F1F5F9] disabled:opacity-30"
+											type="button"
+											aria-label="Move check-in schedule up"
+											disabled={trackIndex === 0}
+											onclick={() => moveTrack(track.id, -1)}
+										>
+											<span class="material-symbols-outlined text-[16px]">arrow_upward</span>
+										</button>
+										<button
+											class="grid h-7 w-7 place-items-center rounded text-muted hover:bg-[#F1F5F9] disabled:opacity-30"
+											type="button"
+											aria-label="Move check-in schedule down"
+											disabled={isLast}
+											onclick={() => moveTrack(track.id, 1)}
+										>
+											<span class="material-symbols-outlined text-[16px]">arrow_downward</span>
+										</button>
+									</div>
+								{/if}
+							</div>
+
+							<div class="mt-2 overflow-x-auto">
+								<svg
+									class="block w-full min-w-[320px] select-none"
+									viewBox="0 0 {VIEW_W} {matrixH}"
+									role="img"
+									aria-label="Check-in adherence grid"
+								>
+									{#if crosshairX != null}
+										<line x1={crosshairX} y1={PAD_T - 4} x2={crosshairX} y2={PAD_T + slotCount * rowH} stroke="#26487a" stroke-width="1" stroke-dasharray="3 3" opacity="0.6" />
+									{/if}
+									{#each track.plan.formula.slots as slot, rIdx (slot.id)}
+										{@const ry = PAD_T + rIdx * rowH}
+										<text x={PAD_L - 6} y={ry + 11} text-anchor="end" class="fill-[#64748b] text-[9px] font-medium">
+											{slot.label.length > 8 ? `${slot.label.slice(0, 7)}…` : slot.label}
+										</text>
+										{#each days as day, dIdx (day)}
+											{@const done = adh.byDay.get(day)?.has(slot.id) ?? false}
+											{@const cx = PAD_L + dIdx * cellW + cellW / 2}
+											{@const boxW = Math.max(4, Math.min(13, cellW - 3))}
+											<rect
+												x={cx - boxW / 2}
+												y={ry + 2}
+												width={boxW}
+												height="12"
+												rx="2.5"
+												fill={done ? slot.color : '#f1f5f9'}
+												stroke={hoverDay === day ? '#16191b' : done ? slot.color : '#e2e8f0'}
+												stroke-width={hoverDay === day ? '1.5' : '1'}
+												class="cursor-pointer"
+												role="button"
+												tabindex="0"
+												aria-label="{formatDate(day)} {slot.label}: {done ? 'logged' : 'not logged'}"
+												onmouseenter={() => {
+													hoverDay = day;
+													hoverEntryId = null;
+												}}
+												onclick={() => {
+													hoverDay = day;
+													hoverEntryId = null;
+												}}
+												onkeydown={(event) => {
+													if (event.key === 'Enter' || event.key === ' ') {
+														hoverDay = day;
+														hoverEntryId = null;
+													}
+												}}
+											/>
+										{/each}
+									{/each}
+									{#each xTicks as day (day)}
+										<text x={xForDayCenter(day)} y={matrixH - 5} text-anchor="middle" class="fill-[#64748b] font-mono text-[10px]">
+											{shortDayTick(day)}
+										</text>
+									{/each}
+								</svg>
+							</div>
+						{/if}
+					</div>
+				{/each}
+			</div>
+		{:else}
+			<!-- By Time of Day (Context Comparison) stacked cards -->
+			<div class="space-y-3">
+				{#each visibleTracks.filter((t) => t.kind === 'metric') as track (track.id)}
+					{@const planEntries = entriesForPlan(track.plan.id)}
+					{@const summary = summarizeMetric(track.metric, planEntries, track.plan.formula.slots)}
+					{@const targetText = targetLabel(track.metric)}
+
+					<article class="card space-y-3">
+						<div class="flex flex-wrap items-baseline justify-between gap-2">
+							<div>
+								<h3 class="display text-sm font-bold text-ink">{track.metric.label}</h3>
+								<p class="text-xs text-muted">
+									Compared by situation · Overall avg <strong class="nums text-ink">{summary.meanText}</strong>
+								</p>
+							</div>
+							{#if targetText}
+								<span class="nums rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">{targetText}</span>
+							{/if}
+						</div>
+
+						{#if summary.slotStats.length}
+							{@const allMax = Math.max(
+								...summary.slotStats.map((s) => s.maxSys ?? s.maxNum ?? 100),
+								track.metric.targetSysMax ?? track.metric.targetMax ?? 0,
+								1
+							)}
+							<div class="space-y-2.5">
+								{#each summary.slotStats as stat (stat.slotId)}
+									<div class="rounded-lg border border-line bg-[#F8FAFC] p-2.5">
+										<div class="flex items-baseline justify-between gap-2 text-xs">
+											<span class="inline-flex items-center gap-1.5 font-semibold text-ink">
+												<span class="h-2.5 w-2.5 rounded-full" style:background={stat.color}></span>
+												{stat.label}
+												<span class="nums font-normal text-muted">({stat.count} {stat.count === 1 ? 'reading' : 'readings'})</span>
+											</span>
+											<span class="nums font-bold text-ink">
+												{stat.meanText}
+												<span class="ml-1 font-normal text-muted">({stat.rangeText})</span>
+											</span>
+										</div>
+										<div class="mt-2 h-2.5 overflow-hidden rounded-full bg-[#E2E8F0]">
+											<div
+												class="h-full rounded-full transition-all"
+												style:background={stat.color}
+												style:width="{Math.max(6, Math.min(100, ((stat.meanNum ?? 0) / allMax) * 100))}%"
+											></div>
+										</div>
+									</div>
+								{/each}
+							</div>
+						{:else}
+							<p class="text-xs text-muted">Log readings across different times of day to compare them side by side.</p>
+						{/if}
+					</article>
+				{/each}
+			</div>
+		{/if}
+
+		<!-- Collapsible chronological entry logbook -->
+		{#if !compact}
+			<div class="card">
+				<div class="flex items-center justify-between gap-2">
+					<div>
+						<p class="kicker">Logged readings</p>
+						<p class="text-xs text-muted">
+							<span class="nums font-semibold text-ink">{reverseEntries.length}</span>
+							{reverseEntries.length === 1 ? 'entry' : 'entries'} in this window
+						</p>
+					</div>
+					<button
+						class="btn-sm-line"
+						type="button"
+						onclick={() => (showLog = !showLog)}
+					>
+						{showLog ? 'Hide logbook' : 'Show logbook'}
+					</button>
+				</div>
+
+				{#if showLog}
+					{#if reverseEntries.length}
+						<ul class="mt-3 divide-y divide-line border-t border-line">
+							{#each reverseEntries as entry (entry.id)}
+								{@const owner = planById(entry.plan_id)}
+								{#if owner}
+									<li class="flex items-start justify-between gap-3 py-2.5 text-sm">
+										<div class="min-w-0">
+											<div class="flex flex-wrap items-center gap-1.5">
+												<span class="nums text-xs font-semibold text-muted">
+													{formatDate(entry.recorded_at)} · {formatTime(entry.recorded_at)}
+												</span>
+												<span class="inline-flex items-center gap-1 rounded-full border border-line bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-semibold">
+													<span class="h-1.5 w-1.5 rounded-full" style:background={slotColorFor(owner, entry)}></span>
+													{slotLabelFor(owner, entry)}
+												</span>
+												{#if selectedPlans.length > 1}
+													<span class="text-[11px] text-muted">{owner.title}</span>
+												{/if}
+											</div>
+											<p class="nums mt-1 font-semibold text-ink">{formatEntrySummary(owner.formula, entry.readings)}</p>
+											{#if entry.note}
+												<p class="mt-0.5 text-xs text-muted">{entry.note}</p>
+											{/if}
+										</div>
+										{#if allowDeleteEntry}
+											<form
+												method="POST"
+												action={deleteAction}
+												use:enhance
+												onsubmit={(event) => {
+													if (!confirm('Remove this logged reading?')) event.preventDefault();
+												}}
+											>
+												<input type="hidden" name="entry_id" value={entry.id} />
+												<button
+													class="grid h-7 w-7 shrink-0 place-items-center rounded text-muted hover:bg-red-50 hover:text-red-600"
+													type="submit"
+													aria-label="Remove reading"
+												>
+													<span class="material-symbols-outlined text-[16px]">delete_outline</span>
+												</button>
+											</form>
+										{/if}
+									</li>
+								{/if}
+							{/each}
+						</ul>
+					{:else}
+						<p class="mt-3 text-sm text-muted">No readings logged in this period yet.</p>
+					{/if}
+				{/if}
+			</div>
+		{/if}
+	</div>
+{/if}

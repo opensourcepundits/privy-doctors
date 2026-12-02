@@ -194,7 +194,7 @@
 			<button class="btn" type="submit">Save order</button>
 		</form>
 	{:else if tab === 'tasks'}
-		<p class="mb-3 max-w-2xl text-sm text-[#64748B]">Tests and vaccinations ordered during a consultation. A test stays here until the patient uploads the PDF. A vaccination is recorded on the card, with an optional photo.</p>
+		<p class="mb-3 max-w-2xl text-sm text-[#64748B]">Tests, vaccinations, and monitoring plans ordered during a consultation (plus visible self-started tracking plans). Open stackable graphs to compare trends across check-ins.</p>
 	{/if}
 	{#await data.chart}
 		<Skeleton count={4} />
@@ -204,6 +204,20 @@
 		{:else if tab === 'prescriptions'}
 			<Timeline events={prescriptionEventsFor(loaded)} />
 		{:else if tab === 'tasks'}
+			{#if loaded.monitoringPlans.length}
+				<div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand-tint bg-brand-wash px-4 py-3">
+					<div>
+						<p class="kicker !text-brand">Patient monitoring</p>
+						<p class="text-sm font-semibold text-ink">
+							{loaded.monitoringPlans.length} {loaded.monitoringPlans.length === 1 ? 'tracking plan' : 'tracking plans'} · {loaded.monitoringEntries.length} logged {loaded.monitoringEntries.length === 1 ? 'reading' : 'readings'}
+						</p>
+					</div>
+					<a class="btn-sm" href="/doctor/patients/{data.patient.pid}/monitoring">
+						<span class="material-symbols-outlined text-[16px]">stacked_line_chart</span>
+						Open stackable graphs
+					</a>
+				</div>
+			{/if}
 			<div class="mb-6 max-w-3xl space-y-3">
 				<div>
 					<h2 class="display text-lg font-semibold">Vaccination card</h2>
@@ -212,7 +226,13 @@
 				<VaxxList shots={loaded.vaccinations} viewer="doctor" />
 			</div>
 			<div class="span-2">
-				<TaskChecklist tasks={loaded.tasks} />
+				<TaskChecklist
+					tasks={loaded.tasks}
+					plans={loaded.monitoringPlans}
+					entries={loaded.monitoringEntries}
+					today={data.today}
+					monitorBaseHref="/doctor/patients/{data.patient.pid}/monitoring"
+				/>
 			</div>
 		{/if}
 	{:catch}

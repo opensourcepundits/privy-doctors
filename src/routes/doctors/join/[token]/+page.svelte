@@ -1,7 +1,9 @@
 <script lang="ts">
+	import Select from '#lib/components/Select.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	let gender = $state(form?.gender === 'Female' || form?.gender === 'Male' ? form.gender : '');
 	const preview = $derived(data.preview);
 </script>
 
@@ -33,11 +35,7 @@
 					<label class="block text-sm font-semibold" for="specialty">Specialty</label>
 					<input class="field" id="specialty" name="specialty" required maxlength="80" value={form?.specialty ?? ''} />
 					<label class="block text-sm font-semibold" for="gender">Gender</label>
-					<select class="field" id="gender" name="gender" required>
-						<option value="" disabled selected={form?.gender !== 'Female' && form?.gender !== 'Male'}>Choose</option>
-						<option value="Female" selected={form?.gender === 'Female'}>Female</option>
-						<option value="Male" selected={form?.gender === 'Male'}>Male</option>
-					</select>
+					<Select id="gender" name="gender" required placeholder="Choose" bind:value={gender} options={[{ value: 'Female', label: 'Female' }, { value: 'Male', label: 'Male' }]} />
 					<label class="block text-sm font-semibold" for="practice">Practice</label>
 					<input class="field" id="practice" name="practice" required maxlength="160" value={form?.practice ?? preview.practice} />
 					<label class="block text-sm font-semibold" for="location">Location</label>

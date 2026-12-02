@@ -1,10 +1,32 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { liveDay } from '#lib/format';
+import { readMonitoringPlanForm } from '#lib/monitoring';
 import { sealPatientFile } from '#lib/server/chart-crypto';
-import { actingPatient, patientForUser, recordOrderedVaccination, rescheduleOwnAppointment, saveTaskResult, taskOwned, tasksForPatient, taskVisits } from '#lib/server/clinic';
+import {
+	actingPatient,
+	createSelfMonitoringPlan,
+	deleteMonitoringEntry,
+	logMonitoringEntry,
+	monitoringEntriesForPatient,
+	monitoringPlansForPatient,
+	patientForUser,
+	recordOrderedVaccination,
+	rescheduleOwnAppointment,
+	saveTaskResult,
+	setMonitoringPlanStatus,
+	taskOwned,
+	tasksForPatient,
+	taskVisits
+} from '#lib/server/clinic';
 import { optionalImage, saveTaskPdf } from '#lib/server/uploads';
 
 export function load({ locals }: { locals: App.Locals }) {
-	return { tasks: tasksFor(locals), visits: visitsFor(locals) };
+	return {
+		today: liveDay(),
+		tasks: tasksFor(locals),
+		visits: visitsFor(locals),
+		monitoring: monitoringFor(locals)
+	};
 }
 
 async function visitsFor(locals: App.Locals) {
@@ -19,6 +41,17 @@ async function tasksFor(locals: App.Locals) {
 	const patient = await actingPatient(locals.user);
 	if (!patient) return [];
 	return tasksForPatient(patient.id);
+}
+
+async function monitoringFor(locals: App.Locals) {
+	if (!locals.user) return { plans: [], entries: [] };
+	const patient = await actingPatient(locals.user);
+	if (!patient) return { plans: [], entries: [] };
+	const [plans, entries] = await Promise.all([
+		monitoringPlansForPatient(patient.id),
+		monitoringEntriesForPatient(patient.id)
+	]);
+	return { plans, entries };
 }
 
 export const actions = {
@@ -58,5 +91,49 @@ export const actions = {
 		const result = await rescheduleOwnAppointment(patient.id, Number(data.get('id')), String(data.get('starts_at') ?? ''));
 		if ('error' in result) return fail(400, { message: result.error });
 		redirect(303, '/patient/tasks?notice=Appointment rescheduled');
+	},
+	createMonitoring: async ({ request, locals }) => {
+		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in as the patient to add a monitoring plan.' });
+		const patient = await patientForUser(locals.user.id);
+		if (!patient) return fail(401, { message: 'Sign in required.' });
+		const data = await request.formData();
+		const parsed = readMonitoringPlanForm(data, liveDay());
+		if ('error' in parsed) return fail(400, { message: parsed.error, monitoringBuilder: true });
+		await createSelfMonitoringPlan(patient.id, parsed.value);
+		redirect(303, `/patient/tasks?notice=${encodeURIComponent('Monitoring plan added to your to-do list')}`);
+	},
+	logMonitoring: async ({ request, locals }) => {
+		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in as the patient to log a reading.' });
+		const patient = await patientForUser(locals.user.id);
+		if (!patient) return fail(401, { message: 'Sign in required.' });
+		const data = await request.formData();
+		const planId = Number(data.get('plan_id'));
+		if (!Number.isInteger(planId) || planId <= 0) return fail(400, { message: 'Choose a monitoring plan.' });
+		const result = await logMonitoringEntry(patient.id, planId, data);
+		if ('error' in result) return fail(400, { message: result.error });
+		return { logged: result.id, planId: result.planId };
+	},
+	toggleMonitoringStatus: async ({ request, locals }) => {
+		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in required.' });
+		const patient = await patientForUser(locals.user.id);
+		if (!patient) return fail(401, { message: 'Sign in required.' });
+		const data = await request.formData();
+		const planId = Number(data.get('plan_id'));
+		const next = String(data.get('status') ?? '');
+		if (!Number.isInteger(planId) || (next !== 'active' && next !== 'paused' && next !== 'completed')) {
+			return fail(400, { message: 'Invalid status change.' });
+		}
+		await setMonitoringPlanStatus(patient.id, planId, next);
+		return { updatedPlan: planId };
+	},
+	deleteEntry: async ({ request, locals }) => {
+		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in required.' });
+		const patient = await patientForUser(locals.user.id);
+		if (!patient) return fail(401, { message: 'Sign in required.' });
+		const data = await request.formData();
+		const entryId = Number(data.get('entry_id'));
+		if (!Number.isInteger(entryId) || entryId <= 0) return fail(400, { message: 'Reading not found.' });
+		await deleteMonitoringEntry(patient.id, entryId);
+		return { deletedEntry: entryId };
 	}
 };

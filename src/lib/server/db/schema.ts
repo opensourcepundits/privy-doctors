@@ -329,7 +329,7 @@ export const consultationOrders = pgTable('consultation_orders', {
 export const patientTasks = pgTable('patient_tasks', {
 	id: serial('id').primaryKey(),
 	patientId: integer('patient_id').notNull(),
-	consultationId: integer('consultation_id').notNull(),
+	consultationId: integer('consultation_id'),
 	uid: text('uid'),
 	orderId: integer('order_id'),
 	orderUid: text('order_uid'),
@@ -341,6 +341,38 @@ export const patientTasks = pgTable('patient_tasks', {
 	storedName: text('stored_name'),
 	fileBytes: bytea('file_bytes'),
 	uploadedAt: timestamp('uploaded_at')
+});
+
+export const monitoringPlans = pgTable('monitoring_plans', {
+	id: serial('id').primaryKey(),
+	patientId: integer('patient_id').notNull(),
+	consultationId: integer('consultation_id'),
+	orderId: integer('order_id'),
+	taskId: integer('task_id'),
+	doctorId: integer('doctor_id'),
+	source: text('source').notNull().default('ordered'),
+	status: text('status').notNull().default('active'),
+	title: text('title').notNull(),
+	instructions: text('instructions'),
+	formula: jsonb('formula').notNull(),
+	startsOn: date('starts_on').notNull(),
+	endsOn: date('ends_on'),
+	createdAt: timestamp('created_at').notNull(),
+	completedAt: timestamp('completed_at'),
+	eyesOnly: boolean('eyes_only').notNull().default(false)
+});
+
+export const monitoringEntries = pgTable('monitoring_entries', {
+	id: serial('id').primaryKey(),
+	planId: integer('plan_id').notNull(),
+	patientId: integer('patient_id').notNull(),
+	recordedAt: timestamp('recorded_at').notNull(),
+	recordedDate: date('recorded_date').notNull(),
+	slotId: text('slot_id'),
+	slotLabel: text('slot_label'),
+	readings: jsonb('readings').notNull(),
+	note: text('note'),
+	createdAt: timestamp('created_at').notNull()
 });
 
 export const referrals = pgTable('referrals', {

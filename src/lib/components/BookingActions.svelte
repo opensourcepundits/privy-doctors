@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '#lib/components/Select.svelte';
 	import { dayRelation, formatLongDate, formatTime } from '#lib/format';
 
 	type Slot = { startsAt: string; label: string };
@@ -64,20 +65,18 @@
 		<input name="id" type="hidden" value={id} />
 		<label class="grid gap-1 text-sm text-[#334155]">
 			Day
-			<select class="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2" name="day" bind:value={day}>
-				{#each days as item (item.value)}
-					<option value={item.value}>{item.label}</option>
-				{/each}
-			</select>
+			<Select name="day" bind:value={day} options={days} />
 		</label>
 		<label class="grid gap-1 text-sm text-[#334155]">
 			Time
 			{#key chosen}
-				<select class="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2" name="starts_at" required disabled={!times.length}>
-					{#each times as slot (slot.startsAt)}
-						<option value={slot.startsAt}>{formatTime(slot.startsAt)}</option>
-					{/each}
-				</select>
+				<Select
+					name="starts_at"
+					required
+					disabled={!times.length}
+					placeholder={times.length ? '' : 'No open times'}
+					options={times.map((slot) => ({ value: slot.startsAt, label: formatTime(slot.startsAt) }))}
+				/>
 			{/key}
 		</label>
 		{#if !times.length}

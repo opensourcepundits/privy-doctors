@@ -7,7 +7,7 @@
 		on,
 		back
 	}: {
-		kind: 'encounter' | 'prescription' | 'report' | 'lab' | 'imaging' | 'vaccination' | 'procedure';
+		kind: 'encounter' | 'prescription' | 'report' | 'lab' | 'imaging' | 'vaccination' | 'procedure' | 'monitoring';
 		id?: number;
 		year?: string;
 		name?: string;

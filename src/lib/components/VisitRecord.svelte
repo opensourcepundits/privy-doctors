@@ -47,6 +47,7 @@
 	const medicines = $derived(record.orders.filter((order) => order.kind === 'medication'));
 	const tests = $derived(record.orders.filter((order) => order.kind === 'test'));
 	const vaccines = $derived(record.orders.filter((order) => order.kind === 'vaccine'));
+	const monitoringOrders = $derived(record.orders.filter((order) => order.kind === 'monitoring'));
 	const referralOrders = $derived(record.orders.filter((order) => order.kind === 'referral'));
 </script>
 
@@ -294,6 +295,29 @@
 						{:else if order.detail}
 							<p>{order.detail}</p>
 						{/if}
+					</li>
+				{/each}
+			</ul>
+		</article>
+	{/if}
+
+	{#if monitoringOrders.length}
+		<article class="card">
+			<div class="flex items-center justify-between gap-2">
+				<p class="kicker">Monitoring plans ordered</p>
+				<a
+					class="text-xs font-semibold text-brand hover:underline"
+					href={portal === 'patient' ? '/patient/monitoring' : `/doctor/patients/${pid}/monitoring`}
+				>
+					Open graphs
+				</a>
+			</div>
+			<ul class="mt-3 space-y-2">
+				{#each monitoringOrders as order (order.id)}
+					<li class="rounded-lg border border-line bg-[#F8FAFC] p-2.5 text-sm">
+						<p class="font-semibold">{order.title}</p>
+						{#if order.detail}<p class="text-xs text-brand">{order.detail}</p>{/if}
+						{#if order.note}<p class="mt-0.5 text-xs text-[#64748B]">{order.note}</p>{/if}
 					</li>
 				{/each}
 			</ul>

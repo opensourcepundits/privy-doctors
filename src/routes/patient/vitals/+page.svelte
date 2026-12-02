@@ -1,8 +1,10 @@
 <script lang="ts">
+	import Select from '#lib/components/Select.svelte';
 	import { formatDate, formatTime } from '#lib/format';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	let source = $state('Omron home cuff');
 	const latest = $derived(data.vitals.at(-1));
 	const maxSys = $derived(Math.max(...data.vitals.map((row) => row.systolic ?? 0)));
 </script>
@@ -55,10 +57,11 @@
 		<input class="field" name="systolic" inputmode="numeric" placeholder="Systolic" required />
 		<input class="field" name="diastolic" inputmode="numeric" placeholder="Diastolic" required />
 		<input class="field" name="heartRate" inputmode="numeric" placeholder="Heart rate" required />
-		<select class="field" name="source">
-			<option>Omron home cuff</option>
-			<option>Manual / clinic</option>
-		</select>
+		<Select
+			name="source"
+			bind:value={source}
+			options={[{ value: 'Omron home cuff', label: 'Omron home cuff' }, { value: 'Manual / clinic', label: 'Manual / clinic' }]}
+		/>
 		{#if form?.message}<p class="text-sm text-red-600">{form.message}</p>{/if}
 		<button class="btn" type="submit">Save and transmit reading</button>
 	</form>

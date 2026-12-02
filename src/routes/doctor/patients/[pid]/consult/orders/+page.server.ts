@@ -1,8 +1,9 @@
 import { redirect } from '@sveltejs/kit';
 import { medicineTags } from '#lib/doses';
 import { liveDay, restDays } from '#lib/format';
+import { readMonitoringPlanForm } from '#lib/monitoring';
 import { priorities, priorityOf } from '#lib/priority';
-import { addConsultOrder, addPrescriptionPhoto, addReferral, consultCertificate, draftConsult, finalizeConsult, giveVaccination, medicinesCatalog, orderVaccination, prescriptionPhotos, recordMedicineUse, referralDoctors, removeConsultCertificate, removeConsultOrder, removePrescriptionPhoto, saveConsultCertificate, setConsultCompletion, updateConsultMedication, vaccinationsForConsult } from '#lib/server/clinic';
+import { addConsultOrder, addPrescriptionPhoto, addReferral, consultCertificate, draftConsult, finalizeConsult, giveVaccination, medicinesCatalog, monitoringPlansForConsult, orderMonitoringPlan, orderVaccination, prescriptionPhotos, recordMedicineUse, referralDoctors, removeConsultCertificate, removeConsultOrder, removePrescriptionPhoto, saveConsultCertificate, setConsultCompletion, updateConsultMedication, vaccinationsForConsult } from '#lib/server/clinic';
 import { requireChart } from '#lib/server/guard';
 import { acceptPrescriptionPhoto, optionalImage } from '#lib/server/uploads';
 
@@ -105,14 +106,15 @@ async function context(locals: App.Locals, pid: string) {
 export async function load({ parent }) {
 	const { doctor, patient } = await parent();
 	const consult = await draftConsult(patient.id, doctor.id);
-	const [doctors, medicines, photos, certificate, vaccines] = await Promise.all([
+	const [doctors, medicines, photos, certificate, vaccines, monitoringPlans] = await Promise.all([
 		referralDoctors().then((rows) => rows.filter((item) => item.id !== doctor.id)),
 		medicinesCatalog(),
 		prescriptionPhotos(consult.id),
 		consultCertificate(consult.id),
-		vaccinationsForConsult(consult.id)
+		vaccinationsForConsult(consult.id),
+		monitoringPlansForConsult(consult.id, patient.id)
 	]);
-	return { doctor, patient, consult, doctors, medicines, photos, certificate, vaccines, today: liveDay() };
+	return { doctor, patient, consult, doctors, medicines, photos, certificate, vaccines, monitoringPlans, today: liveDay() };
 }
 
 export const actions = {
@@ -175,6 +177,15 @@ export const actions = {
 		const data = await request.formData();
 		const result = await orderVaccination(consult.id, String(data.get('name') ?? ''), String(data.get('note') ?? ''));
 		if ('error' in result) return { message: result.error, vaccine: 'order' as const };
+		return { saved: true };
+	},
+	orderMonitoring: async ({ request, params, locals }) => {
+		const { consult } = await context(locals, params.pid);
+		const data = await request.formData();
+		const parsed = readMonitoringPlanForm(data, liveDay());
+		if ('error' in parsed) return { message: parsed.error, monitoring: true };
+		const result = await orderMonitoringPlan(consult.id, parsed.value);
+		if ('error' in result) return { message: result.error, monitoring: true };
 		return { saved: true };
 	},
 	completion: async ({ request, params, locals }) => {

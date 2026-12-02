@@ -155,11 +155,11 @@
 						onblur={() => (medList = false)}
 					/>
 					{#if medList && medQuery.trim()}
-						<ul id="medicine-matches" class="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-[#E2E8F0] bg-white shadow-lg" role="listbox">
+						<ul id="medicine-matches" class="picker-menu" role="listbox">
 							{#each medMatches as med (med.name)}
-								<li class="border-t border-[#E2E8F0] first:border-t-0">
+								<li>
 									<button
-										class="block w-full px-3 py-2 text-left hover:bg-brand-wash"
+										class="picker-option picker-option-block"
 										type="button"
 										role="option"
 										aria-selected="false"

@@ -2,7 +2,7 @@ import { error, redirect } from '@sveltejs/kit';
 import { patientForUser } from '#lib/server/clinic';
 import { setEyesOnly } from '#lib/server/privacy';
 
-const kinds = new Set(['encounter', 'prescription', 'report', 'lab', 'imaging', 'vaccination', 'procedure']);
+const kinds = new Set(['encounter', 'prescription', 'report', 'lab', 'imaging', 'vaccination', 'procedure', 'monitoring']);
 
 function safeBack(value: string) {
 	if (!value.startsWith('/patient') || value.startsWith('//') || value.includes('\\') || value.includes('://')) return '/patient';
@@ -20,7 +20,7 @@ export async function POST({ locals, request }) {
 	const back = safeBack(String(data.get('back') ?? ''));
 	const procedure = { year: String(data.get('year') ?? '').trim(), name: String(data.get('name') ?? '').trim() };
 	if (kinds.has(kind) && (kind === 'procedure' || (Number.isInteger(id) && id > 0))) {
-		await setEyesOnly(patient.id, kind as 'encounter' | 'prescription' | 'report' | 'lab' | 'imaging' | 'vaccination' | 'procedure', id, on, procedure);
+		await setEyesOnly(patient.id, kind as 'encounter' | 'prescription' | 'report' | 'lab' | 'imaging' | 'vaccination' | 'procedure' | 'monitoring', id, on, procedure);
 	}
 	redirect(303, back);
 }

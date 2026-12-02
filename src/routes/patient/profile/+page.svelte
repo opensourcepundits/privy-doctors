@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { onMount } from 'svelte';
 	import { ageLabel, formatDate, formatTime, initials, liveProcedureYear } from '#lib/format';
+	import Select from '#lib/components/Select.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import type { PageProps } from './$types';
 
@@ -145,10 +146,7 @@
 						<p class="text-xs text-[#64748B]">One item on each line.</p>
 					{/if}
 				{:else if kind === 'sex'}
-					<select class="field" bind:value={draft}>
-						<option value="Female">Female</option>
-						<option value="Male">Male</option>
-					</select>
+					<Select bind:value={draft} options={[{ value: 'Female', label: 'Female' }, { value: 'Male', label: 'Male' }]} />
 				{:else}
 					<input class="field" type={kind} bind:value={draft} autocomplete="off" />
 				{/if}
@@ -242,12 +240,13 @@
 			<div class="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-end">
 				<label class="block text-sm font-semibold" for="report-consult">
 					Consultation
-					<select class="field mt-1" id="report-consult" bind:value={reportId}>
-						<option value="">Choose a consultation</option>
-						{#each consultations as visit (visit.id)}
-							<option value={String(visit.id)}>{visit.label}</option>
-						{/each}
-					</select>
+					<Select
+						class="mt-1"
+						id="report-consult"
+						placeholder="Choose a consultation"
+						bind:value={reportId}
+						options={consultations.map((visit) => ({ value: String(visit.id), label: visit.label }))}
+					/>
 				</label>
 				<a
 					class="btn {!reportId ? 'pointer-events-none opacity-50' : ''}"
