@@ -479,9 +479,6 @@ export function parseMonitoringFormula(raw: unknown): MonitoringFormula | null {
 		slots.push({ id, label, color, hint });
 		if (slots.length >= 6) break;
 	}
-	if (cadence === 'daily' && !slots.length) {
-		slots.push({ id: 'daily', label: 'Daily', color: SLOT_PALETTE[0] });
-	}
 
 	const rawMetrics = Array.isArray(obj.metrics) ? obj.metrics : [];
 	const usedKeys = new Set<string>();
@@ -588,6 +585,9 @@ export function readMonitoringPlanForm(data: FormData, today: string) {
 	}
 	const formula = parseMonitoringFormula(formulaRaw);
 	if (!formula) return { error: 'Add at least one measurement to track.' };
+	if (formula.cadence === 'daily' && formula.slots.length === 0) {
+		return { error: 'Choose at least one check-in time or situation, or switch to As needed.' };
+	}
 
 	return {
 		value: {
@@ -705,7 +705,12 @@ export function describeMonitoringPlan(
 	if (formula.cadence === 'daily') {
 		const n = formula.slots.length;
 		const slotNames = formula.slots.map((slot) => slot.label).join(', ');
-		cadenceText = n === 1 ? `Once daily (${slotNames})` : `${n}× daily (${slotNames})`;
+		cadenceText =
+			n === 0
+				? 'Daily (choose check-in times above)'
+				: n === 1
+					? `Once daily (${slotNames})`
+					: `${n}× daily (${slotNames})`;
 	} else if (formula.cadence === 'weekly') {
 		const perWeek = formula.targetPerWeek ?? 3;
 		const slotNames = formula.slots.map((slot) => slot.label).join(', ');

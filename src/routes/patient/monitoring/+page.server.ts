@@ -44,6 +44,7 @@ export const actions = {
 		const parsed = readMonitoringPlanForm(data, liveDay());
 		if ('error' in parsed) return fail(400, { message: parsed.error, monitoringBuilder: true });
 		const created = await createSelfMonitoringPlan(patient.id, parsed.value);
+		if ('error' in created) return fail(400, { message: created.error, monitoringBuilder: true });
 		redirect(303, `/patient/monitoring?plan=${created.id}&notice=${encodeURIComponent('Monitoring plan created')}`);
 	},
 	logMonitoring: async ({ request, locals }) => {

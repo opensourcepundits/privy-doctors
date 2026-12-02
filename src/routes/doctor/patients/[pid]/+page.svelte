@@ -207,7 +207,7 @@
 			{#if loaded.monitoringPlans.length}
 				<div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand-tint bg-brand-wash px-4 py-3">
 					<div>
-						<p class="kicker !text-brand">Patient monitoring</p>
+						<p class="text-xs font-semibold text-brand">Patient monitoring</p>
 						<p class="text-sm font-semibold text-ink">
 							{loaded.monitoringPlans.length} {loaded.monitoringPlans.length === 1 ? 'tracking plan' : 'tracking plans'} · {loaded.monitoringEntries.length} logged {loaded.monitoringEntries.length === 1 ? 'reading' : 'readings'}
 						</p>

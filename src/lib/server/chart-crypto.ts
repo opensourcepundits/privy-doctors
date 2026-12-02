@@ -698,7 +698,13 @@ async function writeRow(
 
 async function selectWhere(table: string, column: string, id: number, sql: ClinicSql = client) {
 	if (!/^[a-z_]+$/.test(table) || !/^[a-z_]+$/.test(column)) throw new Error('Unexpected chart table.');
-	return sql.unsafe<Record<string, unknown>[]>(`SELECT * FROM ${table} WHERE ${column} = $1`, [id]);
+	try {
+		return await sql.unsafe<Record<string, unknown>[]>(`SELECT * FROM ${table} WHERE ${column} = $1`, [id]);
+	} catch (error) {
+		const code = error && typeof error === 'object' && 'code' in error ? String((error as { code?: unknown }).code) : '';
+		if (code === '42P01' && (table === 'monitoring_plans' || table === 'monitoring_entries')) return [];
+		throw error;
+	}
 }
 
 async function ensureDek(patientId: number) {
