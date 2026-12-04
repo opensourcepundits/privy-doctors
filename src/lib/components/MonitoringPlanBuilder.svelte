@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import { enhance, type SubmitFunction } from '$app/forms';
-	import { isoDate } from '#lib/format';
+	import { isoDate, liveDay } from '#lib/format';
 	import { addDays } from '#lib/schedule';
 	import {
 		buildMedicineSchedule,
@@ -48,8 +49,9 @@
 		return { ...cloneFormula(source), slots: [] };
 	}
 	function seedState() {
+		const localToday = browser ? liveDay() : today;
 		if (initialPlan) {
-			const start = isoDate(initialPlan.starts_on) || today;
+			const start = isoDate(initialPlan.starts_on) || localToday;
 			const end = isoDate(initialPlan.ends_on);
 			return {
 				editing: true,
@@ -67,8 +69,8 @@
 			presetId: initialPreset.id,
 			title: initialPreset.defaultTitle,
 			instructions: '',
-			startsOn: today,
-			endsOn: initialPreset.defaultDays ? addDays(today, initialPreset.defaultDays - 1) : '',
+			startsOn: localToday,
+			endsOn: initialPreset.defaultDays ? addDays(localToday, initialPreset.defaultDays - 1) : '',
 			durationDays: initialPreset.defaultDays,
 			formula: blankSlotsFormula(initialPreset.formula)
 		};
@@ -87,6 +89,7 @@
 	let submitting = $state(false);
 	let localError = $state('');
 
+	const activeToday = $derived(browser ? liveDay() : today);
 	const activePreset = $derived(presetById(presetId));
 	const medicineMode = $derived(isMedicinePlan(formula));
 
@@ -96,7 +99,7 @@
 		title = preset.defaultTitle;
 		formula = preset.id === 'medicine' ? cloneFormula(preset.formula) : blankSlotsFormula(preset.formula);
 		durationDays = preset.defaultDays;
-		endsOn = preset.defaultDays ? addDays(startsOn || today, preset.defaultDays - 1) : '';
+		endsOn = preset.defaultDays ? addDays(startsOn || activeToday, preset.defaultDays - 1) : '';
 		showMetricEditor = preset.id === 'custom';
 		localError = '';
 	}
@@ -138,8 +141,18 @@
 
 	function pickDuration(days: number | null) {
 		durationDays = days;
-		const base = startsOn || today;
+		const base = startsOn || activeToday;
 		endsOn = days ? addDays(base, days - 1) : '';
+	}
+
+	function handleStartDateChange(nextStart: string) {
+		startsOn = nextStart;
+		if (!nextStart) return;
+		if (durationDays != null && durationDays > 0) {
+			endsOn = addDays(nextStart, durationDays - 1);
+		} else if (endsOn && endsOn < nextStart) {
+			endsOn = nextStart;
+		}
 	}
 
 	function setCadence(next: MonitoringCadence) {
@@ -716,7 +729,14 @@
 			<div class="mt-2 grid grid-cols-2 gap-2">
 				<label class="block text-xs font-semibold">
 					Start date
-					<input class="field mt-1 !h-10 text-sm" name="starts_on" type="date" required bind:value={startsOn} />
+					<input
+						class="field mt-1 !h-10 text-sm"
+						name="starts_on"
+						type="date"
+						required
+						value={startsOn}
+						oninput={(event) => handleStartDateChange(event.currentTarget.value)}
+					/>
 				</label>
 				<label class="block text-xs font-semibold">
 					End date <span class="font-normal text-[#64748B]">optional</span>

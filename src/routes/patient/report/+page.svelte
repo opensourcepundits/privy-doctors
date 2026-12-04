@@ -8,7 +8,7 @@
 <header class="px-4 pt-6 lg:px-0">
 	<a class="text-sm font-semibold text-brand" href="/patient">Home</a>
 	<h1 class="display mt-2 text-2xl font-bold lg:text-3xl">Report something</h1>
-	<p class="mt-1 max-w-2xl text-sm text-[#64748B]">File a symptom, blood pressure check, treatment, medicine, scan, or another event. You can attach a document and tell a physician who already has access to your record.</p>
+	<p class="mt-1 max-w-2xl text-sm text-[#64748B]">File a 3rd-party consultation, symptom, blood pressure check, treatment, medicine, scan, or another event. You can attach a document and tell a physician who already has access to your record.</p>
 </header>
 
 <section class="mx-4 max-w-xl space-y-4 py-4 lg:mx-0">
@@ -16,7 +16,7 @@
 		<div class="min-w-0 flex-1">
 			<p class="text-xs font-semibold text-brand">Ongoing treatment or tracking?</p>
 			<p class="mt-0.5 text-sm font-semibold text-ink">Following a routine like blood pressure or medicine 3× a day?</p>
-			<p class="text-xs text-muted">Set up a structured tracking task with daily check-in slots, date ranges, and stackable graphs.</p>
+			<p class="text-xs text-muted">Set up a structured tracking task with daily check-in slots, date ranges, and health trends.</p>
 		</div>
 		<a class="btn-sm shrink-0" href="/patient/tasks?new=monitoring">
 			<span class="material-symbols-outlined text-[16px]">monitoring</span>
@@ -32,7 +32,7 @@
 		submitLabel="Add to my history"
 		submitIcon="personal_injury"
 		values={{
-			kind: form?.kind ?? 'symptom',
+			kind: form?.kind ?? 'third_party_consultation',
 			title: form?.title ?? '',
 			occurredOn: form?.occurredOn ?? data.today,
 			endedOn: form?.endedOn ?? '',

@@ -237,7 +237,7 @@
 		</a>
 		<a class="btn" href="/patient/monitoring">
 			<span class="material-symbols-outlined text-lg">stacked_line_chart</span>
-			My graphs
+			Health trends
 		</a>
 		<a class="btn-line" href="/demo?from=/patient/profile">
 			<span class="material-symbols-outlined text-lg">play_circle</span>
@@ -250,12 +250,12 @@
 			<section class="mt-4 rounded-lg border border-line bg-white p-4" aria-labelledby="profile-graphs-heading">
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<div>
-						<h2 id="profile-graphs-heading" class="display text-base font-semibold text-ink">My graphs</h2>
-						<p class="text-xs text-[#64748B]">All of your monitoring plans and stackable tracking graphs.</p>
+						<h2 id="profile-graphs-heading" class="display text-base font-semibold text-ink">Health trends</h2>
+						<p class="text-xs text-[#64748B]">All of your tracking plans and health trends.</p>
 					</div>
 					<a class="btn-sm" href="/patient/monitoring">
 						<span class="material-symbols-outlined text-[16px]">stacked_line_chart</span>
-						Open all graphs
+						Open health trends
 					</a>
 				</div>
 				{#if graphs.length}

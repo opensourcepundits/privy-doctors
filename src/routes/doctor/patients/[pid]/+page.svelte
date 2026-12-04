@@ -202,7 +202,7 @@
 			<button class="btn" type="submit">Save order</button>
 		</form>
 	{:else if tab === 'tasks'}
-		<p class="mb-3 max-w-2xl text-sm text-[#64748B]">Tests, vaccinations, and monitoring plans ordered during a consultation (plus visible self-started tracking plans). Open stackable graphs to compare trends across check-ins.</p>
+		<p class="mb-3 max-w-2xl text-sm text-[#64748B]">Tests, vaccinations, and monitoring plans ordered during a consultation (plus visible self-started tracking plans). Open health trends to compare progress across check-ins.</p>
 	{/if}
 	{#await data.chart}
 		<Skeleton count={4} />
@@ -222,7 +222,7 @@
 					</div>
 					<a class="btn-sm" href="/doctor/patients/{data.patient.pid}/monitoring">
 						<span class="material-symbols-outlined text-[16px]">stacked_line_chart</span>
-						Open stackable graphs
+						View health trends
 					</a>
 				</div>
 			{/if}

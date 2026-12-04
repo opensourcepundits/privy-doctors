@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import { enhance } from '$app/forms';
-	import { formatDate, formatTime, isoDate } from '#lib/format';
+	import { formatDate, formatTime, isoDate, liveDay } from '#lib/format';
 	import {
 		buildDateWindow,
 		computeAdherence,
@@ -60,7 +61,7 @@
 	const PLOT_H = TRACK_H - PAD_T - PAD_B;
 
 	let customPlanIds = $state<number[] | null>(null);
-	let range = $state<TimeRangeKey>('14d');
+	let range = $state<TimeRangeKey>('plan');
 	let viewMode = $state<'trend' | 'slots'>('trend');
 	let selectedSlotKeys = $state<string[]>([]);
 	let highlightMissing = $state(true);
@@ -70,6 +71,7 @@
 	let hoverEntryId = $state<number | null>(null);
 	let showLog = $state(false);
 
+	const activeToday = $derived(browser ? liveDay() : today || liveDay());
 	const isEveningNow = $derived(new Date().getHours() >= 18);
 
 	const selectedPlanIds = $derived.by(() => {
@@ -174,12 +176,13 @@
 		buildDateWindow(
 			range,
 			selectedEntries.map((entry) => entryIsoDate(entry)),
-			today
+			activeToday,
+			selectedPlans
 		)
 	);
 
-	const windowStartDay = $derived(days[0] ?? today);
-	const windowEndDay = $derived(days.at(-1) ?? today);
+	const windowStartDay = $derived(days[0] ?? activeToday);
+	const windowEndDay = $derived(days.at(-1) ?? activeToday);
 	const windowStartMs = $derived(Date.parse(`${windowStartDay}T00:00:00`));
 	const windowEndMs = $derived(Date.parse(`${windowEndDay}T23:59:59`));
 	const windowSpanMs = $derived(Math.max(86_400_000, windowEndMs - windowStartMs));
@@ -197,7 +200,7 @@
 	});
 
 	function missingForPlan(plan: MonitoringPlanRecord) {
-		return findMissingSessions(plan, allWindowEntriesForPlan(plan.id), days, today, {
+		return findMissingSessions(plan, allWindowEntriesForPlan(plan.id), days, activeToday, {
 			includeToday: isEveningNow,
 			slotKeys: selectedSlotKeys
 		});
@@ -208,8 +211,8 @@
 		const endIso = isoDate(plan.ends_on);
 		if (startIso && day < startIso) return false;
 		if (endIso && day > endIso) return false;
-		if (day > today) return false;
-		if (day === today && !isEveningNow) return false;
+		if (day > activeToday) return false;
+		if (day === activeToday && !isEveningNow) return false;
 		return true;
 	}
 
@@ -400,7 +403,7 @@
 		<div class="card space-y-3">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Time range">
-					{#each [['7d', '7 days'], ['14d', '14 days'], ['30d', '30 days'], ['all', 'All']] as [key, label] (key)}
+					{#each [['plan', 'Task range'], ['7d', '7 days'], ['14d', '14 days'], ['30d', '30 days'], ['all', 'All']] as [key, label] (key)}
 						<button
 							class="rounded-md border px-2.5 py-1 text-xs font-semibold transition {range === key
 								? 'border-brand bg-brand text-white'
@@ -1131,7 +1134,7 @@
 						{:else}
 							<!-- Check-in Adherence Matrix Track aligned to exact same X-axis -->
 							{@const planAllEntries = allWindowEntriesForPlan(track.plan.id)}
-							{@const adh = computeAdherence(track.plan, planAllEntries, days, today)}
+							{@const adh = computeAdherence(track.plan, planAllEntries, days, activeToday)}
 							{@const shownSlots = selectedSlotKeys.length
 								? track.plan.formula.slots.filter((slot) => selectedSlotKeys.includes(slot.label.toLowerCase()))
 								: track.plan.formula.slots}

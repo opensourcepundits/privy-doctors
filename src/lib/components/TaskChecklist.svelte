@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import Mention from '#lib/components/Mention.svelte';
 	import MonitoringChartStack from '#lib/components/MonitoringChartStack.svelte';
@@ -68,7 +69,7 @@
 	let expandedCharts = $state<Record<number, boolean>>({});
 	let editingPlanId = $state<number | null>(null);
 
-	const activeToday = $derived(today || liveDay());
+	const activeToday = $derived(browser ? liveDay() : today || liveDay());
 
 	function remember(id: number, input: HTMLInputElement) {
 		chosen[id] = input.files?.[0]?.name ?? '';
@@ -226,7 +227,7 @@
 											{#if monitorBaseHref}
 												<a class="btn-sm" href="{monitorBaseHref}?plan={plan.id}">
 													<span class="material-symbols-outlined text-[16px]">stacked_line_chart</span>
-													Open stackable graphs
+													View health trends
 												</a>
 											{/if}
 											<button

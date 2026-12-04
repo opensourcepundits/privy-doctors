@@ -1,16 +1,18 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import AccessRequests from '#lib/components/AccessRequests.svelte';
 	import Badge from '#lib/components/Badge.svelte';
 	import DayPlan from '#lib/components/DayPlan.svelte';
 	import DoseMarks from '#lib/components/DoseMarks.svelte';
 	import Mention from '#lib/components/Mention.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
-	import { appointmentStatus, dayRelation, formatDate, formatLongDate, formatTime, initials, isoDate, liveCopy, restDays, toLive } from '#lib/format';
+	import { appointmentStatus, dayRelation, formatDate, formatLongDate, formatTime, initials, isoDate, liveCopy, liveDay, restDays, toLive } from '#lib/format';
 	import { entryIsoDate, formatDateRange, formatMedicineSchedule, isMedicinePlan } from '#lib/monitoring';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	let rxView = $state<'today' | 'list'>('today');
+	const activeToday = $derived(browser ? liveDay() : data.today);
 	const clock = (value: Date | string) => formatTime(value).replace(/\s+/g, ' ');
 	const dayParts = (value: Date | string) => {
 		const date = toLive(value);
@@ -160,7 +162,7 @@
 							{@const planRange = plan ? formatDateRange(plan.starts_on, plan.ends_on) : ''}
 							{@const medSchedule = plan && isMedicine ? formatMedicineSchedule(plan.formula.medicine) : ''}
 							{@const done = isVaccine || isMonitoring ? task.status === 'received' : Boolean(task.stored_name)}
-							{@const todayLogged = plan ? home.monitoringEntries.filter((e) => e.plan_id === plan.id && entryIsoDate(e) === data.today).length : 0}
+							{@const todayLogged = plan ? home.monitoringEntries.filter((e) => e.plan_id === plan.id && entryIsoDate(e) === activeToday).length : 0}
 							{@const todayTarget = plan?.formula.cadence === 'daily' ? plan.formula.slots.length : 0}
 							<li class="flex items-start gap-3 border-b border-line px-4 py-3 last:border-b-0">
 								<span class="material-symbols-outlined mt-0.5 text-xl {done ? 'text-emerald-700' : isMonitoring ? 'text-brand' : 'text-muted'}">
@@ -200,7 +202,7 @@
 											{#if !done}
 												<a href="/patient/tasks">{isMedicine ? 'Log dose' : 'Log reading'}</a>
 											{/if}
-											<a href="/patient/monitoring?plan={plan.id}">View graphs</a>
+											<a href="/patient/monitoring?plan={plan.id}">Health trends</a>
 										</div>
 									{:else if isVaccine}
 										{#if done}

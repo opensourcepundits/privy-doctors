@@ -5246,8 +5246,13 @@ function hydrateMonitoringPlan(row: Record<string, unknown>): MonitoringPlanReco
 		title: typeof row.title === 'string' ? row.title : '',
 		instructions: typeof row.instructions === 'string' ? row.instructions : null,
 		formula,
-		starts_on: row.starts_on as Date | string,
-		ends_on: (row.ends_on as Date | string | null) ?? null,
+		starts_on: typeof row.starts_on === 'string' ? row.starts_on.slice(0, 10) : isoDate(row.starts_on as Date | string),
+		ends_on:
+			row.ends_on == null
+				? null
+				: typeof row.ends_on === 'string'
+					? row.ends_on.slice(0, 10)
+					: isoDate(row.ends_on as Date | string) || null,
 		created_at: row.created_at as Date | string,
 		completed_at: (row.completed_at as Date | string | null) ?? null,
 		eyes_only: Boolean(row.eyes_only)
@@ -5255,12 +5260,20 @@ function hydrateMonitoringPlan(row: Record<string, unknown>): MonitoringPlanReco
 }
 
 function hydrateMonitoringEntry(row: Record<string, unknown>): MonitoringEntryRecord {
+	const recordedDate =
+		typeof row.recorded_date === 'string'
+			? row.recorded_date.slice(0, 10)
+			: isoDate(row.recorded_date as Date | string);
+	const recordedAt =
+		typeof row.recorded_at === 'string'
+			? row.recorded_at
+			: (row.recorded_at as Date | string);
 	return {
 		id: Number(row.id),
 		plan_id: Number(row.plan_id),
 		patient_id: Number(row.patient_id),
-		recorded_at: row.recorded_at as Date | string,
-		recorded_date: row.recorded_date as Date | string,
+		recorded_at: recordedAt,
+		recorded_date: recordedDate,
 		slot_id: typeof row.slot_id === 'string' ? row.slot_id : null,
 		slot_label: typeof row.slot_label === 'string' ? row.slot_label : null,
 		readings: parseMonitoringReadings(row.readings),
@@ -5276,7 +5289,10 @@ export async function monitoringPlansForPatient(
 	const forDoctor = Boolean(options?.forDoctor);
 	try {
 		const rows = await client<Record<string, unknown>[]>`
-			SELECT mp.*, d.name AS doctor_name,
+			SELECT mp.*,
+				to_char(mp.starts_on, 'YYYY-MM-DD') AS starts_on,
+				to_char(mp.ends_on, 'YYYY-MM-DD') AS ends_on,
+				d.name AS doctor_name,
 				c.uid AS consultation_uid, c.code AS consultation_code,
 				t.uid AS task_uid, o.uid AS order_uid
 			FROM monitoring_plans mp
@@ -5299,7 +5315,10 @@ export async function monitoringPlansForPatient(
 export async function monitoringPlansForConsult(consultId: number, patientId: number): Promise<MonitoringPlanRecord[]> {
 	try {
 		const rows = await client<Record<string, unknown>[]>`
-			SELECT mp.*, d.name AS doctor_name,
+			SELECT mp.*,
+				to_char(mp.starts_on, 'YYYY-MM-DD') AS starts_on,
+				to_char(mp.ends_on, 'YYYY-MM-DD') AS ends_on,
+				d.name AS doctor_name,
 				c.uid AS consultation_uid, c.code AS consultation_code,
 				t.uid AS task_uid, o.uid AS order_uid
 			FROM monitoring_plans mp
@@ -5326,12 +5345,18 @@ export async function monitoringEntriesForPatient(
 		const rows =
 			planId != null
 				? await client<Record<string, unknown>[]>`
-					SELECT * FROM monitoring_entries
+					SELECT *,
+						to_char(recorded_date, 'YYYY-MM-DD') AS recorded_date,
+						to_char(recorded_at, 'YYYY-MM-DD HH24:MI:SS') AS recorded_at
+					FROM monitoring_entries
 					WHERE patient_id = ${patientId} AND plan_id = ${planId}
 					ORDER BY recorded_at ASC, id ASC
 				`
 				: await client<Record<string, unknown>[]>`
-					SELECT * FROM monitoring_entries
+					SELECT *,
+						to_char(recorded_date, 'YYYY-MM-DD') AS recorded_date,
+						to_char(recorded_at, 'YYYY-MM-DD HH24:MI:SS') AS recorded_at
+					FROM monitoring_entries
 					WHERE patient_id = ${patientId}
 					ORDER BY recorded_at ASC, id ASC
 				`;
@@ -5476,7 +5501,11 @@ export async function createSelfMonitoringPlan(
 export async function logMonitoringEntry(patientId: number, planId: number, data: FormData) {
 	try {
 		const [rawPlan] = await client<Record<string, unknown>[]>`
-			SELECT * FROM monitoring_plans WHERE id = ${planId} AND patient_id = ${patientId}
+			SELECT *,
+				to_char(starts_on, 'YYYY-MM-DD') AS starts_on,
+				to_char(ends_on, 'YYYY-MM-DD') AS ends_on
+			FROM monitoring_plans
+			WHERE id = ${planId} AND patient_id = ${patientId}
 		`;
 		if (!rawPlan) return { error: 'Monitoring plan not found.' };
 		const plan = hydrateMonitoringPlan(await presentChart(patientId, rawPlan));
@@ -5486,6 +5515,14 @@ export async function logMonitoringEntry(patientId: number, planId: number, data
 		const parsed = readMonitoringEntryForm(data, plan.formula, date, stamp);
 		if ('error' in parsed) return { error: parsed.error };
 		const entry = parsed.value;
+		const planStart = isoDate(plan.starts_on);
+		const planEnd = isoDate(plan.ends_on);
+		if (planStart && entry.recordedDate < planStart) {
+			return { error: `Date must be on or after ${formatDate(planStart)} (the task start date).` };
+		}
+		if (planEnd && entry.recordedDate > planEnd) {
+			return { error: `Date must be on or before ${formatDate(planEnd)} (the task end date).` };
+		}
 		const sealedReadings = JSON.stringify(
 			await sealText(patientId, 'readings', JSON.stringify(entry.readings))
 		);
@@ -5645,7 +5682,10 @@ export async function syncMissedMonitoringNotifications(patientId: number, userI
 
 		const planIds = activeDaily.map((plan) => plan.id);
 		const rawEntries = await client<Record<string, unknown>[]>`
-			SELECT * FROM monitoring_entries
+			SELECT *,
+				to_char(recorded_date, 'YYYY-MM-DD') AS recorded_date,
+				to_char(recorded_at, 'YYYY-MM-DD HH24:MI:SS') AS recorded_at
+			FROM monitoring_entries
 			WHERE patient_id = ${patientId}
 			  AND plan_id = ANY(${planIds})
 			  AND recorded_date >= ${yesterday}

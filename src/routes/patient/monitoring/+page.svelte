@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import EyesOnly from '#lib/components/EyesOnly.svelte';
@@ -6,7 +7,7 @@
 	import MonitoringChartStack from '#lib/components/MonitoringChartStack.svelte';
 	import MonitoringCheckIn from '#lib/components/MonitoringCheckIn.svelte';
 	import MonitoringPlanBuilder from '#lib/components/MonitoringPlanBuilder.svelte';
-	import { formatDate } from '#lib/format';
+	import { formatDate, liveDay } from '#lib/format';
 	import { describeMonitoringPlan } from '#lib/monitoring';
 	import type { PageProps } from './$types';
 
@@ -15,6 +16,7 @@
 	let pickedCheckInPlanId = $state<number | null>(null);
 	let editingPlanId = $state<number | null>(null);
 
+	const activeToday = $derived(browser ? liveDay() : data.today);
 	const builderOpen = $derived(
 		builderOverride ?? Boolean(form && 'monitoringBuilder' in form && form.monitoringBuilder)
 	);
@@ -29,16 +31,16 @@
 		<a class="inline-flex items-center gap-1 text-sm font-semibold text-brand" href="/patient/tasks">
 			<span class="material-symbols-outlined text-base">arrow_back</span> Back to To do
 		</a>
-		<p class="kicker mt-2">Monitoring &amp; visuals</p>
-		<h1 class="display text-2xl font-bold">Stackable tracking graphs</h1>
+		<p class="kicker mt-2">Tracking &amp; progress</p>
+		<h1 class="display text-2xl font-bold">Health trends</h1>
 		<p class="mt-0.5 max-w-2xl text-sm text-muted">
-			Track treatments and monitoring plans over time. Stack metrics or multiple plans on the same timeline, or compare readings by time of day.
+			Review treatments, medicines, and monitoring plans over time. Compare metrics or multiple plans on one timeline, or by time of day.
 		</p>
 	</div>
 	{#if !data.preview}
 		<button class="btn-sm shrink-0" type="button" onclick={() => (builderOverride = !builderOpen)}>
 			<span class="material-symbols-outlined text-[16px]">{builderOpen ? 'close' : 'add_task'}</span>
-			{builderOpen ? 'Close builder' : 'New monitoring plan'}
+			{builderOpen ? 'Close builder' : 'New tracking plan'}
 		</button>
 	{/if}
 </header>
@@ -47,9 +49,9 @@
 	{#if builderOpen && !data.preview}
 		<MonitoringPlanBuilder
 			action="?/createMonitoring"
-			today={data.today}
+			today={activeToday}
 			role="patient"
-			submitLabel="Create monitoring plan"
+			submitLabel="Create tracking plan"
 			message={form && 'monitoringBuilder' in form && form.monitoringBuilder && form.message ? form.message : ''}
 			oncancel={() => (builderOverride = false)}
 			onsaved={() => (builderOverride = false)}
@@ -60,7 +62,7 @@
 		<article class="card space-y-3">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div>
-					<p class="text-xs font-semibold text-[#64748B]">Quick check-in · Today</p>
+					<p class="text-xs font-semibold text-[#64748B]">Quick check-in · Today ({formatDate(activeToday)})</p>
 					<h2 class="display text-base font-semibold text-ink">{selectedCheckInPlan.title}</h2>
 				</div>
 				{#if activePlans.length > 1}
@@ -82,7 +84,7 @@
 			<MonitoringCheckIn
 				plan={selectedCheckInPlan}
 				entries={data.entries.filter((entry) => entry.plan_id === selectedCheckInPlan.id)}
-				today={data.today}
+				today={activeToday}
 			/>
 		</article>
 	{/if}
@@ -91,7 +93,7 @@
 		<MonitoringChartStack
 			plans={data.plans}
 			entries={data.entries}
-			today={data.today}
+			today={activeToday}
 			initialPlanIds={data.initialPlanIds}
 			allowDeleteEntry={!data.preview}
 		/>
@@ -169,7 +171,7 @@
 								<div class="pt-2">
 									<MonitoringPlanBuilder
 										action="?/updateMonitoring"
-										today={data.today}
+										today={activeToday}
 										role="patient"
 										initialPlan={plan}
 										submitLabel="Save plan changes"

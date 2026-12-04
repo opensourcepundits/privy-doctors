@@ -60,15 +60,17 @@
 	let showPhysicians = $state(false);
 	const modules = $derived(reportShows(kind));
 	const locationHint = $derived(
-		kind === 'scan'
-			? 'Optional. Clinic or hospital where the scan was done.'
-			: kind === 'laboratory'
-				? 'Optional. Lab or clinic where the test was done.'
-				: kind === 'vaccination'
-					? 'Optional. Pharmacy, clinic, or hospital where it was given.'
-					: kind === 'procedure'
-						? 'Optional. Clinic or hospital where the procedure was done.'
-						: 'Optional. Clinic, hospital, or place where it happened.'
+		kind === 'third_party_consultation'
+			? 'Optional. Clinic, hospital, or doctor’s office where you were seen.'
+			: kind === 'scan'
+				? 'Optional. Clinic or hospital where the scan was done.'
+				: kind === 'laboratory'
+					? 'Optional. Lab or clinic where the test was done.'
+					: kind === 'vaccination'
+						? 'Optional. Pharmacy, clinic, or hospital where it was given.'
+						: kind === 'procedure'
+							? 'Optional. Clinic or hospital where the procedure was done.'
+							: 'Optional. Clinic, hospital, or place where it happened.'
 	);
 </script>
 
@@ -109,7 +111,20 @@
 	{:else}
 		<label class="block text-sm font-semibold" for="title">
 			Title
-			<input class="field mt-1" id="title" name="title" required maxlength="120" autocomplete="off" bind:value={title} placeholder={kind === 'scan' ? 'Chest X-ray, MRI brain' : 'Headache, big fall, nausea'} />
+			<input
+				class="field mt-1"
+				id="title"
+				name="title"
+				required
+				maxlength="120"
+				autocomplete="off"
+				bind:value={title}
+				placeholder={kind === 'third_party_consultation'
+					? 'Cardiologist follow-up, Urgent care visit'
+					: kind === 'scan'
+						? 'Chest X-ray, MRI brain'
+						: 'Headache, big fall, nausea'}
+			/>
 		</label>
 	{/if}
 	{#if modules.range}
