@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import { enhance, type SubmitFunction } from '$app/forms';
-	import { formatDate } from '#lib/format';
+	import { formatDate, isoDate, liveDay } from '#lib/format';
 	import {
 		entryIsoDate,
 		findMissingSessions,
+		formatDateRange,
 		formatEntrySummary,
 		isMedicinePlan,
 		targetLabel,
@@ -44,14 +46,31 @@
 		return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 	}
 
+	const activeToday = $derived(browser ? liveDay() : today || liveDay());
+	const planStart = $derived(isoDate(plan.starts_on));
+	const planEnd = $derived(isoDate(plan.ends_on));
+	const planRangeLabel = $derived(formatDateRange(plan.starts_on, plan.ends_on));
 	const isMedicine = $derived(isMedicinePlan(plan.formula));
 	const isEveningNow = $derived(new Date().getHours() >= 18);
-	const todayEntries = $derived(entries.filter((entry) => entryIsoDate(entry) === today));
-	const yesterday = $derived(addDays(today, -1));
+	const isBeforeStart = $derived(Boolean(planStart && activeToday < planStart));
+	const isAfterEnd = $derived(Boolean(planEnd && activeToday > planEnd));
+	const isTodayInRange = $derived(!isBeforeStart && !isAfterEnd);
+	const maxLogDate = $derived(
+		isBeforeStart
+			? planEnd || planStart
+			: planEnd && planEnd < activeToday
+				? planEnd
+				: activeToday
+	);
+	const defaultLogDate = $derived(
+		isBeforeStart ? planStart : isAfterEnd && planEnd ? planEnd : activeToday
+	);
+	const todayEntries = $derived(entries.filter((entry) => entryIsoDate(entry) === activeToday));
+	const yesterday = $derived(addDays(activeToday, -1));
 
 	const missingRecent = $derived(
 		plan.status === 'active'
-			? findMissingSessions(plan, entries, [yesterday, today], today, { includeToday: isEveningNow })
+			? findMissingSessions(plan, entries, [yesterday, activeToday], activeToday, { includeToday: isEveningNow })
 			: []
 	);
 
@@ -59,12 +78,23 @@
 		return todayEntries.filter((entry) => entry.slot_id === slotId).at(-1) ?? null;
 	}
 
+	function pillSummary(entry: MonitoringEntryRecord) {
+		if (isMedicine && typeof entry.readings.taken === 'boolean') {
+			return entry.readings.taken ? 'Taken today' : 'Skipped today';
+		}
+		return formatEntrySummary(plan.formula, entry.readings);
+	}
+
+	function isSkippedDose(entry: MonitoringEntryRecord) {
+		return isMedicine && entry.readings.taken === false;
+	}
+
 	function seedFormState(slotId: string, dateOverride?: string) {
 		formError = '';
 		justSaved = '';
 		chosenSlotId = slotId;
-		recordedDate = dateOverride || today;
-		recordedTime = dateOverride && dateOverride !== today ? '19:00' : localClockNow();
+		recordedDate = dateOverride || defaultLogDate;
+		recordedTime = dateOverride && dateOverride !== activeToday ? '19:00' : localClockNow();
 		chosenMetricKeys = plan.formula.metrics.map((metric) => metric.key);
 		scaleValues = {};
 		boolValues = {};
@@ -84,7 +114,7 @@
 	}
 
 	function openForSlot(slotId: string, dateOverride?: string) {
-		if (formOpen && chosenSlotId === slotId && recordedDate === (dateOverride || today)) {
+		if (formOpen && chosenSlotId === slotId && recordedDate === (dateOverride || defaultLogDate)) {
 			formOpen = false;
 			return;
 		}
@@ -147,37 +177,51 @@
 
 <div class="space-y-2.5">
 	{#if plan.formula.slots.length}
-		<div class="flex flex-wrap items-center gap-1.5">
-			{#each plan.formula.slots as slot (slot.id)}
-				{@const logged = entryForSlot(slot.id)}
-				{@const isOpen = formOpen && chosenSlotId === slot.id && recordedDate === today}
-				{@const missedEvening = isEveningNow && !logged && plan.status === 'active'}
-				<button
-					class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition {isOpen
-						? 'border-brand bg-brand text-white'
-						: logged
-							? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:border-emerald-400'
-							: missedEvening
-								? 'border-amber-300 bg-amber-50 text-amber-950 hover:border-amber-400'
-								: 'border-line bg-white text-ink hover:border-brand'}"
-					type="button"
-					onclick={() => openForSlot(slot.id)}
-				>
-					<span
-						class="h-2 w-2 shrink-0 rounded-full"
-						style:background={isOpen ? 'white' : logged ? '#059669' : missedEvening ? '#d97706' : slot.color}
-					></span>
-					<span>{slot.label}</span>
-					{#if logged}
-						<span class="nums font-normal opacity-80">· {formatEntrySummary(plan.formula, logged.readings)}</span>
-						<span class="material-symbols-outlined text-[15px]">check_circle</span>
-					{:else if missedEvening}
-						<span class="font-normal text-amber-800">· Not recorded</span>
-					{:else}
-						<span class="material-symbols-outlined text-[15px] opacity-60">add_circle</span>
-					{/if}
-				</button>
-			{/each}
+		<div class="space-y-1.5">
+			<p class="text-[11px] font-semibold text-[#64748B]">
+				{#if isTodayInRange}
+					Today · <span class="nums">{formatDate(activeToday)}</span>
+				{:else if isBeforeStart}
+					Scheduled to start <span class="nums">{formatDate(planStart)}</span>
+				{:else if planEnd}
+					Prescribed window ended <span class="nums">{formatDate(planEnd)}</span>
+				{/if}
+			</p>
+			<div class="flex flex-wrap items-center gap-1.5">
+				{#each plan.formula.slots as slot (slot.id)}
+					{@const logged = entryForSlot(slot.id)}
+					{@const skipped = logged ? isSkippedDose(logged) : false}
+					{@const isOpen = formOpen && chosenSlotId === slot.id && recordedDate === defaultLogDate}
+					{@const missedEvening = isTodayInRange && isEveningNow && !logged && plan.status === 'active'}
+					<button
+						class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition {isOpen
+							? 'border-brand bg-brand text-white'
+							: logged && !skipped
+								? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:border-emerald-400'
+								: logged && skipped
+									? 'border-slate-300 bg-slate-100 text-slate-700 hover:border-slate-400'
+									: missedEvening
+										? 'border-amber-300 bg-amber-50 text-amber-950 hover:border-amber-400'
+										: 'border-line bg-white text-ink hover:border-brand'}"
+						type="button"
+						onclick={() => openForSlot(slot.id)}
+					>
+						<span
+							class="h-2 w-2 shrink-0 rounded-full"
+							style:background={isOpen ? 'white' : logged && !skipped ? '#059669' : logged && skipped ? '#64748B' : missedEvening ? '#d97706' : slot.color}
+						></span>
+						<span>{slot.label}</span>
+						{#if logged}
+							<span class="nums font-normal opacity-80">· {pillSummary(logged)}</span>
+							<span class="material-symbols-outlined text-[15px]">{skipped ? 'do_not_disturb_on' : 'check_circle'}</span>
+						{:else if missedEvening}
+							<span class="font-normal text-amber-800">· Not recorded</span>
+						{:else}
+							<span class="material-symbols-outlined text-[15px] opacity-60">add_circle</span>
+						{/if}
+					</button>
+				{/each}
+			</div>
 		</div>
 	{/if}
 
@@ -201,7 +245,7 @@
 				</span>
 				{#each missingRecent as item (item.day)}
 					<span class="inline-flex flex-wrap items-center gap-1">
-						<span class="font-semibold">{item.day === today ? 'Today' : item.day === yesterday ? 'Yesterday' : formatDate(item.day)}:</span>
+						<span class="font-semibold">{item.day === activeToday ? 'Today' : item.day === yesterday ? 'Yesterday' : formatDate(item.day)}:</span>
 						{#each item.missingSlots as slot (slot.id)}
 							<button
 								class="rounded-full border border-amber-300 bg-white px-2 py-0.5 font-semibold text-amber-900 hover:bg-amber-100"
@@ -423,15 +467,28 @@
 			</div>
 
 			<!-- Split Date & Time inputs -->
-			<div class="grid grid-cols-2 gap-2">
-				<label class="block text-xs font-semibold">
-					Date
-					<input class="field mt-1 !h-10 text-sm" name="recorded_date" type="date" required max={today} bind:value={recordedDate} />
-				</label>
-				<label class="block text-xs font-semibold">
-					Time
-					<input class="field mt-1 !h-10 text-sm" name="recorded_time" type="time" required bind:value={recordedTime} />
-				</label>
+			<div class="space-y-1">
+				<div class="grid grid-cols-2 gap-2">
+					<label class="block text-xs font-semibold">
+						Date
+						<input
+							class="field mt-1 !h-10 text-sm"
+							name="recorded_date"
+							type="date"
+							required
+							min={planStart || undefined}
+							max={maxLogDate || undefined}
+							bind:value={recordedDate}
+						/>
+					</label>
+					<label class="block text-xs font-semibold">
+						Time
+						<input class="field mt-1 !h-10 text-sm" name="recorded_time" type="time" required bind:value={recordedTime} />
+					</label>
+				</div>
+				{#if planRangeLabel}
+					<p class="nums text-[11px] text-[#64748B]">Prescribed range: {planRangeLabel}</p>
+				{/if}
 			</div>
 
 			<label class="block text-xs font-semibold">

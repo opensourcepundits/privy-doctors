@@ -3,6 +3,7 @@ import { isoDate } from '#lib/format';
 const severities = ['', 'mild', 'moderate', 'severe'] as const;
 
 export const reportKinds = [
+	['third_party_consultation', 'Consultation from 3rd party'],
 	['symptom', 'Symptom'],
 	['blood_pressure', 'Blood pressure check'],
 	['treatment', 'Treatment'],
@@ -79,13 +80,14 @@ export function reportShows(kind: string | null | undefined, legacy = false) {
 		symptom: kind === 'symptom' || (legacy && !kind),
 		bp: kind === 'blood_pressure',
 		location:
+			kind === 'third_party_consultation' ||
 			kind === 'scan' ||
 			kind === 'laboratory' ||
 			kind === 'vaccination' ||
 			kind === 'procedure' ||
 			kind === 'treatment' ||
 			kind === 'other',
-		ongoing: kind !== 'blood_pressure',
+		ongoing: kind !== 'blood_pressure' && kind !== 'third_party_consultation',
 		meds: kind !== 'blood_pressure'
 	};
 }

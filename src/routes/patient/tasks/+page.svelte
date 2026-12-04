@@ -1,15 +1,17 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import { page } from '$app/state';
 	import BookingActions from '#lib/components/BookingActions.svelte';
 	import Mention from '#lib/components/Mention.svelte';
 	import MonitoringPlanBuilder from '#lib/components/MonitoringPlanBuilder.svelte';
 	import TaskChecklist from '#lib/components/TaskChecklist.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
-	import { dayRelation, formatLongDate, formatTime } from '#lib/format';
+	import { dayRelation, formatLongDate, formatTime, liveDay } from '#lib/format';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	let builderOverride = $state<boolean | null>(null);
+	const activeToday = $derived(browser ? liveDay() : data.today);
 	const builderOpen = $derived(
 		builderOverride ??
 			(Boolean(form && 'monitoringBuilder' in form && form.monitoringBuilder) ||
@@ -22,7 +24,7 @@
 		<p class="kicker">From your consultations &amp; care routines</p>
 		<h1 class="display text-2xl font-bold">To do</h1>
 		<p class="mt-1 max-w-2xl text-sm text-[#64748B]">
-			Upcoming visits, diagnostic tests, vaccinations, and daily monitoring plans live here. Log readings by situation and open stackable graphs to see trends.
+			Upcoming visits, diagnostic tests, vaccinations, and daily tracking plans live here. Log check-ins by situation and open health trends to review progress.
 		</p>
 	</div>
 	<div class="flex flex-wrap gap-2">
@@ -33,12 +35,12 @@
 				onclick={() => (builderOverride = !builderOpen)}
 			>
 				<span class="material-symbols-outlined text-[16px]">{builderOpen ? 'close' : 'add_task'}</span>
-				{builderOpen ? 'Close builder' : 'Add monitoring plan'}
+				{builderOpen ? 'Close builder' : 'Add tracking plan'}
 			</button>
 		{/if}
 		<a class="btn-sm-line" href="/patient/monitoring">
 			<span class="material-symbols-outlined text-[16px]">stacked_line_chart</span>
-			Stackable graphs
+			Health trends
 		</a>
 	</div>
 </header>
@@ -47,9 +49,9 @@
 	<section class="px-4 pt-4 lg:px-0">
 		<MonitoringPlanBuilder
 			action="?/createMonitoring"
-			today={data.today}
+			today={activeToday}
 			role="patient"
-			submitLabel="Add monitoring plan to my to-do list"
+			submitLabel="Add tracking plan to my to-do list"
 			message={form && 'monitoringBuilder' in form && form.monitoringBuilder && form.message ? form.message : ''}
 			oncancel={() => (builderOverride = false)}
 			onsaved={() => (builderOverride = false)}
@@ -94,7 +96,7 @@
 			{tasks}
 			plans={monitoring.plans}
 			entries={monitoring.entries}
-			today={data.today}
+			today={activeToday}
 			monitorBaseHref="/patient/monitoring"
 			upload
 			vaccinate={!data.preview}

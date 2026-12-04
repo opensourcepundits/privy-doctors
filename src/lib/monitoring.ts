@@ -1009,17 +1009,42 @@ export function targetLabel(metric: MonitoringMetric) {
 	return '';
 }
 
-export type TimeRangeKey = '7d' | '14d' | '30d' | 'all';
+export type TimeRangeKey = 'plan' | '7d' | '14d' | '30d' | 'all';
 
-export function buildDateWindow(range: TimeRangeKey, entryDates: string[], today: string) {
-	const endIso = today;
+export function buildDateWindow(
+	range: TimeRangeKey,
+	entryDates: string[],
+	today: string,
+	planRanges: { starts_on: Date | string; ends_on: Date | string | null }[] = []
+) {
+	const starts = planRanges.map((plan) => isoDate(plan.starts_on)).filter(Boolean).sort();
+	const ends = planRanges.map((plan) => isoDate(plan.ends_on)).filter(Boolean).sort();
+	const hasOngoing = planRanges.some((plan) => !isoDate(plan.ends_on));
+	const sortedEntries = [...entryDates].filter(Boolean).sort();
+	const earliestEntry = sortedEntries[0] ?? '';
+	const latestEntry = sortedEntries.at(-1) ?? '';
+
+	if (range === 'plan' && starts.length) {
+		const startIso = starts[0];
+		let endIso = ends.at(-1) ?? '';
+		if (!endIso || hasOngoing) {
+			const candidates = [endIso, today, latestEntry, startIso].filter(Boolean).sort();
+			endIso = candidates.at(-1) ?? today;
+		}
+		if (endIso < startIso) endIso = startIso;
+		return enumerateDays(startIso, endIso);
+	}
+
 	if (range === 'all') {
-		const sorted = [...entryDates].filter(Boolean).sort();
-		const earliest = sorted[0] && sorted[0] < endIso ? sorted[0] : addDays(endIso, -6);
+		const startCandidates = [starts[0], earliestEntry].filter(Boolean).sort();
+		const endCandidates = [ends.at(-1), latestEntry, today].filter(Boolean).sort();
+		const endIso = endCandidates.at(-1) ?? today;
+		const earliest = startCandidates[0] && startCandidates[0] <= endIso ? startCandidates[0] : addDays(endIso, -6);
 		return enumerateDays(earliest, endIso);
 	}
+
 	const span = range === '7d' ? 6 : range === '14d' ? 13 : 29;
-	return enumerateDays(addDays(endIso, -span), endIso);
+	return enumerateDays(addDays(today, -span), today);
 }
 
 export function enumerateDays(startIso: string, endIso: string) {
