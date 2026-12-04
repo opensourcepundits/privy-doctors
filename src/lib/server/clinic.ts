@@ -5229,6 +5229,8 @@ const MISSING_MONITORING_TABLES_MSG =
 function hydrateMonitoringPlan(row: Record<string, unknown>): MonitoringPlanRecord | null {
 	const formula = parseMonitoringFormula(row.formula);
 	if (!formula) return null;
+	const startsRaw = row.starts_on_iso ?? row.starts_on;
+	const endsRaw = row.ends_on_iso !== undefined ? row.ends_on_iso : row.ends_on;
 	return {
 		id: Number(row.id),
 		patient_id: Number(row.patient_id),
@@ -5246,13 +5248,13 @@ function hydrateMonitoringPlan(row: Record<string, unknown>): MonitoringPlanReco
 		title: typeof row.title === 'string' ? row.title : '',
 		instructions: typeof row.instructions === 'string' ? row.instructions : null,
 		formula,
-		starts_on: typeof row.starts_on === 'string' ? row.starts_on.slice(0, 10) : isoDate(row.starts_on as Date | string),
+		starts_on: typeof startsRaw === 'string' ? startsRaw.slice(0, 10) : isoDate(startsRaw as Date | string),
 		ends_on:
-			row.ends_on == null
+			endsRaw == null
 				? null
-				: typeof row.ends_on === 'string'
-					? row.ends_on.slice(0, 10)
-					: isoDate(row.ends_on as Date | string) || null,
+				: typeof endsRaw === 'string'
+					? endsRaw.slice(0, 10)
+					: isoDate(endsRaw as Date | string) || null,
 		created_at: row.created_at as Date | string,
 		completed_at: (row.completed_at as Date | string | null) ?? null,
 		eyes_only: Boolean(row.eyes_only)
@@ -5260,14 +5262,16 @@ function hydrateMonitoringPlan(row: Record<string, unknown>): MonitoringPlanReco
 }
 
 function hydrateMonitoringEntry(row: Record<string, unknown>): MonitoringEntryRecord {
+	const dateRaw = row.recorded_date_iso ?? row.recorded_date;
+	const atRaw = row.recorded_at_iso ?? row.recorded_at;
 	const recordedDate =
-		typeof row.recorded_date === 'string'
-			? row.recorded_date.slice(0, 10)
-			: isoDate(row.recorded_date as Date | string);
+		typeof dateRaw === 'string'
+			? dateRaw.slice(0, 10)
+			: isoDate(dateRaw as Date | string);
 	const recordedAt =
-		typeof row.recorded_at === 'string'
-			? row.recorded_at
-			: (row.recorded_at as Date | string);
+		typeof atRaw === 'string'
+			? atRaw
+			: (atRaw as Date | string);
 	return {
 		id: Number(row.id),
 		plan_id: Number(row.plan_id),
@@ -5290,8 +5294,8 @@ export async function monitoringPlansForPatient(
 	try {
 		const rows = await client<Record<string, unknown>[]>`
 			SELECT mp.*,
-				to_char(mp.starts_on, 'YYYY-MM-DD') AS starts_on,
-				to_char(mp.ends_on, 'YYYY-MM-DD') AS ends_on,
+				to_char(mp.starts_on, 'YYYY-MM-DD') AS starts_on_iso,
+				to_char(mp.ends_on, 'YYYY-MM-DD') AS ends_on_iso,
 				d.name AS doctor_name,
 				c.uid AS consultation_uid, c.code AS consultation_code,
 				t.uid AS task_uid, o.uid AS order_uid
@@ -5316,8 +5320,8 @@ export async function monitoringPlansForConsult(consultId: number, patientId: nu
 	try {
 		const rows = await client<Record<string, unknown>[]>`
 			SELECT mp.*,
-				to_char(mp.starts_on, 'YYYY-MM-DD') AS starts_on,
-				to_char(mp.ends_on, 'YYYY-MM-DD') AS ends_on,
+				to_char(mp.starts_on, 'YYYY-MM-DD') AS starts_on_iso,
+				to_char(mp.ends_on, 'YYYY-MM-DD') AS ends_on_iso,
 				d.name AS doctor_name,
 				c.uid AS consultation_uid, c.code AS consultation_code,
 				t.uid AS task_uid, o.uid AS order_uid
@@ -5346,16 +5350,16 @@ export async function monitoringEntriesForPatient(
 			planId != null
 				? await client<Record<string, unknown>[]>`
 					SELECT *,
-						to_char(recorded_date, 'YYYY-MM-DD') AS recorded_date,
-						to_char(recorded_at, 'YYYY-MM-DD HH24:MI:SS') AS recorded_at
+						to_char(recorded_date, 'YYYY-MM-DD') AS recorded_date_iso,
+						to_char(recorded_at, 'YYYY-MM-DD HH24:MI:SS') AS recorded_at_iso
 					FROM monitoring_entries
 					WHERE patient_id = ${patientId} AND plan_id = ${planId}
 					ORDER BY recorded_at ASC, id ASC
 				`
 				: await client<Record<string, unknown>[]>`
 					SELECT *,
-						to_char(recorded_date, 'YYYY-MM-DD') AS recorded_date,
-						to_char(recorded_at, 'YYYY-MM-DD HH24:MI:SS') AS recorded_at
+						to_char(recorded_date, 'YYYY-MM-DD') AS recorded_date_iso,
+						to_char(recorded_at, 'YYYY-MM-DD HH24:MI:SS') AS recorded_at_iso
 					FROM monitoring_entries
 					WHERE patient_id = ${patientId}
 					ORDER BY recorded_at ASC, id ASC
@@ -5502,8 +5506,8 @@ export async function logMonitoringEntry(patientId: number, planId: number, data
 	try {
 		const [rawPlan] = await client<Record<string, unknown>[]>`
 			SELECT *,
-				to_char(starts_on, 'YYYY-MM-DD') AS starts_on,
-				to_char(ends_on, 'YYYY-MM-DD') AS ends_on
+				to_char(starts_on, 'YYYY-MM-DD') AS starts_on_iso,
+				to_char(ends_on, 'YYYY-MM-DD') AS ends_on_iso
 			FROM monitoring_plans
 			WHERE id = ${planId} AND patient_id = ${patientId}
 		`;
@@ -5683,8 +5687,8 @@ export async function syncMissedMonitoringNotifications(patientId: number, userI
 		const planIds = activeDaily.map((plan) => plan.id);
 		const rawEntries = await client<Record<string, unknown>[]>`
 			SELECT *,
-				to_char(recorded_date, 'YYYY-MM-DD') AS recorded_date,
-				to_char(recorded_at, 'YYYY-MM-DD HH24:MI:SS') AS recorded_at
+				to_char(recorded_date, 'YYYY-MM-DD') AS recorded_date_iso,
+				to_char(recorded_at, 'YYYY-MM-DD HH24:MI:SS') AS recorded_at_iso
 			FROM monitoring_entries
 			WHERE patient_id = ${patientId}
 			  AND plan_id = ANY(${planIds})
