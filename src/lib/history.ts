@@ -4,6 +4,7 @@ import {
 	describeMonitoringPlan,
 	entryIsoDate,
 	formatEntrySummary,
+	isMedicinePlan,
 	type MonitoringEntryRecord,
 	type MonitoringPlanRecord
 } from '#lib/monitoring';
@@ -28,7 +29,7 @@ export type TimelineEvent = {
 	log?: string[];
 	files?: { href: string; name: string; image: boolean }[];
 	privacy?: {
-		kind: 'encounter' | 'report' | 'lab' | 'imaging' | 'vaccination' | 'procedure' | 'monitoring';
+		kind: 'encounter' | 'prescription' | 'report' | 'lab' | 'imaging' | 'vaccination' | 'procedure' | 'monitoring';
 		id?: number;
 		year?: string;
 		name?: string;
@@ -171,6 +172,24 @@ type TimelineVital = {
 	note: string | null;
 };
 
+type TimelinePrescription = {
+	id: number;
+	code: string;
+	prescriber: string;
+	ordered_at: Date | string;
+	status: string;
+	eyes_only?: unknown;
+	items?: {
+		id: number;
+		name: string;
+		strength?: string | null;
+		form?: string | null;
+		schedule_detail?: string | null;
+		sig?: string | null;
+		notes?: { id: number; body: string; created_at: Date | string }[];
+	}[];
+};
+
 export type HistorySource = {
 	encounters: Encounter[];
 	reports: Report[];
@@ -182,17 +201,30 @@ export type HistorySource = {
 	monitoringPlans?: MonitoringPlanRecord[];
 	monitoringEntries?: MonitoringEntryRecord[];
 	vitals?: TimelineVital[];
+	prescriptions?: TimelinePrescription[];
 };
 
 export type HistorySlice = 'all' | 'consultations' | 'reports' | 'tasks' | 'diagnostics' | 'images' | 'procedures' | 'vaccinations';
 
-const parts: Record<
-	HistorySlice,
-	Array<'consultations' | 'reports' | 'tasks' | 'monitoring' | 'vitals' | 'diagnostics' | 'images' | 'procedures' | 'vaccinations'>
-> = {
-	all: ['consultations', 'reports', 'tasks', 'monitoring', 'vitals', 'diagnostics', 'images', 'procedures', 'vaccinations'],
+type HistoryPart =
+	| 'consultations'
+	| 'reports'
+	| 'self_prescriptions'
+	| 'self_monitoring'
+	| 'self_vaccinations'
+	| 'self_images'
+	| 'tasks'
+	| 'monitoring'
+	| 'vitals'
+	| 'diagnostics'
+	| 'images'
+	| 'procedures'
+	| 'vaccinations';
+
+const parts: Record<HistorySlice, Array<HistoryPart>> = {
+	all: ['consultations', 'reports', 'self_prescriptions', 'tasks', 'monitoring', 'vitals', 'diagnostics', 'images', 'procedures', 'vaccinations'],
 	consultations: ['consultations'],
-	reports: ['reports', 'vitals'],
+	reports: ['reports', 'vitals', 'self_monitoring', 'self_vaccinations', 'self_images', 'self_prescriptions'],
 	tasks: ['tasks', 'monitoring'],
 	diagnostics: ['diagnostics'],
 	images: ['images'],
@@ -235,6 +267,8 @@ export function historyEvents(
 		tasks?: () => string;
 		monitoring?: (planId: number) => string;
 		vitals?: () => string;
+		prescriptions?: (id: number) => string;
+		medications?: () => string;
 		privacy?: boolean;
 	}
 ) {
@@ -309,8 +343,10 @@ export function historyEvents(
 			});
 		}
 	}
-	if (include.has('images')) {
+	if (include.has('images') || include.has('self_images')) {
+		const onlySelfImages = !include.has('images');
 		for (const study of source.imaging ?? []) {
+			if (onlySelfImages && !study.added_by) continue;
 			const when = study.performed_on ? stamped(study.performed_on) : { at: 0, day: 'Pending', year: '' };
 			items.push({
 				...when,
@@ -327,15 +363,17 @@ export function historyEvents(
 			});
 		}
 	}
-	if (include.has('vaccinations')) {
+	if (include.has('vaccinations') || include.has('self_vaccinations')) {
+		const onlySelfVaxx = !include.has('vaccinations');
 		for (const shot of source.vaccinations ?? []) {
+			if (onlySelfVaxx && shot.source !== 'self') continue;
 			const when = vaccineWhen(shot.given_on);
 			const sourceLabel = shot.source === 'given' ? 'Given in clinic' : shot.source === 'self' ? 'Added by the patient' : shot.source === 'ordered' ? 'Ordered, then recorded' : 'Recorded';
 			const clinician = [shot.doctor_name, shot.credentials].filter(Boolean).join(', ');
 			items.push({
 				...when,
 				at: when.at + shot.id,
-				kind: 'Vaccination',
+				kind: shot.source === 'self' ? 'Self-reported · Vaccination' : 'Vaccination',
 				tone: 'bg-teal-600',
 				title: shot.name,
 				meta: [sourceLabel, clinician].filter(Boolean).join(' · '),
@@ -380,26 +418,39 @@ export function historyEvents(
 			});
 		}
 	}
-	if (include.has('monitoring')) {
+	if (include.has('monitoring') || include.has('self_monitoring')) {
+		const onlySelfPlans = !include.has('monitoring');
 		const plans = source.monitoringPlans ?? [];
 		const entries = source.monitoringEntries ?? [];
 		const planMap = new Map(plans.map((plan) => [plan.id, plan]));
 
 		for (const plan of plans) {
+			if (onlySelfPlans && plan.source !== 'self') continue;
 			const planEntries = entries.filter((entry) => entry.plan_id === plan.id);
 			const when = stamped(plan.starts_on || plan.created_at);
 			const statusLabel =
 				plan.status === 'completed' ? 'Completed' : plan.status === 'paused' ? 'Paused' : 'Active';
+			const isMedicine = isMedicinePlan(plan.formula);
+			const unitLabel = isMedicine
+				? planEntries.length === 1 ? 'dose' : 'doses'
+				: planEntries.length === 1 ? 'reading' : 'readings';
 			items.push({
 				...when,
 				at: when.at + plan.id,
-				kind: plan.source === 'self' ? 'Self-tracked task' : 'Task · Monitoring',
+				kind:
+					plan.source === 'self'
+						? isMedicine
+							? 'Self-tracked · Medicine'
+							: 'Self-tracked task'
+						: isMedicine
+							? 'Task · Medicine'
+							: 'Task · Monitoring',
 				tone: 'bg-indigo-600',
 				title: plan.title,
 				meta: [
 					statusLabel,
 					plan.doctor_name,
-					`${planEntries.length} ${planEntries.length === 1 ? 'reading' : 'readings'} logged`
+					`${planEntries.length} ${unitLabel} logged`
 				]
 					.filter(Boolean)
 					.join(' · '),
@@ -430,6 +481,7 @@ export function historyEvents(
 		for (const group of dailyGroups.values()) {
 			const latestEntry = group.entries.at(-1)!;
 			const when = stamped(latestEntry.recorded_at || group.day);
+			const isMedicine = isMedicinePlan(group.plan.formula);
 			const slotNames = [
 				...new Set(
 					group.entries.map((entry) => {
@@ -440,16 +492,19 @@ export function historyEvents(
 			];
 			const readingLines = group.entries.map((entry) => {
 				const slot = group.plan.formula.slots.find((s) => s.id === entry.slot_id);
-				const label = slot?.label ?? entry.slot_label ?? 'Reading';
+				const label = slot?.label ?? entry.slot_label ?? (isMedicine ? 'Dose' : 'Reading');
 				return `${label}: ${formatEntrySummary(group.plan.formula, entry.readings)}`;
 			});
 			const notes = group.entries.map((entry) => entry.note?.trim()).filter(Boolean);
+			const unitLabel = isMedicine
+				? group.entries.length === 1 ? 'dose' : 'doses'
+				: group.entries.length === 1 ? 'reading' : 'readings';
 			items.push({
 				...when,
 				at: when.at + latestEntry.id,
-				kind: 'Self-logged · Monitoring',
+				kind: isMedicine ? 'Self-logged · Medicine' : 'Self-logged · Monitoring',
 				tone: 'bg-teal-600',
-				title: `${group.plan.title} (${group.entries.length} ${group.entries.length === 1 ? 'reading' : 'readings'})`,
+				title: `${group.plan.title} (${group.entries.length} ${unitLabel})`,
 				meta: slotNames.join(' · '),
 				body: readingLines.join(' · '),
 				note: notes.join(' · '),
@@ -465,24 +520,70 @@ export function historyEvents(
 		);
 		for (const vital of source.vitals ?? []) {
 			const sourceNorm = String(vital.source ?? '').trim().toLowerCase();
-			if (sourceNorm && planTitles.has(sourceNorm)) continue;
+			if (sourceNorm && (planTitles.has(sourceNorm) || sourceNorm.startsWith('self-report:'))) continue;
 			const when = stamped(vital.recorded_at);
 			const bp = vital.systolic != null && vital.diastolic != null ? `${vital.systolic}/${vital.diastolic} mmHg` : '';
 			const hr = vital.heart_rate != null ? `${vital.heart_rate} bpm` : '';
 			if (!bp && !hr) continue;
+			const displaySource =
+				sourceNorm && sourceNorm !== 'self-reported' && sourceNorm !== 'patient portal'
+					? vital.source
+					: '';
 			items.push({
 				...when,
 				at: when.at + vital.id,
 				kind: 'Self-logged · Vitals',
 				tone: 'bg-cyan-700',
 				title: bp ? `Blood pressure ${bp}` : `Heart rate ${hr}`,
-				meta: [bp && hr ? `Heart rate ${hr}` : '', vital.source].filter(Boolean).join(' · '),
+				meta: [bp && hr ? `Heart rate ${hr}` : '', displaySource].filter(Boolean).join(' · '),
 				body: vital.note ?? '',
 				note: '',
 				href: links.vitals ? links.vitals() : '',
 				link: links.vitals ? 'Open vitals' : '',
 				image: ''
 			});
+		}
+	}
+	if (include.has('self_prescriptions')) {
+		for (const order of source.prescriptions ?? []) {
+			const isSelfOtc = order.code === 'OTC-SELF' || order.prescriber === 'Self-reported';
+			if (isSelfOtc) {
+				const when = stamped(order.ordered_at);
+				for (const item of order.items ?? []) {
+					items.push({
+						...when,
+						at: when.at + item.id,
+						kind: 'Self-reported · Supplement',
+						tone: 'bg-rose-600',
+						title: item.name,
+						meta: [item.strength || item.schedule_detail || 'Over-the-counter supplement', item.form === 'OTC' ? 'OTC' : ''].filter(Boolean).join(' · '),
+						body: item.sig && item.sig !== item.strength ? item.sig : '',
+						note: '',
+						href: links.medications ? links.medications() : links.prescriptions ? links.prescriptions(order.id) : '',
+						link: links.medications ? 'Open medicines' : links.prescriptions ? 'Open prescription' : '',
+						image: '',
+						privacy: links.privacy ? { kind: 'prescription', id: order.id, on: eyesOn(order.eyes_only) } : undefined
+					});
+				}
+			}
+			for (const item of order.items ?? []) {
+				for (const note of item.notes ?? []) {
+					const when = stamped(note.created_at);
+					items.push({
+						...when,
+						at: when.at + note.id,
+						kind: 'Self-reported · Medicine note',
+						tone: 'bg-rose-600',
+						title: item.name,
+						meta: [order.prescriber, order.code].filter(Boolean).join(' · '),
+						body: note.body,
+						note: '',
+						href: links.prescriptions ? links.prescriptions(order.id) : '',
+						link: links.prescriptions ? 'Open prescription' : '',
+						image: ''
+					});
+				}
+			}
 		}
 	}
 	if (include.has('procedures')) {

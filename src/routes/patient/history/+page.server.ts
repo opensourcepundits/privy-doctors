@@ -5,6 +5,7 @@ import {
 	labsFor,
 	monitoringEntriesForPatient,
 	monitoringPlansForPatient,
+	prescriptionsFor,
 	selfReportsFor,
 	tasksForPatient,
 	vaccinationsForPatient,
@@ -19,7 +20,7 @@ async function historyFor(locals: App.Locals) {
 	if (!locals.user) return null;
 	const patient = await actingPatient(locals.user);
 	if (!patient) return null;
-	const [encounters, imaging, labs, reports, vaccinations, tasks, monitoringPlans, monitoringEntries, vitals] =
+	const [encounters, imaging, labs, reports, vaccinations, tasks, monitoringPlans, monitoringEntries, vitals, prescriptions] =
 		await Promise.all([
 			encountersFor(patient.id),
 			imagingFor(patient.id),
@@ -29,7 +30,8 @@ async function historyFor(locals: App.Locals) {
 			tasksForPatient(patient.id),
 			monitoringPlansForPatient(patient.id),
 			monitoringEntriesForPatient(patient.id),
-			vitalsFor(patient.id)
+			vitalsFor(patient.id),
+			prescriptionsFor(patient.id)
 		]);
-	return { encounters, imaging, labs, reports, vaccinations, tasks, monitoringPlans, monitoringEntries, vitals };
+	return { encounters, imaging, labs, reports, vaccinations, tasks, monitoringPlans, monitoringEntries, vitals, prescriptions };
 }

@@ -52,7 +52,8 @@
 						tasks: record.tasks,
 						monitoringPlans: record.monitoringPlans,
 						monitoringEntries: record.monitoringEntries,
-						vitals: record.vitals
+						vitals: record.vitals,
+						prescriptions: record.prescriptions
 					},
 					view as HistorySlice,
 					{
@@ -66,6 +67,8 @@
 						tasks: () => '/patient/tasks',
 						monitoring: (planId) => `/patient/monitoring?plan=${planId}`,
 						vitals: () => '/patient/vitals',
+						prescriptions: () => '/patient/prescriptions',
+						medications: () => '/patient/medications',
 						privacy: true
 					}
 				)}

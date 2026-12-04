@@ -4,11 +4,12 @@
 	import SelfReportForm from '#lib/components/SelfReportForm.svelte';
 	import { eyesOn } from '#lib/eyes';
 	import { isoDate } from '#lib/format';
-	import { parseMeds } from '#lib/report-form';
+	import { parseBpReportTitle, parseMeds } from '#lib/report-form';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	const report = $derived(data.report);
+	const parsedBp = $derived(report.kind === 'blood_pressure' ? parseBpReportTitle(report.title) : { systolic: '', diastolic: '', heartRate: '' });
 </script>
 
 {#if !data.preview}
@@ -49,7 +50,10 @@
 					severity: form?.severity ?? report.severity ?? '',
 					meds: form?.meds ?? parseMeds(report.meds_taken),
 					detail: form?.detail ?? report.detail ?? '',
-					ongoing: form?.ongoing ?? report.ongoing
+					ongoing: form?.ongoing ?? report.ongoing,
+					systolic: form?.systolic ?? parsedBp.systolic,
+					diastolic: form?.diastolic ?? parsedBp.diastolic,
+					heartRate: form?.heartRate ?? parsedBp.heartRate
 				}}
 			/>
 		{/key}

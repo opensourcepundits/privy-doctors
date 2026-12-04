@@ -32,12 +32,20 @@ export type MonitoringMetric = {
 	noLabel?: string;
 };
 
+export type MonitoringMedicineMeta = {
+	dose?: string;
+	frequency?: string;
+	mealTiming?: string;
+	schedule?: string;
+};
+
 export type MonitoringFormula = {
 	templateId: string;
 	cadence: MonitoringCadence;
 	targetPerWeek?: number;
 	slots: MonitoringSlot[];
 	metrics: MonitoringMetric[];
+	medicine?: MonitoringMedicineMeta;
 };
 
 export type BpReading = { sys: number; dia: number };
@@ -105,6 +113,7 @@ export const SLOT_SHAPES = ['circle', 'diamond', 'square', 'triangle', 'ring', '
 
 export const SUGGESTED_SLOTS = [
 	{ id: 'morning', label: 'Morning', hint: 'Before breakfast or resting' },
+	{ id: 'midday', label: 'Midday', hint: 'Middle of the day' },
 	{ id: 'after_exercise', label: 'After exercise', hint: 'After cooldown' },
 	{ id: 'evening', label: 'Evening', hint: 'Before dinner or bed' },
 	{ id: 'fasting', label: 'Fasting', hint: 'Before first meal' },
@@ -115,7 +124,51 @@ export const SUGGESTED_SLOTS = [
 	{ id: 'daily_session', label: 'Daily session', hint: 'Once per day' }
 ] as const;
 
+export const MEDICINE_FREQUENCY_OPTIONS = [
+	{
+		label: 'Once a day',
+		slots: [{ id: 'morning', label: 'Morning', hint: 'Daily dose' }]
+	},
+	{
+		label: 'Twice a day',
+		slots: [
+			{ id: 'morning', label: 'Morning', hint: 'First dose' },
+			{ id: 'evening', label: 'Evening', hint: 'Second dose' }
+		]
+	},
+	{
+		label: '3 times a day',
+		slots: [
+			{ id: 'morning', label: 'Morning', hint: 'Morning dose' },
+			{ id: 'midday', label: 'Midday', hint: 'Midday dose' },
+			{ id: 'evening', label: 'Evening', hint: 'Evening dose' }
+		]
+	},
+	{
+		label: '4 times a day',
+		slots: [
+			{ id: 'morning', label: 'Morning', hint: '1st dose' },
+			{ id: 'midday', label: 'Midday', hint: '2nd dose' },
+			{ id: 'afternoon', label: 'Afternoon', hint: '3rd dose' },
+			{ id: 'evening', label: 'Evening', hint: '4th dose' }
+		]
+	},
+	{
+		label: 'At bedtime',
+		slots: [{ id: 'bedtime', label: 'Bedtime', hint: 'Before sleep' }]
+	}
+] as const;
+
+export const MEDICINE_MEAL_OPTIONS = [
+	'Before food',
+	'After food',
+	'With food',
+	'Without food',
+	'With or without food'
+] as const;
+
 export const DURATION_PRESETS = [
+	{ label: '5 days', days: 5 },
 	{ label: '7 days', days: 7 },
 	{ label: '14 days', days: 14 },
 	{ label: '30 days', days: 30 },
@@ -176,6 +229,39 @@ export const MONITORING_PRESETS: MonitoringPreset[] = [
 					targetMax: 100
 				}
 			]
+		}
+	},
+	{
+		id: 'medicine',
+		name: 'Medicine schedule',
+		short: 'Medicine',
+		icon: 'medication',
+		defaultTitle: '',
+		defaultInstructions: 'e.g. Take with a glass of water, 30 minutes before eating.',
+		defaultDays: 7,
+		formula: {
+			templateId: 'medicine',
+			cadence: 'daily',
+			slots: [
+				{ id: 'morning', label: 'Morning', color: SLOT_PALETTE[0], hint: 'Morning dose' },
+				{ id: 'midday', label: 'Midday', color: SLOT_PALETTE[1], hint: 'Midday dose' },
+				{ id: 'evening', label: 'Evening', color: SLOT_PALETTE[2], hint: 'Evening dose' }
+			],
+			metrics: [
+				{
+					key: 'taken',
+					label: 'Dose taken',
+					kind: 'boolean',
+					yesLabel: 'Taken',
+					noLabel: 'Skipped'
+				}
+			],
+			medicine: {
+				dose: '1 tab',
+				frequency: '3 times a day',
+				mealTiming: 'Before food',
+				schedule: '1 tab 3 times a day before food'
+			}
 		}
 	},
 	{
@@ -430,13 +516,59 @@ export function presetById(id: string) {
 	return MONITORING_PRESETS.find((item) => item.id === id) ?? MONITORING_PRESETS[0];
 }
 
+export function isMedicinePlan(formula: Pick<MonitoringFormula, 'templateId'> | null | undefined) {
+	return formula?.templateId === 'medicine';
+}
+
+export function buildMedicineSchedule(medicine: MonitoringMedicineMeta | null | undefined) {
+	if (!medicine) return '';
+	const parts = [
+		medicine.dose?.trim(),
+		medicine.frequency?.trim()?.toLowerCase(),
+		medicine.mealTiming?.trim()?.toLowerCase()
+	].filter(Boolean);
+	return parts.join(' ');
+}
+
+export function formatMedicineSchedule(medicine: MonitoringMedicineMeta | null | undefined) {
+	if (!medicine) return '';
+	const explicit = medicine.schedule?.trim();
+	if (explicit) return explicit;
+	return buildMedicineSchedule(medicine);
+}
+
+export function formatDateRange(startsOn?: Date | string | null, endsOn?: Date | string | null) {
+	const start = isoDate(startsOn);
+	const end = isoDate(endsOn);
+	if (start && end) {
+		if (start === end) return formatDate(start);
+		return `${formatDate(start)} – ${formatDate(end)}`;
+	}
+	if (start) return `From ${formatDate(start)} · Ongoing`;
+	if (end) return `Until ${formatDate(end)}`;
+	return '';
+}
+
+export function monitoringPlanActiveOn(
+	plan: Pick<MonitoringPlanRecord, 'status' | 'starts_on' | 'ends_on'>,
+	day: string
+) {
+	if (plan.status !== 'active') return false;
+	const start = isoDate(plan.starts_on);
+	const end = isoDate(plan.ends_on);
+	if (start && start > day) return false;
+	if (end && end < day) return false;
+	return true;
+}
+
 export function cloneFormula(formula: MonitoringFormula): MonitoringFormula {
 	return {
 		templateId: formula.templateId,
 		cadence: formula.cadence,
 		targetPerWeek: formula.targetPerWeek,
 		slots: formula.slots.map((slot) => ({ ...slot })),
-		metrics: formula.metrics.map((metric) => ({ ...metric }))
+		metrics: formula.metrics.map((metric) => ({ ...metric })),
+		...(formula.medicine ? { medicine: { ...formula.medicine } } : {})
 	};
 }
 
@@ -534,7 +666,24 @@ export function parseMonitoringFormula(raw: unknown): MonitoringFormula | null {
 			? Math.max(1, Math.min(7, Math.round(targetPerWeekRaw ?? 3)))
 			: undefined;
 
-	return { templateId, cadence, targetPerWeek, slots, metrics };
+	let medicine: MonitoringMedicineMeta | undefined;
+	if (obj.medicine && typeof obj.medicine === 'object' && !Array.isArray(obj.medicine)) {
+		const rawMed = obj.medicine as Record<string, unknown>;
+		const dose = typeof rawMed.dose === 'string' ? rawMed.dose.trim().slice(0, 60) : '';
+		const frequency = typeof rawMed.frequency === 'string' ? rawMed.frequency.trim().slice(0, 60) : '';
+		const mealTiming = typeof rawMed.mealTiming === 'string' ? rawMed.mealTiming.trim().slice(0, 60) : '';
+		const schedule = typeof rawMed.schedule === 'string' ? rawMed.schedule.trim().slice(0, 160) : '';
+		if (dose || frequency || mealTiming || schedule) {
+			medicine = {
+				...(dose ? { dose } : {}),
+				...(frequency ? { frequency } : {}),
+				...(mealTiming ? { mealTiming } : {}),
+				...(schedule ? { schedule } : {})
+			};
+		}
+	}
+
+	return { templateId, cadence, targetPerWeek, slots, metrics, ...(medicine ? { medicine } : {}) };
 }
 
 export function isBpReading(value: unknown): value is BpReading {
@@ -714,6 +863,33 @@ export function describeMonitoringPlan(
 	startsOn?: Date | string | null,
 	endsOn?: Date | string | null
 ) {
+	let durationText = 'Ongoing';
+	const start = isoDate(startsOn);
+	const end = isoDate(endsOn);
+	if (start && end && end >= start) {
+		const ms = Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`);
+		const days = Math.round(ms / 86_400_000) + 1;
+		durationText = `${formatDate(start)} – ${formatDate(end)} (${days} ${days === 1 ? 'day' : 'days'})`;
+	} else if (start) {
+		durationText = `From ${formatDate(start)} · Ongoing`;
+	} else if (end) {
+		durationText = `Until ${formatDate(end)}`;
+	}
+
+	if (isMedicinePlan(formula)) {
+		const medSchedule = formatMedicineSchedule(formula.medicine);
+		const slotNames = formula.slots.map((slot) => slot.label).join(', ');
+		const fallbackCadence =
+			formula.cadence === 'daily' && formula.slots.length
+				? `${formula.slots.length}× daily (${slotNames})`
+				: formula.cadence === 'weekly'
+					? `${formula.targetPerWeek ?? 3}× weekly`
+					: 'As needed';
+		return [medSchedule || fallbackCadence, slotNames && medSchedule ? slotNames : '', durationText]
+			.filter(Boolean)
+			.join(' · ');
+	}
+
 	const metricNames = formula.metrics
 		.map((metric) => (metric.unit ? `${metric.label} (${metric.unit})` : metric.label))
 		.join(' & ');
@@ -734,17 +910,6 @@ export function describeMonitoringPlan(
 		cadenceText = slotNames ? `${perWeek}× weekly (${slotNames})` : `${perWeek}× weekly`;
 	} else if (formula.slots.length) {
 		cadenceText = `As needed (${formula.slots.map((slot) => slot.label).join(', ')})`;
-	}
-
-	let durationText = 'Ongoing';
-	const start = isoDate(startsOn);
-	const end = isoDate(endsOn);
-	if (start && end && end >= start) {
-		const ms = Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`);
-		const days = Math.round(ms / 86_400_000) + 1;
-		durationText = `${days} ${days === 1 ? 'day' : 'days'} (until ${formatDate(end)})`;
-	} else if (end) {
-		durationText = `Until ${formatDate(end)}`;
 	}
 
 	return [metricNames, cadenceText, durationText].filter(Boolean).join(' · ');

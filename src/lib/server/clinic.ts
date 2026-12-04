@@ -2224,9 +2224,48 @@ export async function selfReportById(patientId: number, id: number) {
 	return rows.find((row) => row.id === id) ?? null;
 }
 
+async function syncSelfReportVital(
+	patientId: number,
+	reportId: number,
+	occurredOn: string,
+	bp: { systolic: number; diastolic: number; heartRate: number | null } | null | undefined,
+	detail: string
+) {
+	const sourceTag = `self-report:${reportId}`;
+	if (!bp) {
+		await client`DELETE FROM vitals WHERE patient_id = ${patientId} AND source = ${sourceTag}`;
+		return;
+	}
+	const { date, stamp } = nowLocal();
+	const recordedAt = occurredOn === date ? stamp : `${occurredOn} 12:00:00`;
+	const [existing] = await client<{ id: number }[]>`
+		SELECT id FROM vitals WHERE patient_id = ${patientId} AND source = ${sourceTag} LIMIT 1
+	`;
+	const sealedSys = await sealText(patientId, 'systolic', String(bp.systolic));
+	const sealedDia = await sealText(patientId, 'diastolic', String(bp.diastolic));
+	const sealedHr = bp.heartRate != null ? await sealText(patientId, 'heart_rate', String(bp.heartRate)) : null;
+	const sealedNote = await sealText(patientId, 'note', detail || 'Logged via self report');
+	if (existing) {
+		await client`
+			UPDATE vitals
+			SET recorded_at = ${recordedAt},
+				systolic = ${sealedSys},
+				diastolic = ${sealedDia},
+				heart_rate = ${sealedHr},
+				note = ${sealedNote}
+			WHERE id = ${existing.id} AND patient_id = ${patientId}
+		`;
+		return;
+	}
+	await client`
+		INSERT INTO vitals (patient_id, recorded_at, systolic, diastolic, heart_rate, source, note)
+		VALUES (${patientId}, ${recordedAt}, ${sealedSys}, ${sealedDia}, ${sealedHr}, ${sourceTag}, ${sealedNote})
+	`;
+}
+
 export async function addSelfReport(
 	patientId: number,
-		input: {
+	input: {
 		kind?: string;
 		title: string;
 		occurredOn: string;
@@ -2238,6 +2277,7 @@ export async function addSelfReport(
 		meds: string;
 		ongoing: boolean;
 		addedBy?: number | null;
+		bp?: { systolic: number; diastolic: number; heartRate: number | null } | null;
 	}
 ) {
 	const [row] = await client<{ id: number }[]>`
@@ -2255,6 +2295,9 @@ export async function addSelfReport(
 		)
 		RETURNING id
 	`;
+	if (input.kind === 'blood_pressure' && input.bp) {
+		await syncSelfReportVital(patientId, row.id, input.occurredOn, input.bp, input.detail);
+	}
 	return row.id;
 }
 
@@ -2344,6 +2387,7 @@ export async function updateSelfReport(
 		severity: string;
 		meds: string;
 		ongoing: boolean;
+		bp?: { systolic: number; diastolic: number; heartRate: number | null } | null;
 	}
 ) {
 	const current = await selfReportById(patientId, id);
@@ -2395,6 +2439,13 @@ export async function updateSelfReport(
 		INSERT INTO self_report_edits (report_id, changed_at, changes)
 		VALUES (${id}, ${nowLocal().stamp}, ${JSON.stringify(await sealText(patientId, 'changes', JSON.stringify(changes)))}::jsonb)
 	`;
+	await syncSelfReportVital(
+		patientId,
+		id,
+		input.occurredOn,
+		input.kind === 'blood_pressure' ? input.bp : null,
+		input.detail
+	);
 	return { saved: true as const };
 }
 

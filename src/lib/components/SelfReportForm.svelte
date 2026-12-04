@@ -37,6 +37,9 @@
 			severity: values.severity,
 			detail: values.detail,
 			ongoing: values.ongoing,
+			systolic: values.systolic ?? '',
+			diastolic: values.diastolic ?? '',
+			heartRate: values.heartRate ?? '',
 			meds: values.meds.map((med: MedEntry) => ({ name: med.name, dose: med.dose }))
 		};
 	}
@@ -49,10 +52,24 @@
 	let ongoing = $state(draft.ongoing);
 	let duration = $state(draft.duration);
 	let severity = $state(draft.severity);
+	let systolic = $state(draft.systolic);
+	let diastolic = $state(draft.diastolic);
+	let heartRate = $state(draft.heartRate);
 	let detail = $state(draft.detail);
 	let cards = $state(draft.meds.map((med: MedEntry, index: number) => ({ id: index + 1, name: med.name, dose: med.dose })));
 	let showPhysicians = $state(false);
 	const modules = $derived(reportShows(kind));
+	const locationHint = $derived(
+		kind === 'scan'
+			? 'Optional. Clinic or hospital where the scan was done.'
+			: kind === 'laboratory'
+				? 'Optional. Lab or clinic where the test was done.'
+				: kind === 'vaccination'
+					? 'Optional. Pharmacy, clinic, or hospital where it was given.'
+					: kind === 'procedure'
+						? 'Optional. Clinic or hospital where the procedure was done.'
+						: 'Optional. Clinic, hospital, or place where it happened.'
+	);
 </script>
 
 <form class="card space-y-3" method="POST" action={action || undefined} enctype={attachments ? 'multipart/form-data' : undefined}>
@@ -74,10 +91,27 @@
 			options={reportKinds.map(([value, label]) => ({ value, label }))}
 		/>
 	</label>
-	<label class="block text-sm font-semibold" for="title">
-		Title
-		<input class="field mt-1" id="title" name="title" required maxlength="120" autocomplete="off" bind:value={title} placeholder={kind === 'scan' ? 'Chest X-ray, MRI brain' : 'Headache, big fall, nausea'} />
-	</label>
+	{#if modules.bp}
+		<div class="grid grid-cols-2 gap-3">
+			<label class="block text-sm font-semibold" for="bp-systolic">
+				Systolic <span class="font-normal text-[#64748B]">mmHg</span>
+				<input class="field mt-1" id="bp-systolic" name="systolic" type="number" inputmode="numeric" min="40" max="300" required bind:value={systolic} placeholder="120" />
+			</label>
+			<label class="block text-sm font-semibold" for="bp-diastolic">
+				Diastolic <span class="font-normal text-[#64748B]">mmHg</span>
+				<input class="field mt-1" id="bp-diastolic" name="diastolic" type="number" inputmode="numeric" min="20" max="200" required bind:value={diastolic} placeholder="80" />
+			</label>
+		</div>
+		<label class="block text-sm font-semibold" for="bp-heart-rate">
+			Heart rate <span class="font-normal text-[#64748B]">bpm · optional</span>
+			<input class="field mt-1" id="bp-heart-rate" name="heart_rate" type="number" inputmode="numeric" min="30" max="240" bind:value={heartRate} placeholder="72" />
+		</label>
+	{:else}
+		<label class="block text-sm font-semibold" for="title">
+			Title
+			<input class="field mt-1" id="title" name="title" required maxlength="120" autocomplete="off" bind:value={title} placeholder={kind === 'scan' ? 'Chest X-ray, MRI brain' : 'Headache, big fall, nausea'} />
+		</label>
+	{/if}
 	{#if modules.range}
 		<label class="block text-sm font-semibold" for="occurred-on">
 			Started
@@ -90,19 +124,23 @@
 		</label>
 	{:else}
 		<label class="block text-sm font-semibold" for="occurred-on">
-			When it happened
+			{modules.bp ? 'Date checked' : 'When it happened'}
 			<input class="field mt-1" id="occurred-on" name="occurred_on" type="date" required max={today} bind:value={occurredOn} />
 		</label>
 	{/if}
-	<label class="flex items-center gap-2 text-sm font-semibold">
-		<input type="checkbox" name="ongoing" value="yes" bind:checked={ongoing} />
-		It is still going on
-	</label>
-	<label class="block text-sm font-semibold" for="location">
-		Where it happened
-		<input class="field mt-1" id="location" name="location" maxlength="160" autocomplete="off" bind:value={location} placeholder={kind === 'scan' ? 'Clinic or hospital where the scan was done' : 'Home, clinic, or another place'} />
-		<span class="mt-1 block text-xs font-normal text-[#64748B]">{kind === 'scan' ? 'Name the place where the scan was done.' : 'Optional. For a scan, name the place it was done.'}</span>
-	</label>
+	{#if modules.ongoing}
+		<label class="flex items-center gap-2 text-sm font-semibold">
+			<input type="checkbox" name="ongoing" value="yes" bind:checked={ongoing} />
+			It is still going on
+		</label>
+	{/if}
+	{#if modules.location}
+		<label class="block text-sm font-semibold" for="location">
+			Where it happened <span class="font-normal text-[#64748B]">optional</span>
+			<input class="field mt-1" id="location" name="location" maxlength="160" autocomplete="off" bind:value={location} placeholder={kind === 'scan' ? 'Clinic or hospital where the scan was done' : 'Clinic, hospital, or another place'} />
+			<span class="mt-1 block text-xs font-normal text-[#64748B]">{locationHint}</span>
+		</label>
+	{/if}
 	{#if modules.symptom}
 		<label class="block text-sm font-semibold" for="duration">
 			How long it lasted
@@ -119,7 +157,9 @@
 			/>
 		</label>
 	{/if}
-	<ReportMedCards bind:cards />
+	{#if modules.meds}
+		<ReportMedCards bind:cards />
+	{/if}
 	<label class="block text-sm font-semibold" for="detail">
 		Notes
 		<textarea class="field mt-1 min-h-28" id="detail" name="detail" maxlength="1000" placeholder="Anything a clinician should know" bind:value={detail}></textarea>

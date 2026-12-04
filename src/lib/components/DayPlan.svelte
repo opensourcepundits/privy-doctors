@@ -7,7 +7,7 @@
 </script>
 
 <div class="overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-sm">
-	{#each groups as group, index}
+	{#each groups as group, index (`${group.minutes}-${group.period}`)}
 		<div class="grid grid-cols-[5.25rem_minmax(0,1fr)] {index ? 'border-t border-[#E2E8F0]' : ''}">
 			<div class="border-r border-[#E2E8F0] bg-[#F8FAFC] px-2 py-3 text-right">
 				<p class="text-sm font-bold tabular-nums text-[#0F172A]">{group.time}</p>
@@ -19,10 +19,11 @@
 						{group.period}
 					</span>
 				</p>
-				{#each group.doses as dose, doseIndex}
+				{#each group.doses as dose, doseIndex (`${group.minutes}-${dose.name}-${dose.detail}-${doseIndex}`)}
 					<div class="px-3 py-2.5 {doseIndex ? 'border-t border-[#E2E8F0]' : ''}">
 						<p class="font-semibold text-[#0F172A]">{dose.name}</p>
 						{#if dose.detail}<p class="text-xs text-[#64748B]">{dose.detail}</p>{/if}
+						{#if dose.item.date_range}<p class="nums text-xs text-brand">{dose.item.date_range}</p>{/if}
 						<DoseMarks item={dose.item} />
 					</div>
 				{/each}

@@ -4,6 +4,7 @@ const severities = ['', 'mild', 'moderate', 'severe'] as const;
 
 export const reportKinds = [
 	['symptom', 'Symptom'],
+	['blood_pressure', 'Blood pressure check'],
 	['treatment', 'Treatment'],
 	['medicine', 'Medicine'],
 	['scan', 'Scan'],
@@ -24,6 +25,12 @@ const kindIds = new Set<string>(reportKinds.map(([id]) => id));
 
 export type MedEntry = { name: string; dose: string };
 
+export type BpReportValues = {
+	systolic: number;
+	diastolic: number;
+	heartRate: number | null;
+};
+
 export type SelfReportDraft = {
 	kind: string;
 	title: string;
@@ -35,6 +42,9 @@ export type SelfReportDraft = {
 	meds: MedEntry[];
 	detail: string;
 	ongoing: boolean;
+	systolic?: string;
+	diastolic?: string;
+	heartRate?: string;
 };
 
 export function isReportKind(value: string | null | undefined): value is ReportKind {
@@ -46,10 +56,37 @@ export function reportKindLabel(value: string | null | undefined) {
 	return reportKinds.find(([id]) => id === value)?.[1] ?? retiredKinds[value] ?? '';
 }
 
+export function formatBpReportTitle(systolic: number, diastolic: number, heartRate: number | null) {
+	return heartRate != null
+		? `Blood pressure ${systolic}/${diastolic} mmHg · ${heartRate} bpm`
+		: `Blood pressure ${systolic}/${diastolic} mmHg`;
+}
+
+export function parseBpReportTitle(title: string | null | undefined): { systolic: string; diastolic: string; heartRate: string } {
+	const text = title ?? '';
+	const bp = /(\d{2,3})\s*\/\s*(\d{2,3})\s*mmHg/i.exec(text);
+	const hr = /(\d{2,3})\s*bpm/i.exec(text);
+	return {
+		systolic: bp?.[1] ?? '',
+		diastolic: bp?.[2] ?? '',
+		heartRate: hr?.[1] ?? ''
+	};
+}
+
 export function reportShows(kind: string | null | undefined, legacy = false) {
 	return {
 		range: kind === 'treatment' || kind === 'medicine',
-		symptom: kind === 'symptom' || (legacy && !kind)
+		symptom: kind === 'symptom' || (legacy && !kind),
+		bp: kind === 'blood_pressure',
+		location:
+			kind === 'scan' ||
+			kind === 'laboratory' ||
+			kind === 'vaccination' ||
+			kind === 'procedure' ||
+			kind === 'treatment' ||
+			kind === 'other',
+		ongoing: kind !== 'blood_pressure',
+		meds: kind !== 'blood_pressure'
 	};
 }
 
@@ -122,6 +159,9 @@ export function readSelfReport(data: FormData) {
 	const severity = String(data.get('severity') ?? '').trim();
 	const detail = String(data.get('detail') ?? '').trim();
 	const ongoing = data.get('ongoing') === 'yes';
+	const systolic = String(data.get('systolic') ?? '').trim();
+	const diastolic = String(data.get('diastolic') ?? '').trim();
+	const heartRate = String(data.get('heart_rate') ?? '').trim();
 	const read = readMeds(data);
 	const modules = reportShows(kind);
 	const entered: SelfReportDraft = {
@@ -134,11 +174,39 @@ export function readSelfReport(data: FormData) {
 		severity,
 		meds: read.meds,
 		detail,
-		ongoing
+		ongoing,
+		systolic,
+		diastolic,
+		heartRate
 	};
 	if (!kindIds.has(kind)) return { ...entered, message: 'Choose what you are reporting.' };
-	if (!title) return { ...entered, message: 'Name what happened.' };
-	if (title.length > 120) return { ...entered, message: 'Use a shorter title.' };
+
+	let resolvedTitle = title;
+	let bp: BpReportValues | null = null;
+	if (modules.bp) {
+		const sysNum = Number(systolic);
+		const diaNum = Number(diastolic);
+		if (!systolic || !diastolic || !Number.isFinite(sysNum) || !Number.isFinite(diaNum) || sysNum < 40 || sysNum > 300 || diaNum < 20 || diaNum > 200) {
+			return { ...entered, message: 'Enter valid systolic and diastolic blood pressure numbers.' };
+		}
+		if (diaNum >= sysNum) {
+			return { ...entered, message: 'Systolic blood pressure must be higher than diastolic.' };
+		}
+		let hrNum: number | null = null;
+		if (heartRate) {
+			const parsedHr = Number(heartRate);
+			if (!Number.isFinite(parsedHr) || parsedHr < 30 || parsedHr > 240) {
+				return { ...entered, message: 'Enter a valid heart rate between 30 and 240 bpm.' };
+			}
+			hrNum = Math.round(parsedHr);
+		}
+		bp = { systolic: Math.round(sysNum), diastolic: Math.round(diaNum), heartRate: hrNum };
+		resolvedTitle = formatBpReportTitle(bp.systolic, bp.diastolic, bp.heartRate);
+	} else {
+		if (!title) return { ...entered, message: 'Name what happened.' };
+		if (title.length > 120) return { ...entered, message: 'Use a shorter title.' };
+	}
+
 	if (!pastDate(occurredOn)) {
 		return { ...entered, message: modules.range ? 'Choose a start date of today or earlier.' : 'Choose today or an earlier day.' };
 	}
@@ -152,27 +220,28 @@ export function readSelfReport(data: FormData) {
 			return { ...entered, message: 'Choose until when.' };
 		}
 	}
-	if (location.length > 160) return { ...entered, message: 'Use a shorter location.' };
+	if (modules.location && location.length > 160) return { ...entered, message: 'Use a shorter location.' };
 	if (modules.symptom && duration.length > 80) return { ...entered, message: 'Use a shorter length.' };
 	if (modules.symptom && !severities.includes(severity as (typeof severities)[number])) {
 		return { ...entered, message: 'Choose how strong it felt.' };
 	}
-	if (read.message) return { ...entered, message: read.message };
+	if (modules.meds && read.message) return { ...entered, message: read.message };
 	if (detail.length > 1000) return { ...entered, message: 'Shorten the notes.' };
 	return {
 		...entered,
 		message: '',
 		value: {
 			kind,
-			title,
+			title: resolvedTitle,
 			occurredOn,
 			endedOn: storedEnded,
-			location: location.slice(0, 160),
+			location: modules.location ? location.slice(0, 160) : '',
 			detail,
 			duration: modules.symptom ? duration.slice(0, 80) : '',
 			severity: modules.symptom ? severity : '',
-			meds: packMeds(read.meds),
-			ongoing
+			meds: modules.meds ? packMeds(read.meds) : '',
+			ongoing: modules.ongoing ? ongoing : false,
+			bp
 		}
 	};
 }

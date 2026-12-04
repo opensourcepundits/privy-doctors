@@ -1,5 +1,6 @@
 import { eyesOn } from '#lib/eyes';
 import { certificateActive, isoDate, liveDay } from '#lib/format';
+import { describeMonitoringPlan, formatDateRange, formatMedicineSchedule, isMedicinePlan, monitoringPlanActiveOn, type MonitoringPlanRecord } from '#lib/monitoring';
 import { parseMeds } from '#lib/report-form';
 import { actingPatient, careOrdersFor, certificatesForPatient, latestVital, monitoringEntriesForPatient, monitoringPlansForPatient, patientAppointments, pendingChartRequests, prescriptionsFor, selfReportsFor, tasksForPatient, taskVisits } from '#lib/server/clinic';
 import { answerChartRequest } from '#lib/server/answers';
@@ -9,7 +10,7 @@ export function load({ locals }: { locals: App.Locals }) {
 }
 
 async function homeFor(locals: App.Locals) {
-	const empty = { today: [], upcoming: [], active: [], reported: [], orders: [], vital: null, tasks: [], requests: [], visitTasks: [], certificates: [], monitoringPlans: [], monitoringEntries: [] };
+	const empty = { today: [], upcoming: [], active: [], reported: [], trackedMedsToday: [], trackedMedsAll: [], orders: [], vital: null, tasks: [], requests: [], visitTasks: [], certificates: [], monitoringPlans: [], monitoringEntries: [] };
 	if (!locals.user) return empty;
 	const patient = await actingPatient(locals.user);
 	if (!patient) return empty;
@@ -26,12 +27,16 @@ async function homeFor(locals: App.Locals) {
 		monitoringPlansForPatient(patient.id),
 		monitoringEntriesForPatient(patient.id)
 	]);
+	const today = liveDay();
 	const active = prescriptions.filter((item) => item.status === 'active');
+	const tracked = trackedMedicineDoses(monitoringPlans, today);
 	return {
 		today: visits.today,
 		upcoming: visits.upcoming,
 		active,
 		reported: reportedDoses(reports),
+		trackedMedsToday: tracked.today,
+		trackedMedsAll: tracked.all,
 		orders,
 		vital,
 		tasks,
@@ -43,6 +48,42 @@ async function homeFor(locals: App.Locals) {
 	};
 }
 
+function trackedMedicineDoses(plans: MonitoringPlanRecord[], today: string) {
+	const todayList = [];
+	const allList = [];
+	for (const plan of plans) {
+		if (!isMedicinePlan(plan.formula) || plan.status !== 'active') continue;
+		const end = isoDate(plan.ends_on);
+		if (end && end < today) continue;
+		const schedule = formatMedicineSchedule(plan.formula.medicine);
+		const slotText = plan.formula.slots.map((slot) => slot.label).join(', ');
+		const fallbackFreq =
+			plan.formula.cadence === 'daily' && plan.formula.slots.length
+				? plan.formula.slots.length === 1
+					? 'Once a day'
+					: plan.formula.slots.length === 2
+						? 'Twice a day'
+						: `${plan.formula.slots.length} times a day`
+				: '';
+		const item = {
+			name: plan.title,
+			strength: plan.formula.medicine?.dose?.trim() || 'Medicine',
+			form: 'Tracked',
+			frequency: plan.formula.medicine?.frequency?.trim() || fallbackFreq,
+			sig: plan.instructions,
+			schedule_slot: slotText || null,
+			schedule_detail: schedule || plan.instructions || describeMonitoringPlan(plan.formula, plan.starts_on, plan.ends_on),
+			date_range: formatDateRange(plan.starts_on, plan.ends_on),
+			prescriber: plan.doctor_name || 'Self-tracked'
+		};
+		allList.push(item);
+		if (monitoringPlanActiveOn(plan, today)) {
+			todayList.push(item);
+		}
+	}
+	return { today: todayList, all: allList };
+}
+
 function reportedDoses(reports: Awaited<ReturnType<typeof selfReportsFor>>) {
 	const doses = [];
 	for (const report of reports) {
@@ -50,6 +91,7 @@ function reportedDoses(reports: Awaited<ReturnType<typeof selfReportsFor>>) {
 		const filedMedicine = report.kind === 'medicine' || (!report.kind && medicines.length > 0);
 		if (report.kind !== 'treatment' && !filedMedicine) continue;
 		if (!stillFollowed(report)) continue;
+		const dateRange = formatDateRange(report.occurred_on, report.ended_on);
 		if (filedMedicine) {
 			const rows = medicines.length ? medicines : [{ name: report.title, dose: '' }];
 			for (const med of rows) {
@@ -61,6 +103,7 @@ function reportedDoses(reports: Awaited<ReturnType<typeof selfReportsFor>>) {
 					frequency: dose,
 					sig: report.detail,
 					schedule_detail: dose || report.detail || 'Self-reported medicine',
+					date_range: dateRange,
 					prescriber: report.added_by || 'Self-reported'
 				});
 			}
@@ -73,6 +116,7 @@ function reportedDoses(reports: Awaited<ReturnType<typeof selfReportsFor>>) {
 			frequency: '',
 			sig: report.detail,
 			schedule_detail: report.detail || 'Self-reported treatment',
+			date_range: dateRange,
 			prescriber: report.added_by || 'Self-reported',
 			anytime: true
 		});
