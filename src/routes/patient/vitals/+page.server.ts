@@ -16,9 +16,8 @@ export const actions = {
 		const systolic = Number(data.get('systolic'));
 		const diastolic = Number(data.get('diastolic'));
 		const heartRate = Number(data.get('heartRate'));
-		const source = String(data.get('source') ?? 'Omron home cuff');
 		if (!systolic || !diastolic || !heartRate) return { message: 'Enter blood pressure and heart rate.' };
-		await logVital(patient.id, systolic, diastolic, heartRate, source);
+		await logVital(patient.id, systolic, diastolic, heartRate, 'Self-reported');
 		redirect(303, '/patient/vitals?notice=Reading saved and transmitted');
 	}
 };

@@ -55,7 +55,8 @@
 				`/doctor/patients/${data.patient.pid}/procedures?year=${encodeURIComponent(item.year)}&name=${encodeURIComponent(item.name)}`,
 			vaccine: () => `/doctor/patients/${data.patient.pid}?tab=tasks`,
 			tasks: () => `/doctor/patients/${data.patient.pid}?tab=tasks`,
-			monitoring: (planId: number) => `/doctor/patients/${data.patient.pid}/monitoring?plan=${planId}`
+			monitoring: (planId: number) => `/doctor/patients/${data.patient.pid}/monitoring?plan=${planId}`,
+			prescriptions: (id: number) => `/doctor/patients/${data.patient.pid}/prescriptions/${id}`
 		};
 		const events = historyEvents(
 			{
@@ -68,7 +69,8 @@
 				tasks: loaded.tasks,
 				monitoringPlans: loaded.monitoringPlans,
 				monitoringEntries: loaded.monitoringEntries,
-				vitals: loaded.vitals
+				vitals: loaded.vitals,
+				prescriptions: loaded.prescriptions
 			},
 			slice,
 			links

@@ -8,6 +8,7 @@
 	import {
 		describeMonitoringPlan,
 		formatEntrySummary,
+		isMedicinePlan,
 		type MonitoringEntryRecord,
 		type MonitoringPlanRecord
 	} from '#lib/monitoring';
@@ -152,6 +153,7 @@
 						{@const vaccine = task.order_kind === 'vaccine'}
 						{@const monitoring = task.order_kind === 'monitoring'}
 						{@const plan = monitoring ? planFor(task) : null}
+						{@const isMedicine = Boolean(plan && isMedicinePlan(plan.formula))}
 						{@const planEntries = plan ? entriesFor(plan.id) : []}
 						{@const done = vaccine
 							? task.status === 'received'
@@ -169,6 +171,8 @@
 							>
 								{#if done}
 									<span class="material-symbols-outlined text-[14px]">check</span>
+								{:else if isMedicine}
+									<span class="material-symbols-outlined text-[13px]">medication</span>
 								{:else if monitoring}
 									<span class="material-symbols-outlined text-[13px]">monitoring</span>
 								{/if}
@@ -205,7 +209,9 @@
 									<div class="mt-2.5 space-y-2.5">
 										<p class="text-xs text-muted">
 											<strong class="nums text-ink">{planEntries.length}</strong>
-											{planEntries.length === 1 ? 'reading' : 'readings'} logged
+											{isMedicine
+												? planEntries.length === 1 ? 'dose' : 'doses'
+												: planEntries.length === 1 ? 'reading' : 'readings'} logged
 											{#if latest}
 												· Latest <strong class="nums text-ink">{formatEntrySummary(plan.formula, latest.readings)}</strong>
 												({formatDate(latest.recorded_at)})

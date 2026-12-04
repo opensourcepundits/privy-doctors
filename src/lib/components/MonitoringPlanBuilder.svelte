@@ -3,9 +3,13 @@
 	import { isoDate } from '#lib/format';
 	import { addDays } from '#lib/schedule';
 	import {
+		buildMedicineSchedule,
 		cloneFormula,
 		describeMonitoringPlan,
 		DURATION_PRESETS,
+		isMedicinePlan,
+		MEDICINE_FREQUENCY_OPTIONS,
+		MEDICINE_MEAL_OPTIONS,
 		MONITORING_PRESETS,
 		presetById,
 		slotColorAt,
@@ -13,6 +17,7 @@
 		SUGGESTED_SLOTS,
 		type MonitoringCadence,
 		type MonitoringFormula,
+		type MonitoringMedicineMeta,
 		type MonitoringMetric,
 		type MonitoringMetricKind,
 		type MonitoringPlanRecord
@@ -83,16 +88,52 @@
 	let localError = $state('');
 
 	const activePreset = $derived(presetById(presetId));
+	const medicineMode = $derived(isMedicinePlan(formula));
 
 	function selectPreset(id: string) {
 		const preset = presetById(id);
 		presetId = preset.id;
 		title = preset.defaultTitle;
-		formula = blankSlotsFormula(preset.formula);
+		formula = preset.id === 'medicine' ? cloneFormula(preset.formula) : blankSlotsFormula(preset.formula);
 		durationDays = preset.defaultDays;
 		endsOn = preset.defaultDays ? addDays(startsOn || today, preset.defaultDays - 1) : '';
 		showMetricEditor = preset.id === 'custom';
 		localError = '';
+	}
+
+	function patchMedicine(patch: Partial<MonitoringMedicineMeta>, syncSchedule = true) {
+		const current = formula.medicine ?? {};
+		const next: MonitoringMedicineMeta = { ...current, ...patch };
+		if (syncSchedule) {
+			next.schedule = buildMedicineSchedule(next);
+		}
+		formula = { ...formula, medicine: next };
+	}
+
+	function pickMedicineFrequency(option: (typeof MEDICINE_FREQUENCY_OPTIONS)[number]) {
+		const nextSlots = option.slots.map((slot, index) => ({
+			id: slot.id,
+			label: slot.label,
+			hint: slot.hint,
+			color: slotColorAt(index)
+		}));
+		const nextMed: MonitoringMedicineMeta = {
+			...(formula.medicine ?? {}),
+			frequency: option.label
+		};
+		nextMed.schedule = buildMedicineSchedule(nextMed);
+		formula = {
+			...formula,
+			cadence: 'daily',
+			targetPerWeek: undefined,
+			slots: nextSlots,
+			medicine: nextMed
+		};
+	}
+
+	function toggleMedicineMeal(label: string) {
+		const current = formula.medicine?.mealTiming ?? '';
+		patchMedicine({ mealTiming: current === label ? '' : label }, true);
 	}
 
 	function pickDuration(days: number | null) {
@@ -269,7 +310,7 @@
 					? 'Pick a clinical template or build a custom monitoring formula. Every field below is editable.'
 					: 'Choose what you are tracking, or choose Custom to set up your own.'}
 			</p>
-			<div class="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+			<div class="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
 				{#each MONITORING_PRESETS as preset (preset.id)}
 					<button
 						class="flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold transition {presetId === preset.id
@@ -293,7 +334,7 @@
 
 	<div class="grid gap-3 sm:grid-cols-2">
 		<label class="block text-sm font-semibold sm:col-span-2">
-			Plan title
+			{medicineMode ? 'Medicine name' : 'Plan title'}
 			<input
 				class="field mt-1"
 				name="title"
@@ -301,9 +342,74 @@
 				maxlength="120"
 				autocomplete="off"
 				bind:value={title}
-				placeholder="e.g. Monitor blood pressure & heart rate"
+				placeholder={medicineMode ? 'e.g. Amoxicillin 500 mg, Omeprazole 20 mg' : 'e.g. Monitor blood pressure & heart rate'}
 			/>
 		</label>
+
+		{#if medicineMode}
+			<div class="space-y-3 rounded-xl border border-brand-tint/70 bg-brand-wash/40 p-3 sm:col-span-2">
+				<div>
+					<p class="text-sm font-semibold text-ink">Medicine dosage &amp; timing</p>
+					<p class="mt-0.5 text-xs text-[#64748B]">Set how much to take, how often, and whether to take it before or after food (e.g. “1 tab 3 times a day before food”).</p>
+				</div>
+				<div class="grid gap-2.5 sm:grid-cols-2">
+					<label class="block text-xs font-semibold">
+						Dose per intake
+						<input
+							class="field mt-1 !h-10 text-sm"
+							maxlength="60"
+							value={formula.medicine?.dose ?? ''}
+							placeholder="e.g. 1 tab, 2 caps, 5 ml"
+							oninput={(event) => patchMedicine({ dose: event.currentTarget.value }, true)}
+						/>
+					</label>
+					<label class="block text-xs font-semibold">
+						Full dosing summary
+						<input
+							class="field mt-1 !h-10 text-sm"
+							maxlength="160"
+							value={formula.medicine?.schedule ?? ''}
+							placeholder="e.g. 1 tab 3 times a day before food"
+							oninput={(event) => patchMedicine({ schedule: event.currentTarget.value }, false)}
+						/>
+					</label>
+				</div>
+				<div>
+					<p class="text-xs font-semibold text-[#64748B]">How often</p>
+					<div class="mt-1.5 flex flex-wrap gap-1.5">
+						{#each MEDICINE_FREQUENCY_OPTIONS as option (option.label)}
+							{@const active = formula.medicine?.frequency === option.label}
+							<button
+								class="rounded-md border px-2.5 py-1 text-xs font-semibold transition {active
+									? 'border-brand bg-brand text-white'
+									: 'border-line bg-white text-[#64748B] hover:border-line-strong'}"
+								type="button"
+								onclick={() => pickMedicineFrequency(option)}
+							>
+								{option.label}
+							</button>
+						{/each}
+					</div>
+				</div>
+				<div>
+					<p class="text-xs font-semibold text-[#64748B]">Food timing <span class="font-normal">optional</span></p>
+					<div class="mt-1.5 flex flex-wrap gap-1.5">
+						{#each MEDICINE_MEAL_OPTIONS as meal (meal)}
+							{@const active = formula.medicine?.mealTiming === meal}
+							<button
+								class="rounded-full border px-2.5 py-1 text-xs font-medium transition {active
+									? 'border-brand-tint bg-brand-soft text-brand'
+									: 'border-line bg-white text-[#64748B] hover:border-line-strong'}"
+								type="button"
+								onclick={() => toggleMedicineMeal(meal)}
+							>
+								{active ? '✓' : '+'} {meal}
+							</button>
+						{/each}
+					</div>
+				</div>
+			</div>
+		{/if}
 
 		<div class="sm:col-span-2">
 			<p class="text-sm font-semibold text-ink">2 · When &amp; how often</p>
@@ -590,7 +696,10 @@
 		</div>
 
 		<div class="sm:col-span-2">
-			<p class="text-sm font-semibold text-ink">4 · Duration</p>
+			<p class="text-sm font-semibold text-ink">4 · Date range</p>
+			{#if medicineMode}
+				<p class="mt-0.5 text-xs text-[#64748B]">This medicine and its date range will appear on your home screen while active.</p>
+			{/if}
 			<div class="mt-1.5 flex flex-wrap gap-1.5">
 				{#each DURATION_PRESETS as option (option.label)}
 					<button

@@ -5,6 +5,7 @@
 		entryIsoDate,
 		findMissingSessions,
 		formatEntrySummary,
+		isMedicinePlan,
 		targetLabel,
 		type MonitoringEntryRecord,
 		type MonitoringPlanRecord
@@ -43,6 +44,7 @@
 		return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 	}
 
+	const isMedicine = $derived(isMedicinePlan(plan.formula));
 	const isEveningNow = $derived(new Date().getHours() >= 18);
 	const todayEntries = $derived(entries.filter((entry) => entryIsoDate(entry) === today));
 	const yesterday = $derived(addDays(today, -1));
@@ -130,7 +132,11 @@
 					await update({ reset: false });
 					return;
 				}
-				justSaved = activeSlot ? `${activeSlot.label} reading logged` : 'Reading logged';
+				justSaved = activeSlot
+					? `${activeSlot.label} ${isMedicine ? 'dose' : 'reading'} logged`
+					: isMedicine
+						? 'Dose logged'
+						: 'Reading logged';
 				formOpen = false;
 				customSlotLabel = '';
 			}
@@ -182,7 +188,7 @@
 			onclick={openForNewReading}
 		>
 			<span class="material-symbols-outlined text-[16px]">{formOpen ? 'close' : 'add'}</span>
-			{formOpen ? 'Close entry' : 'Log new reading'}
+			{formOpen ? 'Close entry' : isMedicine ? 'Log dose' : 'Log new reading'}
 		</button>
 	</div>
 
@@ -436,7 +442,7 @@
 			<div class="flex flex-wrap items-center gap-2">
 				<button class="btn-sm" type="submit" disabled={saving}>
 					<span class="material-symbols-outlined text-base">check</span>
-					{saving ? 'Saving…' : 'Save reading'}
+					{saving ? 'Saving…' : isMedicine ? 'Save dose' : 'Save reading'}
 				</button>
 				<button class="btn-sm-line" type="button" onclick={() => (formOpen = false)}>Cancel</button>
 			</div>

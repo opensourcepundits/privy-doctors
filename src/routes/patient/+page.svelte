@@ -6,7 +6,7 @@
 	import Mention from '#lib/components/Mention.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { appointmentStatus, dayRelation, formatDate, formatLongDate, formatTime, initials, isoDate, liveCopy, restDays, toLive } from '#lib/format';
-	import { entryIsoDate } from '#lib/monitoring';
+	import { entryIsoDate, formatDateRange, formatMedicineSchedule, isMedicinePlan } from '#lib/monitoring';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -50,7 +50,9 @@
 		<Skeleton count={3} />
 	</div>
 {:then home}
-	{@const meds = [...home.active.flatMap((order) => order.items.map((item) => ({ ...item, prescriber: order.prescriber }))), ...home.reported]}
+	{@const prescribedMeds = home.active.flatMap((order) => order.items.map((item) => ({ ...item, prescriber: order.prescriber, date_range: item.completes_on ? `Until ${formatDate(item.completes_on)}` : null })))}
+	{@const todayMeds = [...prescribedMeds, ...home.reported, ...home.trackedMedsToday]}
+	{@const listMeds = [...prescribedMeds, ...home.reported, ...home.trackedMedsAll]}
 	{@const checked = home.vital ? `${clock(home.vital.recorded_at)} · ${formatDate(home.vital.recorded_at)}` : 'No reading filed'}
 	{@const visits = [...home.today, ...home.upcoming]}
 	{@const next = visits[0]}
@@ -69,7 +71,7 @@
 				<a class="text-sm font-semibold text-brand" href="/patient/certificates">My certificates</a>
 			</div>
 			<div class="overflow-hidden rounded-lg border border-line bg-white">
-				{#each home.certificates as certificate}
+				{#each home.certificates as certificate (certificate.id)}
 					{@const days = restDays(isoDate(certificate.rest_from), isoDate(certificate.rest_until))}
 					<a class="block border-b border-line px-4 py-3 last:border-b-0 hover:bg-brand-wash" href="/patient/certificates/{certificate.id}">
 						<p class="kicker">Active{certificate.code ? ` · ${certificate.code}` : ''}</p>
@@ -111,7 +113,7 @@
 					</article>
 					{#if visits.length > 1}
 						<ol class="mt-3 overflow-hidden rounded-lg border border-line bg-white">
-							{#each visits.slice(1) as visit}
+							{#each visits.slice(1) as visit (visit.id)}
 								{@const marker = appointmentStatus(visit.status)}
 								<li class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-b border-line px-4 py-3 last:border-b-0">
 									<div class="min-w-0">
@@ -136,7 +138,7 @@
 				</div>
 				{#if home.visitTasks.length || home.tasks.length}
 					<ul class="overflow-hidden rounded-lg border border-line bg-white">
-						{#each home.visitTasks as visit}
+						{#each home.visitTasks as visit (visit.id)}
 							{@const marker = appointmentStatus(visit.status)}
 							<li class="border-b border-line px-4 py-3 last:border-b-0">
 								<div class="flex items-start justify-between gap-3">
@@ -154,12 +156,15 @@
 							{@const isVaccine = task.order_kind === 'vaccine'}
 							{@const isMonitoring = task.order_kind === 'monitoring'}
 							{@const plan = isMonitoring ? home.monitoringPlans.find((p) => p.id === task.monitoring_plan_id) : null}
+							{@const isMedicine = Boolean(plan && isMedicinePlan(plan.formula))}
+							{@const planRange = plan ? formatDateRange(plan.starts_on, plan.ends_on) : ''}
+							{@const medSchedule = plan && isMedicine ? formatMedicineSchedule(plan.formula.medicine) : ''}
 							{@const done = isVaccine || isMonitoring ? task.status === 'received' : Boolean(task.stored_name)}
 							{@const todayLogged = plan ? home.monitoringEntries.filter((e) => e.plan_id === plan.id && entryIsoDate(e) === data.today).length : 0}
 							{@const todayTarget = plan?.formula.cadence === 'daily' ? plan.formula.slots.length : 0}
 							<li class="flex items-start gap-3 border-b border-line px-4 py-3 last:border-b-0">
 								<span class="material-symbols-outlined mt-0.5 text-xl {done ? 'text-emerald-700' : isMonitoring ? 'text-brand' : 'text-muted'}">
-									{done ? 'check_box' : isMonitoring ? 'monitoring' : 'check_box_outline_blank'}
+									{done ? 'check_box' : isMedicine ? 'medication' : isMonitoring ? 'monitoring' : 'check_box_outline_blank'}
 								</span>
 								<div class="min-w-0">
 									<p class="font-semibold">{task.title}</p>
@@ -169,23 +174,31 @@
 											{#if (task.consultation_uid || task.consultation_code) && task.doctor_name} · {/if}
 											{#if task.doctor_name}<Mention text={task.doctor_name} />{/if}
 										</p>
+									{:else if isMedicine}
+										<p class="text-sm text-muted">Self-tracked medicine</p>
 									{:else if isMonitoring}
 										<p class="text-sm text-muted">Self-started monitoring plan</p>
 									{/if}
 									{#if task.order_uid}<p class="nums text-xs text-muted">Order {task.order_uid}</p>{/if}
 									{#if isMonitoring && plan}
+										{#if medSchedule}
+											<p class="mt-0.5 text-xs font-medium text-ink">{medSchedule}</p>
+										{/if}
+										{#if planRange}
+											<p class="nums mt-0.5 text-xs text-brand">{planRange}</p>
+										{/if}
 										<p class="mt-0.5 text-xs text-muted">
 											{#if done}
 												Completed
 											{:else if todayTarget > 0}
-												<span class="nums font-semibold text-ink">{todayLogged} of {todayTarget}</span> check-ins logged today
+												<span class="nums font-semibold text-ink">{todayLogged} of {todayTarget}</span> {isMedicine ? 'doses' : 'check-ins'} logged today
 											{:else}
 												<span class="nums font-semibold text-ink">{todayLogged}</span> logged today
 											{/if}
 										</p>
 										<div class="mt-1 flex flex-wrap gap-3 text-sm font-semibold text-brand">
 											{#if !done}
-												<a href="/patient/tasks">Log reading</a>
+												<a href="/patient/tasks">{isMedicine ? 'Log dose' : 'Log reading'}</a>
 											{/if}
 											<a href="/patient/monitoring?plan={plan.id}">View graphs</a>
 										</div>
@@ -213,7 +226,7 @@
 				<section aria-labelledby="tests-heading">
 					<h2 id="tests-heading" class="display pb-2 text-lg">Pending tests <span class="nums text-sm font-normal text-muted">· {home.orders.length}</span></h2>
 					<ul class="overflow-hidden rounded-lg border border-line bg-white">
-						{#each home.orders as order}
+						{#each home.orders as order (order.id)}
 							<li class="border-b border-line px-4 py-3 last:border-b-0">
 								<p class="font-semibold">{order.title}</p>
 								<p class="text-sm text-muted">Ordered by <Mention text={order.ordered_by} /> · {order.status}</p>
@@ -242,7 +255,7 @@
 
 			<section aria-labelledby="rx-heading">
 				<div class="flex flex-wrap items-center justify-between gap-2 pb-2">
-					<h2 id="rx-heading" class="display text-lg">Medicines <span class="nums text-sm font-normal text-muted">· {meds.length}</span></h2>
+					<h2 id="rx-heading" class="display text-lg">Medicines <span class="nums text-sm font-normal text-muted">· {listMeds.length}</span></h2>
 					<div class="flex items-center gap-3">
 						<div class="flex rounded-md border border-line-strong bg-white p-0.5 text-xs font-semibold" role="group" aria-label="Prescription view">
 							<button class="rounded px-3 py-1 {rxView === 'today' ? 'bg-ink text-white' : 'text-muted'}" type="button" aria-pressed={rxView === 'today'} onclick={() => (rxView = 'today')}>Today</button>
@@ -253,14 +266,15 @@
 				</div>
 				{#if rxView === 'today'}
 					<p class="mb-2 text-xs text-muted">Each dose in the order you take it today.</p>
-					<DayPlan items={meds} />
+					<DayPlan items={todayMeds} />
 				{:else}
 					<div class="overflow-hidden rounded-lg border border-line bg-white">
-						{#each meds as med}
+						{#each listMeds as med, index (`${med.name}-${med.prescriber}-${med.date_range ?? ''}-${index}`)}
 							<div class="grid gap-1 border-b border-line px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] sm:items-start sm:gap-4">
 								<div class="min-w-0">
 									<p class="font-semibold">{med.name}</p>
 									<p class="text-xs text-muted">{med.strength} · <Mention text={med.prescriber} /></p>
+									{#if med.date_range}<p class="nums mt-0.5 text-xs text-brand">{med.date_range}</p>{/if}
 									<DoseMarks item={med} />
 								</div>
 								<p class="text-sm text-[#3d4441]">{med.schedule_detail}</p>

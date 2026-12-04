@@ -7,6 +7,7 @@ export type DoseSource = {
 	schedule_slot?: string | null;
 	schedule_detail?: string | null;
 	due_label?: string | null;
+	date_range?: string | null;
 	anytime?: boolean;
 };
 
@@ -121,7 +122,7 @@ function clocksIn(text: string): Clock[] {
 }
 
 function timesPerDay(text: string) {
-	const digit = text.match(/\b([2-4])\s*times\b/);
+	const digit = text.match(/\b([2-4])\s*(?:times|x|×)\b/);
 	if (digit) return Number(digit[1]);
 	if (/\b(?:four times|qid)\b/.test(text)) return 4;
 	if (/\b(?:three times|thrice|tid)\b/.test(text)) return 3;
@@ -167,7 +168,9 @@ function mealCues(text: string): DoseTag[] {
 		add({ icon: 'no_meals', label: 'Or without' });
 	}
 	if (!orWithout && /without food|empty stomach|on an empty/.test(text)) add({ icon: 'no_meals', label: 'Without food' });
-	if (/before eating|before\b.{0,40}\bmeal|30 minutes before/.test(text)) add({ icon: 'timer', label: 'Before eating' });
+	if (/\bbefore food\b/.test(text)) add({ icon: 'timer', label: 'Before food' });
+	else if (/before eating|before\b.{0,40}\bmeal|30 minutes before/.test(text)) add({ icon: 'timer', label: 'Before eating' });
+	if (/\bafter food\b|\bafter eating\b|\bafter\b.{0,24}\bmeals?\b/.test(text)) add({ icon: 'restaurant', label: 'After food' });
 	if (/\bwith breakfast\b/.test(text)) {
 		add({ icon: 'restaurant', label: 'With food' });
 		add({ icon: 'breakfast_dining', label: 'Breakfast' });

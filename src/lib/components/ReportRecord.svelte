@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { formatDate, formatTime } from '#lib/format';
 	import { reportChangeLines, type ReportEdit } from '#lib/history';
-	import { parseMeds, reportKindLabel, reportShows } from '#lib/report-form';
+	import { parseBpReportTitle, parseMeds, reportKindLabel, reportShows } from '#lib/report-form';
 
 	let {
 		report,
@@ -29,6 +29,7 @@
 	} = $props();
 
 	const modules = $derived(reportShows(report.kind, true));
+	const bp = $derived(modules.bp ? parseBpReportTitle(report.title) : null);
 	const strength = $derived(
 		report.severity === 'mild' ? 'Mild' : report.severity === 'moderate' ? 'Moderate' : report.severity === 'severe' ? 'Severe' : 'Not sure'
 	);
@@ -47,30 +48,40 @@
 <section class="space-y-3 px-4 py-4 lg:px-0">
 	<article class="card space-y-2 text-sm">
 		<p><span class="text-[#64748B]">What you reported</span><br />{reportKindLabel(report.kind) || '—'}</p>
+		{#if modules.bp && bp?.systolic && bp?.diastolic}
+			<p><span class="text-[#64748B]">Blood pressure</span><br /><span class="nums font-semibold">{bp.systolic}/{bp.diastolic} mmHg</span></p>
+			{#if bp.heartRate}
+				<p><span class="text-[#64748B]">Heart rate</span><br /><span class="nums font-semibold">{bp.heartRate} bpm</span></p>
+			{/if}
+		{/if}
 		{#if modules.range}
 			<p><span class="text-[#64748B]">Started</span><br />{formatDate(report.occurred_on)}</p>
 			<p><span class="text-[#64748B]">Until when</span><br />{report.ended_on ? formatDate(report.ended_on) : report.ongoing ? 'Still going on' : '—'}</p>
 		{:else}
-			<p><span class="text-[#64748B]">When it happened</span><br />{formatDate(report.occurred_on)}</p>
+			<p><span class="text-[#64748B]">{modules.bp ? 'Date checked' : 'When it happened'}</span><br />{formatDate(report.occurred_on)}</p>
 		{/if}
-		<p><span class="text-[#64748B]">Where it happened</span><br />{report.location || '—'}</p>
+		{#if report.location?.trim()}
+			<p><span class="text-[#64748B]">Where it happened</span><br />{report.location}</p>
+		{/if}
 		{#if modules.symptom}
 			<p><span class="text-[#64748B]">How long it lasted</span><br />{report.duration || '—'}</p>
 			<p><span class="text-[#64748B]">Still going on</span><br />{report.ongoing ? 'Yes' : 'No'}</p>
 			<p><span class="text-[#64748B]">How strong it felt</span><br />{strength}</p>
-		{:else if !modules.range}
+		{:else if !modules.range && modules.ongoing}
 			<p><span class="text-[#64748B]">Still going on</span><br />{report.ongoing ? 'Yes' : 'No'}</p>
 		{/if}
-		<p>
-			<span class="text-[#64748B]">Medicines taken</span><br />
-			{#if meds.length}
-				{#each meds as med, index (med.name + index)}
-					<span class="mt-1 block">{med.name}{#if med.dose} · {med.dose}{/if}</span>
-				{/each}
-			{:else}
-				—
-			{/if}
-		</p>
+		{#if modules.meds || meds.length}
+			<p>
+				<span class="text-[#64748B]">Medicines taken</span><br />
+				{#if meds.length}
+					{#each meds as med, index (med.name + index)}
+						<span class="mt-1 block">{med.name}{#if med.dose} · {med.dose}{/if}</span>
+					{/each}
+				{:else}
+					—
+				{/if}
+			</p>
+		{/if}
 		{#if report.detail}
 			<p class="border-t border-[#E2E8F0] pt-2"><span class="text-[#64748B]">Notes</span><br />{report.detail}</p>
 		{/if}
