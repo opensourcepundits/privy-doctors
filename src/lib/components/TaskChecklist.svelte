@@ -7,6 +7,7 @@
 	import MonitoringChartStack from '#lib/components/MonitoringChartStack.svelte';
 	import MonitoringCheckIn from '#lib/components/MonitoringCheckIn.svelte';
 	import MonitoringPlanBuilder from '#lib/components/MonitoringPlanBuilder.svelte';
+	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import { formatDate, liveDay } from '#lib/format';
 	import {
 		describeMonitoringPlan,
@@ -342,10 +343,10 @@
 								{:else if vaccine && vaccinate}
 									<form class="mt-2 space-y-2" method="POST" action="?/vaccination" enctype="multipart/form-data">
 										<input type="hidden" name="task" value={task.id} />
-										<label class="block text-sm font-semibold text-ink" for="given-{task.id}">
-											Date given
-											<input class="field mt-1" id="given-{task.id}" name="given_on" type="date" required max={liveDay()} />
-										</label>
+										<div class="block">
+											<label class="block text-sm font-semibold text-ink" for="given-{task.id}">Date given</label>
+											<DatePicker class="mt-1" id="given-{task.id}" name="given_on" required max={liveDay()} />
+										</div>
 										<p class="text-sm font-semibold text-ink">
 											Photo of the record
 											<span class="font-normal text-muted">optional</span>

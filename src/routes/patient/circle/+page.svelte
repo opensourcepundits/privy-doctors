@@ -83,7 +83,7 @@
 	}
 </script>
 
-<div class="sticky top-14 z-20 border-b border-line bg-canvas px-4 py-2.5 lg:hidden">
+<div class="sticky top-14 z-sticky border-b border-line bg-canvas px-4 py-2.5 lg:hidden">
 	<SegmentedControl
 		mode="tablist"
 		tone="brand"

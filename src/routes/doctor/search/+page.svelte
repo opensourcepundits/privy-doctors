@@ -5,6 +5,7 @@
 	import IncomingMenu from '#lib/components/IncomingMenu.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
+	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import { ageLabel, initials } from '#lib/format';
 	import type { PageProps } from './$types';
 
@@ -92,14 +93,16 @@
 			<span class="mt-1 block text-xs font-normal text-muted">Maiden name, nickname, or any other name. Optional.</span>
 		</label>
 		<div class="grid gap-3 sm:grid-cols-2">
-			<label class="block text-sm font-semibold text-ink" for="dob">
-				Date of birth
-				<input class="field mt-1" id="dob" name="dob" type="date" value={form?.dob ?? ''} />
-			</label>
-			<label class="block text-sm font-semibold text-ink" for="sex">
-				Sex <span class="text-danger-fg" aria-hidden="true">*</span>
+			<div class="block">
+				<label class="block text-sm font-semibold text-ink" for="dob">Date of birth</label>
+				<DatePicker class="mt-1" id="dob" name="dob" value={form?.dob ?? ''} />
+			</div>
+			<div class="block">
+				<label class="block text-sm font-semibold text-ink" for="sex">
+					Sex <span class="text-danger-fg" aria-hidden="true">*</span>
+				</label>
 				<Select class="mt-1" id="sex" name="sex" required placeholder="Select" bind:value={sex} options={[{ value: 'Female', label: 'Female' }, { value: 'Male', label: 'Male' }]} />
-			</label>
+			</div>
 		</div>
 		<div>
 			<p class="text-sm font-semibold text-ink">NIC or passport <span class="text-danger-fg" aria-hidden="true">*</span></p>

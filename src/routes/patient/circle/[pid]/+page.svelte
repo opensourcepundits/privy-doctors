@@ -4,6 +4,7 @@
 	import AccessRequests from '#lib/components/AccessRequests.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Timeline from '#lib/components/Timeline.svelte';
+	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import { ageLabel } from '#lib/format';
 	import { historyEvents, type HistorySlice } from '#lib/history';
 	import type { PageProps } from './$types';
@@ -144,19 +145,19 @@
 				Treatment
 				<input id="circle-treatment-title" class="field mt-1" name="title" required maxlength="120" placeholder="Treatment" />
 			</label>
-			<label class="block text-sm font-semibold text-ink" for="circle-treatment-started">
-				Started
-				<input id="circle-treatment-started" class="field mt-1" name="occurred_on" type="date" required max={data.today} value={data.today} />
-			</label>
+			<div class="block">
+				<label class="block text-sm font-semibold text-ink" for="circle-treatment-started">Started</label>
+				<DatePicker id="circle-treatment-started" class="mt-1" name="occurred_on" required max={data.today} value={data.today} />
+			</div>
 			<label class="flex min-h-9 items-center gap-2 text-sm font-semibold text-ink pointer-coarse:min-h-11">
 				<input type="checkbox" name="ongoing" value="yes" bind:checked={treatmentOngoing} />
 				It is still going on
 			</label>
 			{#if !treatmentOngoing}
-				<label class="block text-sm font-semibold text-ink" for="circle-treatment-ended">
-					Ended
-					<input id="circle-treatment-ended" class="field mt-1" name="ended_on" type="date" required max={data.today} />
-				</label>
+				<div class="block">
+					<label class="block text-sm font-semibold text-ink" for="circle-treatment-ended">Ended</label>
+					<DatePicker id="circle-treatment-ended" class="mt-1" name="ended_on" required max={data.today} />
+				</div>
 			{/if}
 			<label class="block text-sm font-semibold text-ink" for="circle-treatment-notes">
 				Notes <span class="font-normal text-muted">(optional)</span>
@@ -188,10 +189,10 @@
 				Scan name
 				<input id="circle-scan-title" class="field mt-1" name="title" required maxlength="120" placeholder="Scan name" />
 			</label>
-			<label class="block text-sm font-semibold text-ink" for="circle-scan-date">
-				Date performed
-				<input id="circle-scan-date" class="field mt-1" name="performed_on" type="date" required max={data.today} value={data.today} />
-			</label>
+			<div class="block">
+				<label class="block text-sm font-semibold text-ink" for="circle-scan-date">Date performed</label>
+				<DatePicker id="circle-scan-date" class="mt-1" name="performed_on" required max={data.today} value={data.today} />
+			</div>
 			<label class="block text-sm font-semibold text-ink" for="circle-scan-file">
 				Scan file (image or PDF)
 				<input

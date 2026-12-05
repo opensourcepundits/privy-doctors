@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import AuthShell from '#lib/components/AuthShell.svelte';
 	import Select from '#lib/components/Select.svelte';
+	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import type { PageProps } from './$types';
 
 	let { form }: PageProps = $props();
@@ -80,7 +81,7 @@
 			<label class="block text-sm font-semibold text-ink" for="dob">
 				Date of birth <span class="font-normal text-muted">(optional)</span>
 			</label>
-			<input class="field mt-1" id="dob" name="dob" type="date" value={form?.dob ?? ''} />
+			<DatePicker class="mt-1" id="dob" name="dob" value={form?.dob ?? ''} />
 		</div>
 		<fieldset class="min-w-0 space-y-3 border-0 p-0">
 			<legend class="text-sm font-semibold text-ink">

@@ -7,6 +7,7 @@
 	import PrescriptionPhotoField from '#lib/components/PrescriptionPhotoField.svelte';
 	import DoseMarks from '#lib/components/DoseMarks.svelte';
 	import Mention from '#lib/components/Mention.svelte';
+	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import { frequencyTags, mealTags, tagsFrom } from '#lib/doses';
 	import { formatDate, isoDate, money, restDays } from '#lib/format';
 	import { describeMonitoringPlan } from '#lib/monitoring';
@@ -306,7 +307,7 @@
 	}
 </script>
 
-<header class="sticky top-14 z-20 space-y-2 border-b border-line bg-canvas px-4 py-3 print:static print:border-b print:bg-white lg:top-16 lg:bg-shell-desk lg:px-0">
+<header class="sticky top-14 z-sticky space-y-2 border-b border-line bg-canvas px-4 py-3 print:static print:border-b print:bg-white lg:top-16 lg:bg-shell-desk lg:px-0">
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div class="flex min-w-0 items-center gap-2">
 			<a
@@ -558,11 +559,13 @@
 							placeholder="e.g. 1 tab 30 minutes before food, finish full course"
 						/>
 					</label>
-					<label class="block text-sm font-semibold text-ink" for="med-complete">
-						Completion date
-						<span class="font-normal text-muted">optional</span>
-						<input class="field mt-1" id="med-complete" name="completes_on" type="date" bind:value={medicineCompletes} />
-					</label>
+					<div class="block">
+						<label class="block text-sm font-semibold text-ink" for="med-complete">
+							Completion date
+							<span class="font-normal text-muted">optional</span>
+						</label>
+						<DatePicker class="mt-1" id="med-complete" name="completes_on" bind:value={medicineCompletes} />
+					</div>
 					<div class="flex flex-wrap gap-2 [&>button]:w-auto">
 						<button class="btn" type="submit" disabled={busyKey === 'medication'}>
 							{busyKey === 'medication' ? 'Saving…' : 'Save medication'}
@@ -602,19 +605,20 @@
 				{/each}
 				<PrescriptionPhotoField onsend={() => (sentFrom = 'photo')} />
 			</div>
-			<label class="block text-sm font-semibold text-ink" for="rx-complete">
-				Prescription completion date
-				<span class="font-normal text-muted">optional</span>
-				<input
-					class="field mt-1"
+			<div class="block">
+				<label class="block text-sm font-semibold text-ink" for="rx-complete">
+					Prescription completion date
+					<span class="font-normal text-muted">optional</span>
+				</label>
+				<DatePicker
+					class="mt-1"
 					id="rx-complete"
 					name="completes_on"
-					type="date"
 					form="finalize"
 					bind:value={completesOn}
 					onchange={rememberCompletion}
 				/>
-			</label>
+			</div>
 		</div>
 	</section>
 
@@ -948,10 +952,12 @@
 						Vaccination <span class="text-danger-fg" aria-hidden="true">*</span>
 						<input class="field mt-1" id="vax-give-name" name="name" placeholder="e.g. Influenza quadrivalent" required maxlength="120" />
 					</label>
-					<label class="block text-sm font-semibold text-ink" for="vax-given">
-						Date given <span class="text-danger-fg" aria-hidden="true">*</span>
-						<input class="field mt-1" id="vax-given" name="given_on" type="date" required max={data.today} value={data.today} />
-					</label>
+					<div class="block">
+						<label class="block text-sm font-semibold text-ink" for="vax-given">
+							Date given <span class="text-danger-fg" aria-hidden="true">*</span>
+						</label>
+						<DatePicker class="mt-1" id="vax-given" name="given_on" required max={data.today} value={data.today} />
+					</div>
 					<label class="block text-sm font-semibold text-ink" for="vax-site">
 						Administration site
 						<span class="font-normal text-muted">optional</span>
@@ -1211,22 +1217,28 @@
 						<textarea class="field mt-1" id="cert-reason" name="reason" rows="3" required maxlength="500" bind:value={certReason} placeholder="Unfit for work because of an acute illness"></textarea>
 					</label>
 					<div class="grid gap-3 sm:grid-cols-2">
-						<label class="block text-sm font-semibold text-ink" for="cert-from">
-							Rest starts <span class="text-danger-fg" aria-hidden="true">*</span>
-							<input class="field mt-1" id="cert-from" name="rest_from" type="date" required bind:value={certFrom} />
-						</label>
-						<label class="block text-sm font-semibold text-ink" for="cert-until">
-							Rest ends <span class="text-danger-fg" aria-hidden="true">*</span>
-							<input class="field mt-1" id="cert-until" name="rest_until" type="date" required bind:value={certUntil} />
-						</label>
+						<div class="block">
+							<label class="block text-sm font-semibold text-ink" for="cert-from">
+								Rest starts <span class="text-danger-fg" aria-hidden="true">*</span>
+							</label>
+							<DatePicker class="mt-1" id="cert-from" name="rest_from" required bind:value={certFrom} />
+						</div>
+						<div class="block">
+							<label class="block text-sm font-semibold text-ink" for="cert-until">
+								Rest ends <span class="text-danger-fg" aria-hidden="true">*</span>
+							</label>
+							<DatePicker class="mt-1" id="cert-until" name="rest_until" required min={certFrom} bind:value={certUntil} />
+						</div>
 					</div>
 					{#if certifiedDays}
 						<p class="text-xs text-muted">{certifiedDays} {certifiedDays === 1 ? 'day' : 'days'} of certified rest, including both dates.</p>
 					{/if}
-					<label class="block text-sm font-semibold text-ink" for="cert-date">
-						Certificate date <span class="text-danger-fg" aria-hidden="true">*</span>
-						<input class="field mt-1" id="cert-date" name="issued_on" type="date" required bind:value={certDate} />
-					</label>
+					<div class="block">
+						<label class="block text-sm font-semibold text-ink" for="cert-date">
+							Certificate date <span class="text-danger-fg" aria-hidden="true">*</span>
+						</label>
+						<DatePicker class="mt-1" id="cert-date" name="issued_on" required bind:value={certDate} />
+					</div>
 					<button class="btn" type="submit" disabled={busyKey === 'certificate'}>
 						{busyKey === 'certificate' ? 'Saving…' : 'Save certificate'}
 					</button>

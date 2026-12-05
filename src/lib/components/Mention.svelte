@@ -15,9 +15,9 @@
 </script>
 
 {#if mentions}
-	{#each parts as part}
+	{#each parts as part, index (`${index}-${part.id ?? 0}-${part.text}`)}
 		{#if part.id}
-			<a class="pointer-events-auto relative z-10 font-semibold text-brand underline decoration-brand/30 underline-offset-2" href={href(part.id)}>{part.text}</a>
+			<a class="pointer-events-auto relative z-raised font-semibold text-brand underline decoration-brand/30 underline-offset-2" href={href(part.id)}>{part.text}</a>
 		{:else}{part.text}{/if}
 	{/each}
 {:else}

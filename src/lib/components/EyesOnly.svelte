@@ -48,7 +48,7 @@
 	<input type="hidden" name="back" value={back} />
 	<button
 		class={[
-			'pointer-events-auto relative z-10 inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:px-2.5',
+			'pointer-events-auto relative z-raised inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:px-2.5',
 			active
 				? 'border-brand bg-brand-wash text-brand-strong'
 				: 'border-field-border bg-surface text-ink-secondary hover:border-brand hover:bg-brand-wash hover:text-brand'
