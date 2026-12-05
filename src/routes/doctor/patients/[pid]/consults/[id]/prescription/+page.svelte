@@ -14,6 +14,7 @@
 	let meals = $state<string[]>([]);
 	let editingId = $state<number | null>(null);
 	let medicineCompletes = $state('');
+	let medicineInstruction = $state('');
 	let completesOn = $state('');
 	let photoPicked = $state(false);
 	let loadedId = 0;
@@ -24,16 +25,18 @@
 		frequency = '';
 		meals = [];
 		medicineCompletes = '';
+		medicineInstruction = '';
 		medList = false;
 	}
 
-	function editMedication(order: { id: number; title: string; tags: string | null; completes_on: Date | string | null }) {
+	function editMedication(order: { id: number; title: string; note?: string | null; tags: string | null; completes_on: Date | string | null }) {
 		const marks = tagsFrom(order.tags);
 		editingId = order.id;
 		medQuery = order.title;
 		frequency = marks.frequency;
 		meals = [...marks.meals];
 		medicineCompletes = isoDate(order.completes_on);
+		medicineInstruction = order.note ?? '';
 		medList = false;
 		open = true;
 	}
@@ -105,6 +108,7 @@
 						{@const marks = tagsFrom(order.tags)}
 						<div class="mt-1"><DoseMarks item={{ name: order.title, frequency: marks.frequency, schedule_detail: marks.meal }} /></div>
 					{/if}
+					{#if order.note}<p class="mt-1 text-xs text-[#334155]">{order.note}</p>{/if}
 					{#if order.completes_on}<p class="text-[11px] text-[#64748B]">Completes {formatDate(order.completes_on)}</p>{/if}
 				</div>
 				<div class="flex shrink-0 items-center gap-1">
@@ -216,6 +220,18 @@
 						{/each}
 					</div>
 				</fieldset>
+				<label class="block text-sm font-semibold">
+					Instruction
+					<span class="font-normal text-[#64748B]">optional</span>
+					<input
+						class="field mt-1"
+						name="note"
+						maxlength="300"
+						autocomplete="off"
+						bind:value={medicineInstruction}
+						placeholder="e.g. 1 tab 30 minutes before food, finish full course"
+					/>
+				</label>
 				<label class="block text-sm font-semibold">
 					Medicine completion date
 					<span class="font-normal text-[#64748B]">optional</span>

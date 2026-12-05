@@ -1,12 +1,18 @@
 <script lang="ts">
 	import type { MedEntry } from '#lib/report-form';
 
-	let { cards = $bindable() }: { cards: (MedEntry & { id: number })[] } = $props();
+	let {
+		cards = $bindable(),
+		prescribed = false
+	}: {
+		cards: (MedEntry & { id: number })[];
+		prescribed?: boolean;
+	} = $props();
 
 	function addMedicine() {
 		if (cards.length >= 12) return;
 		const id = cards.reduce((max, card) => Math.max(max, card.id), 0) + 1;
-		cards.push({ id, name: '', dose: '' });
+		cards.push({ id, name: '', dose: '', instruction: '' });
 	}
 
 	function removeMedicine(id: number) {
@@ -16,8 +22,12 @@
 </script>
 
 <fieldset>
-	<legend class="text-sm font-semibold">Medicines taken</legend>
-	<p class="mt-1 text-xs font-normal text-[#64748B]">Add each medicine on its own card. Dose is optional.</p>
+	<legend class="text-sm font-semibold">{prescribed ? 'Medicines prescribed' : 'Medicines taken'}</legend>
+	<p class="mt-1 text-xs font-normal text-[#64748B]">
+		{prescribed
+			? 'Add each prescribed medicine on its own card. Dose and instruction are optional.'
+			: 'Add each medicine on its own card. Dose is optional.'}
+	</p>
 	{#if cards.length}
 		<div class="mt-2 space-y-2">
 			{#each cards as card (card.id)}
@@ -34,6 +44,21 @@
 						Dose
 						<input class="field mt-1" name="med_dose" maxlength="80" autocomplete="off" bind:value={card.dose} placeholder="200 mg" />
 					</label>
+					{#if prescribed || card.instruction}
+						<label class="block text-sm font-semibold">
+							Instruction <span class="font-normal text-[#64748B]">optional</span>
+							<input
+								class="field mt-1"
+								name="med_instruction"
+								maxlength="240"
+								autocomplete="off"
+								bind:value={card.instruction}
+								placeholder="e.g. 1 tab 3 times a day before food"
+							/>
+						</label>
+					{:else}
+						<input type="hidden" name="med_instruction" value="" />
+					{/if}
 				</article>
 			{/each}
 		</div>

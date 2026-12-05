@@ -311,7 +311,13 @@ export function historyEvents(
 				title: report.title,
 				meta: [report.location, ended, strength, modules.symptom ? report.duration : '', report.ongoing ? 'Still going on' : ''].filter(Boolean).join(' · ') || 'Filed by the patient',
 				body: report.detail ?? '',
-				note: [report.meds_taken ? `Medicines taken: ${medsLabel(report.meds_taken)}` : '', alerted ? `Alerted ${alerted}` : '', report.added_by ? `Added by ${report.added_by}` : ''].filter(Boolean).join(' '),
+				note: [
+					report.meds_taken
+						? `${report.kind === 'third_party_consultation' ? 'Medicines prescribed' : 'Medicines taken'}: ${medsLabel(report.meds_taken)}`
+						: '',
+					alerted ? `Alerted ${alerted}` : '',
+					report.added_by ? `Added by ${report.added_by}` : ''
+				].filter(Boolean).join(' '),
 				href: links.report ? links.report(report.id) : '',
 				link: links.report ? 'Open report' : '',
 				image: '',

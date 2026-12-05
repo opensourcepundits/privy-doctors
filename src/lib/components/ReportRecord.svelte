@@ -72,10 +72,15 @@
 		{/if}
 		{#if modules.meds || meds.length}
 			<p>
-				<span class="text-[#64748B]">Medicines taken</span><br />
+				<span class="text-[#64748B]">{report.kind === 'third_party_consultation' ? 'Medicines prescribed' : 'Medicines taken'}</span><br />
 				{#if meds.length}
 					{#each meds as med, index (med.name + index)}
-						<span class="mt-1 block">{med.name}{#if med.dose} · {med.dose}{/if}</span>
+						<span class="mt-1 block">
+							{med.name}{#if med.dose} · {med.dose}{/if}
+							{#if med.instruction}
+								<span class="block text-xs text-[#64748B]">{med.instruction}</span>
+							{/if}
+						</span>
 					{/each}
 				{:else}
 					—

@@ -4447,7 +4447,13 @@ async function consultPrescriptionId(consultId: number, course: string, complete
 	return rx.id;
 }
 
-export async function fileSignedMedication(consultId: number, title: string, completesOn: string | null, tags: string) {
+export async function fileSignedMedication(
+	consultId: number,
+	title: string,
+	completesOn: string | null,
+	tags: string,
+	instruction = ''
+) {
 	const [consult] = await client<{ patient_id: number; completes_on: Date | string | null }[]>`
 		SELECT patient_id, completes_on FROM consultations WHERE id = ${consultId}
 	`;
@@ -4464,7 +4470,9 @@ export async function fileSignedMedication(consultId: number, title: string, com
 		`;
 	}
 	const marks = tagsFrom(tags);
-	const sig = [marks.frequency, marks.meal].filter(Boolean).join('. ');
+	const noteText = instruction.trim();
+	const sig = [marks.frequency, marks.meal, noteText].filter(Boolean).join('. ');
+	const scheduleDetail = [marks.meal, noteText].filter(Boolean).join(' · ');
 	const [count] = await client<{ count: number }[]>`
 		SELECT COUNT(*)::int AS count FROM prescription_items WHERE prescription_id = ${rxId}
 	`;
@@ -4481,7 +4489,7 @@ export async function fileSignedMedication(consultId: number, title: string, com
 			${count.count},
 			${completesOn},
 			${await sealText(consult.patient_id, 'frequency', marks.frequency || null)},
-			${await sealText(consult.patient_id, 'schedule_detail', marks.meal || null)}
+			${await sealText(consult.patient_id, 'schedule_detail', scheduleDetail || null)}
 		)
 	`;
 }
@@ -4493,7 +4501,8 @@ export async function updateConsultMedication(
 	doctorName: string,
 	title: string,
 	completesOn: string | null,
-	tags: string
+	tags: string,
+	instruction = ''
 ) {
 	const [stored] = await client<
 		{ id: number; kind: string; title: string; patient_id: number; doctor_id: number; status: string }[]
@@ -4507,9 +4516,11 @@ export async function updateConsultMedication(
 	const order = await presentChart(stored.patient_id, stored);
 	if (order.kind !== 'medication') return { error: 'That medication is no longer on this prescription.' as const };
 	const previous = order.title;
+	const noteText = instruction.trim();
 	await client`
 		UPDATE consultation_orders
 		SET title = ${await sealText(stored.patient_id, 'title', title)},
+			note = ${noteText ? await sealText(stored.patient_id, 'note', noteText) : null},
 			completes_on = ${completesOn},
 			tags = ${tags ? await sealText(stored.patient_id, 'tags', tags) : null}
 		WHERE id = ${orderId}
@@ -4518,11 +4529,18 @@ export async function updateConsultMedication(
 		await releaseMedicineUse(doctorId, previous);
 		await recordMedicineUse(doctorId, doctorName, title, '');
 	}
-	if (stored.status === 'signed') await reviseFiledMedication(consultId, previous, title, completesOn, tags);
+	if (stored.status === 'signed') await reviseFiledMedication(consultId, previous, title, completesOn, tags, noteText);
 	return { saved: true as const };
 }
 
-async function reviseFiledMedication(consultId: number, previousTitle: string, title: string, completesOn: string | null, tags: string) {
+async function reviseFiledMedication(
+	consultId: number,
+	previousTitle: string,
+	title: string,
+	completesOn: string | null,
+	tags: string,
+	instruction = ''
+) {
 	const [consult] = await client<{ patient_id: number }[]>`
 		SELECT patient_id FROM consultations WHERE id = ${consultId}
 	`;
@@ -4533,7 +4551,7 @@ async function reviseFiledMedication(consultId: number, previousTitle: string, t
 		SELECT id FROM prescriptions WHERE patient_id = ${consult.patient_id} AND code = ${code}
 	`;
 	if (!rx) {
-		await fileSignedMedication(consultId, title, completesOn, tags);
+		await fileSignedMedication(consultId, title, completesOn, tags, instruction);
 		return;
 	}
 	const items = await presentChart(
@@ -4544,17 +4562,19 @@ async function reviseFiledMedication(consultId: number, previousTitle: string, t
 	);
 	const item = items.find((row) => row.name === previousTitle);
 	if (!item) {
-		await fileSignedMedication(consultId, title, completesOn, tags);
+		await fileSignedMedication(consultId, title, completesOn, tags, instruction);
 		return;
 	}
 	const marks = tagsFrom(tags);
-	const sig = [marks.frequency, marks.meal].filter(Boolean).join('. ');
+	const noteText = instruction.trim();
+	const sig = [marks.frequency, marks.meal, noteText].filter(Boolean).join('. ');
+	const scheduleDetail = [marks.meal, noteText].filter(Boolean).join(' · ');
 	await client`
 		UPDATE prescription_items
 		SET name = ${await sealText(consult.patient_id, 'name', title)},
 			sig = ${await sealText(consult.patient_id, 'sig', sig)},
 			frequency = ${await sealText(consult.patient_id, 'frequency', marks.frequency || null)},
-			schedule_detail = ${await sealText(consult.patient_id, 'schedule_detail', marks.meal || null)},
+			schedule_detail = ${await sealText(consult.patient_id, 'schedule_detail', scheduleDetail || null)},
 			completes_on = ${completesOn}
 		WHERE id = ${item.id}
 	`;
@@ -4807,7 +4827,9 @@ export async function finalizeConsult(
 		`;
 		for (const [index, med] of meds.entries()) {
 			const marks = tagsFrom(med.tags);
-			const sig = [marks.frequency, marks.meal].filter(Boolean).join('. ');
+			const noteText = String(med.note ?? '').trim();
+			const sig = [marks.frequency, marks.meal, noteText].filter(Boolean).join('. ');
+			const scheduleDetail = [marks.meal, noteText].filter(Boolean).join(' · ');
 			await client`
 				INSERT INTO prescription_items (
 					prescription_id, name, form, sig, refills, sort_order, completes_on,
@@ -4821,7 +4843,7 @@ export async function finalizeConsult(
 					${index},
 					${isoDate(med.completes_on) || null},
 					${await sealText(consult.patient_id, 'frequency', marks.frequency || null)},
-					${await sealText(consult.patient_id, 'schedule_detail', marks.meal || null)}
+					${await sealText(consult.patient_id, 'schedule_detail', scheduleDetail || null)}
 				)
 			`;
 		}

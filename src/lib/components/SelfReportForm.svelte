@@ -40,7 +40,11 @@
 			systolic: values.systolic ?? '',
 			diastolic: values.diastolic ?? '',
 			heartRate: values.heartRate ?? '',
-			meds: values.meds.map((med: MedEntry) => ({ name: med.name, dose: med.dose }))
+			meds: values.meds.map((med: MedEntry) => ({
+				name: med.name,
+				dose: med.dose,
+				instruction: med.instruction ?? ''
+			}))
 		};
 	}
 	const draft = snapshot();
@@ -56,8 +60,77 @@
 	let diastolic = $state(draft.diastolic);
 	let heartRate = $state(draft.heartRate);
 	let detail = $state(draft.detail);
-	let cards = $state(draft.meds.map((med: MedEntry, index: number) => ({ id: index + 1, name: med.name, dose: med.dose })));
+	let cards = $state(
+		draft.meds.map((med: MedEntry, index: number) => ({
+			id: index + 1,
+			name: med.name,
+			dose: med.dose,
+			instruction: med.instruction ?? ''
+		}))
+	);
 	let showPhysicians = $state(false);
+	let selectedFiles = $state<File[]>([]);
+	let fileError = $state('');
+	let draggingFiles = $state(false);
+	const MAX_FILES = 4;
+	const MAX_FILE_BYTES = 8 * 1024 * 1024;
+
+	function formatFileSize(bytes: number) {
+		if (bytes < 1024) return `${bytes} B`;
+		if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10 * 1024 ? 1 : 0)} KB`;
+		return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+	}
+
+	function isPdfFile(file: File) {
+		return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+	}
+
+	function syncInputFiles(input: HTMLInputElement | null, files: File[]) {
+		if (!input || typeof DataTransfer === 'undefined') return;
+		const dt = new DataTransfer();
+		for (const file of files) dt.items.add(file);
+		input.files = dt.files;
+	}
+
+	function appendFiles(incoming: FileList | File[], input: HTMLInputElement | null) {
+		fileError = '';
+		const next = [...selectedFiles];
+		for (const file of Array.from(incoming)) {
+			if (next.length >= MAX_FILES) {
+				fileError = `You can attach at most ${MAX_FILES} files.`;
+				break;
+			}
+			if (file.size > MAX_FILE_BYTES) {
+				fileError = `“${file.name}” is larger than 8 MB.`;
+				continue;
+			}
+			const duplicate = next.some((item) => item.name === file.name && item.size === file.size && item.lastModified === file.lastModified);
+			if (!duplicate) next.push(file);
+		}
+		selectedFiles = next;
+		syncInputFiles(input, next);
+	}
+
+	function handleFileChange(event: Event & { currentTarget: HTMLInputElement }) {
+		const input = event.currentTarget;
+		if (input.files?.length) appendFiles(input.files, input);
+	}
+
+	function handleFileDrop(event: DragEvent) {
+		event.preventDefault();
+		draggingFiles = false;
+		const input = document.getElementById('files') as HTMLInputElement | null;
+		if (event.dataTransfer?.files?.length) appendFiles(event.dataTransfer.files, input);
+	}
+
+	function removeFile(index: number) {
+		fileError = '';
+		const next = selectedFiles.filter((_, idx) => idx !== index);
+		selectedFiles = next;
+		const input = document.getElementById('files') as HTMLInputElement | null;
+		syncInputFiles(input, next);
+	}
+
 	const modules = $derived(reportShows(kind));
 	const locationHint = $derived(
 		kind === 'third_party_consultation'
@@ -173,18 +246,97 @@
 		</label>
 	{/if}
 	{#if modules.meds}
-		<ReportMedCards bind:cards />
+		<ReportMedCards bind:cards prescribed={kind === 'third_party_consultation'} />
 	{/if}
 	<label class="block text-sm font-semibold" for="detail">
 		Notes
 		<textarea class="field mt-1 min-h-28" id="detail" name="detail" maxlength="1000" placeholder="Anything a clinician should know" bind:value={detail}></textarea>
 	</label>
 	{#if attachments}
-		<label class="block text-sm font-semibold" for="files">
-			Lab report or supporting document
-			<input class="mt-1 block w-full text-sm" id="files" name="files" type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,.pdf" />
-			<span class="mt-1 block text-xs font-normal text-[#64748B]">Images or PDFs. Up to 4 files, 8 MB each.</span>
-		</label>
+		<fieldset class="space-y-2">
+			<div class="flex items-baseline justify-between gap-2">
+				<legend class="text-sm font-semibold text-ink">
+					Lab report or supporting document <span class="font-normal text-[#64748B]">optional</span>
+				</legend>
+				<span class="nums text-xs font-medium text-[#64748B]">{selectedFiles.length} / {MAX_FILES} files</span>
+			</div>
+
+			<div
+				class="rounded-xl border-2 border-dashed p-4 transition {draggingFiles
+					? 'border-brand bg-brand-wash'
+					: 'border-[#CBD5E1] bg-[#F8FAFC] hover:border-brand/60'}"
+				role="region"
+				aria-label="Upload supporting documents"
+				ondragover={(event) => {
+					event.preventDefault();
+					draggingFiles = true;
+				}}
+				ondragleave={() => (draggingFiles = false)}
+				ondrop={handleFileDrop}
+			>
+				<input
+					class="sr-only"
+					id="files"
+					name="files"
+					type="file"
+					multiple
+					accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,.pdf"
+					onchange={handleFileChange}
+				/>
+				<div class="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+					<div class="flex items-center gap-3">
+						<span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-brand-tint bg-white text-brand">
+							<span class="material-symbols-outlined text-[22px]">upload_file</span>
+						</span>
+						<div class="min-w-0">
+							<p class="text-sm font-semibold text-ink">
+								{selectedFiles.length ? 'Add another document or drop files here' : 'Drop files here or browse your device'}
+							</p>
+							<p class="text-xs text-[#64748B]">Images (JPG, PNG, WebP) or PDFs · Up to {MAX_FILES} files, 8 MB each</p>
+						</div>
+					</div>
+					{#if selectedFiles.length < MAX_FILES}
+						<label class="btn-sm shrink-0 cursor-pointer" for="files">
+							<span class="material-symbols-outlined text-[16px]">attach_file</span>
+							{selectedFiles.length ? 'Add files' : 'Choose files'}
+						</label>
+					{/if}
+				</div>
+
+				{#if selectedFiles.length}
+					<ul class="mt-3 space-y-1.5 border-t border-[#E2E8F0] pt-3">
+						{#each selectedFiles as file, index (`${file.name}-${file.size}-${file.lastModified}-${index}`)}
+							<li class="flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2">
+								<div class="flex min-w-0 items-center gap-2.5">
+									<span class="grid h-8 w-8 shrink-0 place-items-center rounded-md {isPdfFile(file) ? 'bg-rose-50 text-rose-700' : 'bg-brand-soft text-brand'}">
+										<span class="material-symbols-outlined text-[18px]">
+											{isPdfFile(file) ? 'picture_as_pdf' : 'image'}
+										</span>
+									</span>
+									<div class="min-w-0">
+										<p class="truncate text-sm font-medium text-ink">{file.name}</p>
+										<p class="nums text-xs text-[#64748B]">{formatFileSize(file.size)}</p>
+									</div>
+								</div>
+								<button
+									class="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-line px-2 text-xs font-semibold text-[#64748B] hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+									type="button"
+									aria-label="Remove {file.name}"
+									onclick={() => removeFile(index)}
+								>
+									<span class="material-symbols-outlined text-[15px]">close</span>
+									Remove
+								</button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</div>
+
+			{#if fileError}
+				<p class="text-xs font-medium text-red-600" role="alert">{fileError}</p>
+			{/if}
+		</fieldset>
 	{/if}
 	{#if clinicians}
 		<div>
