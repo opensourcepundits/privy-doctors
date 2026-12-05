@@ -2,12 +2,18 @@
 	import { afterNavigate, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, setContext } from 'svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import Frame from '#lib/components/Frame.svelte';
 	import { pwa } from '#lib/pwa.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
 	const openConsults = 'doctor:open-consults';
+
+	let cancelDialogOpen = $state(false);
+	let cancelPatientName = $state('');
+	let pendingCancelForm = $state<HTMLFormElement | null>(null);
+	let confirmedCancelForm: HTMLFormElement | null = null;
 
 	onMount(() => {
 		void pwa.syncOfflineData({ force: true });
@@ -23,6 +29,26 @@
 		if (document.visibilityState !== 'visible' || !navigator.onLine) return;
 		invalidate(openConsults);
 	}
+
+	function handleCancelSubmit(event: SubmitEvent & { currentTarget: HTMLFormElement }, patientName: string) {
+		if (confirmedCancelForm === event.currentTarget) {
+			confirmedCancelForm = null;
+			return;
+		}
+		event.preventDefault();
+		pendingCancelForm = event.currentTarget;
+		cancelPatientName = patientName;
+		cancelDialogOpen = true;
+	}
+
+	function confirmCancel() {
+		const target = pendingCancelForm;
+		cancelDialogOpen = false;
+		if (!target) return;
+		confirmedCancelForm = target;
+		target.requestSubmit();
+	}
+
 	setContext('mentions', {
 		get doctors() {
 			return data.directory;
@@ -44,7 +70,7 @@
 	const nav = $derived([
 		{ href: '/doctor', label: 'Home', icon: 'home' },
 		{ href: '/doctor/history', label: 'History', icon: 'history' },
-		{ href: '/doctor/search?intent=consult', label: 'Consult', icon: 'add', fab: true },
+		{ href: '/doctor/search?intent=consult', label: 'Consult', icon: 'add', fab: true, badge: data.openConsults.length || undefined },
 		{ href: '/doctor/analytics', label: 'Data', icon: 'monitoring' },
 		{ href: '/doctor/profile', label: 'Profile', icon: 'person' }
 	]);
@@ -69,10 +95,16 @@
 	markSeen="/doctor/notifications?/seen"
 >
 	{#each sessions as session (session.id)}
-		<div class="mx-4 mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm lg:mx-0">
-			<p class="min-w-0 flex-1">Consultation in progress with <span class="font-semibold">{session.first_name} {session.last_name}</span>.</p>
+		<div class="mx-4 mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-warning-border bg-warning-soft px-4 py-3 text-sm text-ink print:hidden lg:mx-0">
+			<p class="min-w-0 flex-1">
+				Consultation in progress with <span class="font-semibold">{session.first_name} {session.last_name}</span>.
+			</p>
 			<a class="btn-sm" href="/doctor/patients/{session.pid}/consult">Resume</a>
-			<form method="POST" action="/doctor/session?/cancel" onsubmit={(event) => { if (!confirm(`Cancel the consultation with ${session.first_name} ${session.last_name}? Notes from this session will be discarded.`)) event.preventDefault(); }}>
+			<form
+				method="POST"
+				action="/doctor/session?/cancel"
+				onsubmit={(event) => handleCancelSubmit(event, `${session.first_name} ${session.last_name}`)}
+			>
 				<input type="hidden" name="id" value={session.id} />
 				<input type="hidden" name="return" value={path} />
 				<button class="btn-sm-danger" type="submit">Cancel</button>
@@ -81,3 +113,14 @@
 	{/each}
 	{@render children()}
 </Frame>
+
+<ConfirmDialog
+	bind:open={cancelDialogOpen}
+	title="Cancel active consultation?"
+	description="Cancel the consultation with {cancelPatientName}? Notes from this session will be discarded."
+	confirmLabel="Cancel consultation"
+	cancelLabel="Keep session"
+	tone="danger"
+	onconfirm={confirmCancel}
+	oncancel={() => (pendingCancelForm = null)}
+/>

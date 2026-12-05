@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { enhance } from '$app/forms';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import { formatDate, formatTime, isoDate, liveDay } from '#lib/format';
 	import {
 		buildDateWindow,
@@ -37,6 +39,28 @@
 		deleteAction?: string;
 		compact?: boolean;
 	} = $props();
+
+	let deleteDialogOpen = $state(false);
+	let pendingDeleteForm = $state<HTMLFormElement | null>(null);
+	let confirmedDeleteForm: HTMLFormElement | null = null;
+
+	function handleDeleteEntrySubmit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
+		if (confirmedDeleteForm === event.currentTarget) {
+			confirmedDeleteForm = null;
+			return;
+		}
+		event.preventDefault();
+		pendingDeleteForm = event.currentTarget;
+		deleteDialogOpen = true;
+	}
+
+	function confirmDeleteEntry() {
+		const target = pendingDeleteForm;
+		deleteDialogOpen = false;
+		if (!target) return;
+		confirmedDeleteForm = target;
+		target.requestSubmit();
+	}
 
 	type StackTrack =
 		| {
@@ -782,11 +806,13 @@
 												}}
 												onkeydown={(event) => {
 													if (event.key === 'Enter' || event.key === ' ') {
+														event.preventDefault();
 														hoverDay = gap.day;
 														hoverEntryId = null;
 													}
 												}}
 											>
+												<rect x={gx - 12} y={PAD_T} width="24" height={PLOT_H} fill="transparent" />
 												<line x1={gx} y1={PAD_T} x2={gx} y2={PAD_T + PLOT_H} stroke="#f59e0b" stroke-width="1.25" stroke-dasharray="3 3" opacity="0.55" />
 												<rect x={gx - 3.5} y={PAD_T + PLOT_H - 7} width="7" height="7" transform="rotate(45 {gx} {PAD_T + PLOT_H - 3.5})" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" />
 											</g>
@@ -905,11 +931,13 @@
 												}}
 												onkeydown={(event) => {
 													if (event.key === 'Enter' || event.key === ' ') {
+														event.preventDefault();
 														hoverDay = gap.day;
 														hoverEntryId = null;
 													}
 												}}
 											>
+												<rect x={gx - 12} y={PAD_T} width="24" height={PLOT_H} fill="transparent" />
 												<line x1={gx} y1={PAD_T} x2={gx} y2={PAD_T + PLOT_H} stroke="#f59e0b" stroke-width="1.25" stroke-dasharray="3 3" opacity="0.55" />
 												<rect x={gx - 3.5} y={PAD_T + PLOT_H - 7} width="7" height="7" transform="rotate(45 {gx} {PAD_T + PLOT_H - 3.5})" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" />
 											</g>
@@ -1036,11 +1064,13 @@
 												}}
 												onkeydown={(event) => {
 													if (event.key === 'Enter' || event.key === ' ') {
+														event.preventDefault();
 														hoverDay = gap.day;
 														hoverEntryId = null;
 													}
 												}}
 											>
+												<rect x={gx - 12} y={PAD_T} width="24" height={PLOT_H} fill="transparent" />
 												<line x1={gx} y1={PAD_T} x2={gx} y2={PAD_T + PLOT_H} stroke="#f59e0b" stroke-width="1.25" stroke-dasharray="3 3" opacity="0.55" />
 												<rect x={gx - 3.5} y={PAD_T + PLOT_H - 7} width="7" height="7" transform="rotate(45 {gx} {PAD_T + PLOT_H - 3.5})" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" />
 											</g>
@@ -1101,16 +1131,7 @@
 										<line x1={PAD_L} y1="28" x2={PAD_L + PLOT_W} y2="28" stroke="#e2e8f0" stroke-width="1.5" />
 										{#each planMissing as gap (gap.day)}
 											{@const gx = xForDayCenter(gap.day)}
-											<rect
-												x={gx - 4.5}
-												y="23.5"
-												width="9"
-												height="9"
-												rx="2"
-												fill="#fef3c7"
-												stroke="#d97706"
-												stroke-width="1.25"
-												stroke-dasharray="2 1.5"
+											<g
 												class="cursor-pointer"
 												role="button"
 												tabindex="0"
@@ -1125,11 +1146,25 @@
 												}}
 												onkeydown={(event) => {
 													if (event.key === 'Enter' || event.key === ' ') {
+														event.preventDefault();
 														hoverDay = gap.day;
 														hoverEntryId = null;
 													}
 												}}
-											/>
+											>
+												<rect x={gx - 12} y="14" width="24" height="28" fill="transparent" />
+												<rect
+													x={gx - 4.5}
+													y="23.5"
+													width="9"
+													height="9"
+													rx="2"
+													fill="#fef3c7"
+													stroke="#d97706"
+													stroke-width="1.25"
+													stroke-dasharray="2 1.5"
+												/>
+											</g>
 										{/each}
 										{#if crosshairX != null}
 											<line x1={crosshairX} y1="6" x2={crosshairX} y2="52" stroke="#26487a" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
@@ -1428,17 +1463,15 @@
 												method="POST"
 												action={deleteAction}
 												use:enhance
-												onsubmit={(event) => {
-													if (!confirm('Remove this logged reading?')) event.preventDefault();
-												}}
+												onsubmit={handleDeleteEntrySubmit}
 											>
 												<input type="hidden" name="entry_id" value={entry.id} />
 												<button
-													class="grid h-7 w-7 shrink-0 place-items-center rounded text-muted hover:bg-red-50 hover:text-red-600"
+													class="grid h-8 w-8 shrink-0 place-items-center rounded text-muted hover:bg-danger-soft hover:text-danger-fg pointer-coarse:h-11 pointer-coarse:w-11"
 													type="submit"
 													aria-label="Remove reading"
 												>
-													<span class="material-symbols-outlined text-[16px]">delete_outline</span>
+													<Icon name="delete_outline" class="text-[16px]" />
 												</button>
 											</form>
 										{/if}
@@ -1454,3 +1487,14 @@
 		{/if}
 	</div>
 {/if}
+
+<ConfirmDialog
+	bind:open={deleteDialogOpen}
+	title="Remove logged reading?"
+	description="Remove this logged reading from the chart? This cannot be undone."
+	confirmLabel="Remove reading"
+	cancelLabel="Keep reading"
+	tone="danger"
+	onconfirm={confirmDeleteEntry}
+	oncancel={() => (pendingDeleteForm = null)}
+/>

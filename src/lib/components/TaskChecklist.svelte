@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { enhance, type SubmitFunction } from '$app/forms';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import Mention from '#lib/components/Mention.svelte';
 	import MonitoringChartStack from '#lib/components/MonitoringChartStack.svelte';
 	import MonitoringCheckIn from '#lib/components/MonitoringCheckIn.svelte';
@@ -68,6 +70,29 @@
 	let sending = $state<number | null>(null);
 	let expandedCharts = $state<Record<number, boolean>>({});
 	let editingPlanId = $state<number | null>(null);
+	let deleteDialogOpen = $state(false);
+	let deletePlanTitle = $state('');
+	let pendingDeleteForm = $state<HTMLFormElement | null>(null);
+	let confirmedDeleteForm: HTMLFormElement | null = null;
+
+	function handleDeletePlanSubmit(event: SubmitEvent & { currentTarget: HTMLFormElement }, title: string) {
+		if (confirmedDeleteForm === event.currentTarget) {
+			confirmedDeleteForm = null;
+			return;
+		}
+		event.preventDefault();
+		pendingDeleteForm = event.currentTarget;
+		deletePlanTitle = title;
+		deleteDialogOpen = true;
+	}
+
+	function confirmDeletePlan() {
+		const target = pendingDeleteForm;
+		deleteDialogOpen = false;
+		if (!target) return;
+		confirmedDeleteForm = target;
+		target.requestSubmit();
+	}
 
 	const activeToday = $derived(browser ? liveDay() : today || liveDay());
 
@@ -246,7 +271,7 @@
 													type="button"
 													onclick={() => (editingPlanId = editingPlanId === plan.id ? null : plan.id)}
 												>
-													<span class="material-symbols-outlined text-[16px]">{editingPlanId === plan.id ? 'close' : 'edit'}</span>
+													<Icon name={editingPlanId === plan.id ? 'close' : 'edit'} class="text-[16px]" />
 													{editingPlanId === plan.id ? 'Close edit' : 'Edit plan'}
 												</button>
 											{/if}
@@ -263,13 +288,11 @@
 												<form
 													method="POST"
 													action="?/deletePlan"
-													onsubmit={(event) => {
-														if (!confirm(`Remove "${plan.title}" and all its logged readings from your chart?`)) event.preventDefault();
-													}}
+													onsubmit={(event) => handleDeletePlanSubmit(event, plan.title)}
 												>
 													<input type="hidden" name="plan_id" value={plan.id} />
 													<button class="btn-sm-danger" type="submit">
-														<span class="material-symbols-outlined text-[15px]">delete_outline</span>
+														<Icon name="delete_outline" class="text-[15px]" />
 														Remove from chart
 													</button>
 												</form>
@@ -303,15 +326,15 @@
 										{/if}
 									</div>
 								{:else if monitoring}
-									<p class="mt-1 text-sm text-[#64748B]">Monitoring plan details unavailable.</p>
+									<p class="mt-1 text-sm text-muted">Monitoring plan details unavailable.</p>
 								{:else if vaccine && done}
-									<p class="mt-1 text-sm text-emerald-700">Recorded on the vaccination card</p>
+									<p class="mt-1 text-sm text-success-fg">Recorded on the vaccination card</p>
 									{#if task.has_proof && task.vaccination_id}
-										<a class="mt-2 block overflow-hidden rounded-xl border border-[#E2E8F0]" href="/files/vaccinations/{task.vaccination_id}" target="_blank" rel="noreferrer">
-											<img class="max-h-64 w-full bg-white object-contain" src="/files/vaccinations/{task.vaccination_id}" alt="Proof for {task.title}" />
+										<a class="mt-2 block overflow-hidden rounded-lg border border-line" href="/files/vaccinations/{task.vaccination_id}" target="_blank" rel="noreferrer">
+											<img class="max-h-64 w-full bg-surface object-contain" src="/files/vaccinations/{task.vaccination_id}" alt="Proof for {task.title}" loading="lazy" decoding="async" />
 										</a>
 									{:else}
-										<p class="mt-1 text-sm text-[#64748B]">No photo was attached.</p>
+										<p class="mt-1 text-sm text-muted">No photo was attached.</p>
 									{/if}
 									{#if vaccinate}
 										<a class="btn mt-3" href="/patient/vaccinations">View on your vaccination card</a>
@@ -319,39 +342,46 @@
 								{:else if vaccine && vaccinate}
 									<form class="mt-2 space-y-2" method="POST" action="?/vaccination" enctype="multipart/form-data">
 										<input type="hidden" name="task" value={task.id} />
-										<label class="block text-sm font-semibold" for="given-{task.id}">
+										<label class="block text-sm font-semibold text-ink" for="given-{task.id}">
 											Date given
 											<input class="field mt-1" id="given-{task.id}" name="given_on" type="date" required max={liveDay()} />
 										</label>
-										<p class="text-sm font-semibold">
+										<p class="text-sm font-semibold text-ink">
 											Photo of the record
-											<span class="font-normal text-[#64748B]">optional</span>
+											<span class="font-normal text-muted">optional</span>
 										</p>
-										<label class="btn" for="proof-{task.id}">Choose file</label>
-										<input
-											class="sr-only"
-											id="proof-{task.id}"
-											name="proof"
-											type="file"
-											accept="image/jpeg,image/png,image/gif,image/webp"
-											onchange={(event) => remember(task.id, event.currentTarget)}
-										/>
-										{#if chosen[task.id]}<p class="text-xs text-[#64748B]">{chosen[task.id]}</p>{/if}
+										<label class="btn focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2" for="proof-{task.id}">
+											Choose file
+											<input
+												class="sr-only"
+												id="proof-{task.id}"
+												name="proof"
+												type="file"
+												accept="image/jpeg,image/png,image/gif,image/webp"
+												onchange={(event) => remember(task.id, event.currentTarget)}
+											/>
+										</label>
+										{#if chosen[task.id]}<p class="text-xs text-muted">{chosen[task.id]}</p>{/if}
 										<button class="btn" type="submit">Record on my vaccination card</button>
 									</form>
 								{:else if vaccine}
-									<p class="mt-1 text-sm text-[#64748B]">Waiting for the patient to record this vaccination.</p>
+									<p class="mt-1 text-sm text-muted">Waiting for the patient to record this vaccination.</p>
 								{:else if task.stored_name}
-									<p class="mt-1 text-sm text-emerald-700">Result received{task.file_name ? ` · ${task.file_name}` : ''}</p>
-									<iframe class="mt-2 h-72 w-full rounded-xl border border-[#E2E8F0] bg-white" title="{task.title} result" src="/files/tasks/{task.id}"></iframe>
-									<a class="btn mt-3" href="/files/tasks/{task.id}?download">Download PDF</a>
+									<p class="mt-1 text-sm text-success-fg">Result received{task.file_name ? ` · ${task.file_name}` : ''}</p>
+									<iframe class="mt-2 h-72 w-full rounded-lg border border-line bg-surface" title="{task.title} result" src="/files/tasks/{task.id}" loading="lazy"></iframe>
+									<div class="action-row mt-3">
+										<a class="btn" href="/files/tasks/{task.id}" target="_blank" rel="noreferrer">Open PDF</a>
+										<a class="btn-line" href="/files/tasks/{task.id}?download">Download PDF</a>
+									</div>
 									{#if upload}
 										<form class="mt-3 space-y-2" method="POST" action="?/upload" enctype="multipart/form-data" use:enhance={uploaded(task.id)}>
 											<input type="hidden" name="task" value={task.id} />
-											<label class="btn" for="replace-{task.id}">Replace the PDF</label>
-											<input class="sr-only" id="replace-{task.id}" name="result" type="file" accept="application/pdf,.pdf" required onchange={(event) => remember(task.id, event.currentTarget)} />
+											<label class="btn-line focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2" for="replace-{task.id}">
+												Replace the PDF
+												<input class="sr-only" id="replace-{task.id}" name="result" type="file" accept="application/pdf,.pdf" required onchange={(event) => remember(task.id, event.currentTarget)} />
+											</label>
 											{#if chosen[task.id]}
-												<p class="text-xs text-[#64748B]">{chosen[task.id]}</p>
+												<p class="text-xs text-muted">{chosen[task.id]}</p>
 												<button class="btn" type="submit" disabled={sending === task.id}>{sending === task.id ? 'Uploading…' : 'Upload replacement'}</button>
 											{/if}
 										</form>
@@ -359,15 +389,17 @@
 								{:else if upload}
 									<form class="mt-2 space-y-2" method="POST" action="?/upload" enctype="multipart/form-data" use:enhance={uploaded(task.id)}>
 										<input type="hidden" name="task" value={task.id} />
-										<label class="btn" for="result-{task.id}">{chosen[task.id] ? 'Choose a different PDF' : 'Upload the result PDF'}</label>
-										<input class="sr-only" id="result-{task.id}" name="result" type="file" accept="application/pdf,.pdf" required onchange={(event) => remember(task.id, event.currentTarget)} />
+										<label class="btn focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2" for="result-{task.id}">
+											{chosen[task.id] ? 'Choose a different PDF' : 'Upload the result PDF'}
+											<input class="sr-only" id="result-{task.id}" name="result" type="file" accept="application/pdf,.pdf" required onchange={(event) => remember(task.id, event.currentTarget)} />
+										</label>
 										{#if chosen[task.id]}
-											<p class="text-xs text-[#64748B]">{chosen[task.id]}</p>
+											<p class="text-xs text-muted">{chosen[task.id]}</p>
 											<button class="btn" type="submit" disabled={sending === task.id}>{sending === task.id ? 'Saving…' : 'Mark done and save PDF'}</button>
 										{/if}
 									</form>
 								{:else}
-									<p class="mt-1 text-sm text-[#64748B]">Waiting for the patient to upload the PDF.</p>
+									<p class="mt-1 text-sm text-muted">Waiting for the patient to upload the PDF.</p>
 								{/if}
 							</div>
 						</li>
@@ -377,5 +409,16 @@
 		{/each}
 	</div>
 {:else}
-	<p class="card text-sm text-[#64748B]">No tests, vaccinations, or monitoring plans are on this checklist yet.</p>
+	<p class="card text-sm text-muted">No tests, vaccinations, or monitoring plans are on this checklist yet.</p>
 {/if}
+
+<ConfirmDialog
+	bind:open={deleteDialogOpen}
+	title="Remove monitoring plan?"
+	description='Remove "{deletePlanTitle}" and all its logged readings from your chart?'
+	confirmLabel="Remove plan"
+	cancelLabel="Keep plan"
+	tone="danger"
+	onconfirm={confirmDeletePlan}
+	oncancel={() => (pendingDeleteForm = null)}
+/>

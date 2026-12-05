@@ -9,6 +9,8 @@
 
 	let { children }: LayoutProps = $props();
 	const themeColor = $derived(page.url.pathname.startsWith('/patient') ? '#1d4f8a' : '#0e6b6b');
+	const SW_UPDATE_INTERVAL_MS = 15 * 60 * 1000;
+	let lastSwUpdateCheck = 0;
 
 	onMount(() => {
 		pwa.init();
@@ -19,7 +21,9 @@
 		if (navigator.onLine && (pathname === '/login' || pathname === '/doctors/login')) {
 			void pwa.clearOfflineData();
 		}
-		if ('serviceWorker' in navigator && navigator.onLine) {
+		const now = Date.now();
+		if ('serviceWorker' in navigator && navigator.onLine && now - lastSwUpdateCheck >= SW_UPDATE_INTERVAL_MS) {
+			lastSwUpdateCheck = now;
 			try {
 				const registration = await navigator.serviceWorker.getRegistration();
 				await registration?.update();

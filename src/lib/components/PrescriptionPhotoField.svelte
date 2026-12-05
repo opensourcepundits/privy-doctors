@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import Icon from '#lib/components/Icon.svelte';
 
 	let {
 		inputId = 'prescription-photo',
@@ -104,16 +105,18 @@
 	}}
 >
 	<div class="flex flex-wrap items-center gap-2">
-		<label class="btn-sm" for={inputId}>Choose photo</label>
-		<input class="sr-only" id={inputId} name="photo" type="file" accept="image/*" bind:this={input} onchange={chosen} />
+		<label class="btn-sm focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2" for={inputId}>
+			Choose photo
+			<input class="sr-only" id={inputId} name="photo" type="file" accept="image/*" bind:this={input} onchange={chosen} />
+		</label>
 		<button class="btn-sm" type="submit" disabled={!ready || sending}>{sending ? 'Uploading…' : 'Upload photo'}</button>
 	</div>
-	{#if note}<p class="text-sm text-red-600">{note}</p>{/if}
+	{#if note}<p class="text-sm text-danger-fg" role="alert">{note}</p>{/if}
 	{#if preview}
-		<div class="flex items-start justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
-			<img class="max-h-48 rounded-lg border border-[#E2E8F0] bg-white object-contain" src={preview} alt="Chosen prescription photo, not yet saved" />
-			<button class="grid h-8 w-8 place-items-center rounded-lg text-[#64748B] hover:bg-red-50 hover:text-red-600" type="button" aria-label="Remove chosen photo" onclick={remove}>
-				<span class="material-symbols-outlined text-[18px]">delete_outline</span>
+		<div class="flex items-start justify-between gap-2 rounded-lg border border-line bg-surface-subtle p-2.5">
+			<img class="max-h-48 rounded-md border border-line bg-surface object-contain" src={preview} alt="Chosen prescription preview, not yet saved" loading="lazy" decoding="async" />
+			<button class="grid h-9 w-9 place-items-center rounded-md text-muted hover:bg-danger-soft hover:text-danger-fg pointer-coarse:h-11 pointer-coarse:w-11" type="button" aria-label="Remove chosen photo" onclick={remove}>
+				<Icon name="delete_outline" class="text-[18px]" />
 			</button>
 		</div>
 	{/if}

@@ -840,3 +840,23 @@
 		animation: none;
 	}
 }
+
+@media print {
+	body {
+		background: #ffffff !important;
+		color: #000000 !important;
+	}
+
+	aside,
+	nav,
+	.skip-link,
+	.print-hidden {
+		display: none !important;
+	}
+
+	.card {
+		border-color: #cbd5e1 !important;
+		box-shadow: none !important;
+		break-inside: avoid;
+	}
+}
