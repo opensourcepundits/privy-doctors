@@ -1,10 +1,18 @@
+import { fail, redirect } from '@sveltejs/kit';
+import { removeAddedScan } from '#lib/server/circle';
 import {
 	actingPatient,
+	deleteSelfMonitoringPlan,
+	deleteSelfPrescriptionItem,
+	deleteSelfReport,
+	deleteSelfVaccination,
+	deleteSelfVital,
 	encountersFor,
 	imagingFor,
 	labsFor,
 	monitoringEntriesForPatient,
 	monitoringPlansForPatient,
+	patientForUser,
 	prescriptionsFor,
 	selfReportsFor,
 	tasksForPatient,
@@ -35,3 +43,25 @@ async function historyFor(locals: App.Locals) {
 		]);
 	return { encounters, imaging, labs, reports, vaccinations, tasks, monitoringPlans, monitoringEntries, vitals, prescriptions };
 }
+
+export const actions = {
+	remove: async ({ request, locals, url }) => {
+		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in required.' });
+		const patient = await patientForUser(locals.user.id);
+		if (!patient) return fail(401, { message: 'Sign in required.' });
+		const data = await request.formData();
+		const kind = String(data.get('kind') ?? '');
+		const id = Number(data.get('id'));
+		if (!Number.isInteger(id) || id <= 0) return fail(400, { message: 'Record not found.' });
+		let removed = false;
+		if (kind === 'report') removed = await deleteSelfReport(patient.id, id);
+		else if (kind === 'vaccination') removed = await deleteSelfVaccination(patient.id, id);
+		else if (kind === 'monitoring') removed = await deleteSelfMonitoringPlan(patient.id, id);
+		else if (kind === 'otc_item') removed = await deleteSelfPrescriptionItem(patient.id, id);
+		else if (kind === 'vital') removed = await deleteSelfVital(patient.id, id);
+		else if (kind === 'scan') removed = await removeAddedScan(patient.id, id);
+		if (!removed) return fail(400, { message: 'Only self-reported items can be removed from your chart.' });
+		const view = url.searchParams.get('view');
+		redirect(303, `/patient/history?${view ? `view=${encodeURIComponent(view)}&` : ''}notice=Removed%20from%20chart`);
+	}
+};

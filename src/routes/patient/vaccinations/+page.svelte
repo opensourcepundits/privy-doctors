@@ -42,7 +42,7 @@
 	{#if !adding}
 	<section class="space-y-3 px-4 py-4 lg:px-0">
 		<p class="text-sm font-semibold">All vaccinations done</p>
-		<VaxxList shots={card.vaccinations} />
+		<VaxxList shots={card.vaccinations} removable={!card.preview} />
 	</section>
 	{:else}
 	<section class="mx-4 max-w-xl py-4 lg:mx-0">

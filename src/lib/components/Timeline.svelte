@@ -1,9 +1,20 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import EyesOnly from '#lib/components/EyesOnly.svelte';
 	import Mention from '#lib/components/Mention.svelte';
 	import type { TimelineEvent } from '#lib/history';
 
-	let { events, back = '', emptyHref = '' }: { events: TimelineEvent[]; back?: string; emptyHref?: string } = $props();
+	let {
+		events,
+		back = '',
+		emptyHref = '',
+		removeAction = ''
+	}: {
+		events: TimelineEvent[];
+		back?: string;
+		emptyHref?: string;
+		removeAction?: string;
+	} = $props();
 </script>
 
 {#if events.length}
@@ -57,10 +68,32 @@
 						<a class="pointer-events-auto relative z-10" href={event.href}><img class="mt-2 h-28 w-full max-w-xs rounded-xl bg-[#020617] object-contain" src={event.image} alt="" /></a>
 					{/if}
 					{#if event.href && event.image}
-						<a class="btn-sm pointer-events-auto relative z-10 mt-2" href={event.href}>{event.link}</a>
-					{:else if event.href && event.link}
-						<div class="mt-2 flex items-center gap-2">
-							<span class="btn-sm">{event.link}</span>
+						<div class="pointer-events-auto relative z-10 mt-2 flex flex-wrap items-center gap-2">
+							<a class="btn-sm" href={event.href}>{event.link}</a>
+							{#if removeAction && event.removable}
+								{@const item = event.removable}
+								<form
+									method="POST"
+									action={removeAction}
+									use:enhance
+									onsubmit={(e) => {
+										if (!confirm(`Remove "${item.label}" from your chart?`)) e.preventDefault();
+									}}
+								>
+									<input type="hidden" name="kind" value={item.kind} />
+									<input type="hidden" name="id" value={item.id} />
+									<button class="btn-sm-danger" type="submit">
+										<span class="material-symbols-outlined text-[15px]">delete_outline</span>
+										Remove from chart
+									</button>
+								</form>
+							{/if}
+						</div>
+					{:else if (event.href && event.link) || (removeAction && event.removable)}
+						<div class="mt-2 flex flex-wrap items-center gap-2">
+							{#if event.href && event.link}
+								<span class="btn-sm">{event.link}</span>
+							{/if}
 							{#if event.download}
 								<a
 									class="pointer-events-auto relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[#E2E8F0] bg-white text-brand hover:bg-brand-soft"
@@ -70,6 +103,25 @@
 								>
 									<span class="material-symbols-outlined text-[18px]">download</span>
 								</a>
+							{/if}
+							{#if removeAction && event.removable}
+								{@const item = event.removable}
+								<form
+									class="pointer-events-auto relative z-10"
+									method="POST"
+									action={removeAction}
+									use:enhance
+									onsubmit={(e) => {
+										if (!confirm(`Remove "${item.label}" from your chart?`)) e.preventDefault();
+									}}
+								>
+									<input type="hidden" name="kind" value={item.kind} />
+									<input type="hidden" name="id" value={item.id} />
+									<button class="btn-sm-danger" type="submit">
+										<span class="material-symbols-outlined text-[15px]">delete_outline</span>
+										Remove from chart
+									</button>
+								</form>
 							{/if}
 						</div>
 					{/if}

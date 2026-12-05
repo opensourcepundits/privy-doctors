@@ -1,17 +1,33 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import EyesOnly from '#lib/components/EyesOnly.svelte';
+	import Select from '#lib/components/Select.svelte';
 	import { formatDate } from '#lib/format';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	let view = $state<'shared' | 'granted'>('shared');
 	let moved = $state(false);
+	let pickedPrefix = $state('');
+	let code = $state('');
+	let candidate = $state<{ pid: string; name: string; age: string } | null>(null);
+	let lookingUp = $state(false);
+	let granting = $state(false);
+
+	const activePrefix = $derived(pickedPrefix || data.prefixes[0] || 'PID-');
+	const prefixOptions = $derived([
+		...data.prefixes.map((prefix) => ({ value: prefix, label: prefix })),
+		{ value: 'EMAIL', label: 'Email' }
+	]);
 	const switches = [
 		['view_chart', 'View chart'],
 		['accept_access', 'Accept doctor requests'],
 		['add_records', 'Add treatments and scans']
 	] as const;
+
+	function closeModal() {
+		candidate = null;
+	}
 
 	function show(next: 'shared' | 'granted') {
 		if (next === view) return;
@@ -98,12 +114,53 @@
 		{#if data.preview}
 			<p class="text-sm text-[#64748B]">Trustees are managed when the patient is signed in.</p>
 		{:else}
-			<form class="card space-y-2" method="POST" action="?/add" use:enhance>
-				<label class="block text-sm font-semibold" for="circle-query">
-					Add a patient
-					<input class="field mt-1" id="circle-query" name="query" required autocomplete="off" placeholder="PID or email" />
-				</label>
-				<button class="btn" type="submit">Add to my circle</button>
+			<form
+				class="card space-y-3"
+				method="POST"
+				action="?/lookup"
+				use:enhance={() => {
+					lookingUp = true;
+					return async ({ result, update }) => {
+						lookingUp = false;
+						if (result.type === 'success' && result.data && 'candidate' in result.data && result.data.candidate) {
+							candidate = result.data.candidate as { pid: string; name: string; age: string };
+						}
+						await update({ reset: false });
+					};
+				}}
+			>
+				<div>
+					<label class="block text-sm font-semibold" for="circle-code">Add a patient</label>
+					<p class="mt-0.5 text-xs text-[#64748B]">
+						{#if activePrefix === 'EMAIL'}
+							Enter their email address to look up their account before granting access.
+						{:else}
+							Choose the prefix and enter the number (for example, <span class="nums font-medium text-ink">1001</span>).
+						{/if}
+					</p>
+					<div class="mt-2 grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2">
+						<Select
+							id="circle-prefix"
+							name="prefix"
+							bind:value={pickedPrefix}
+							options={prefixOptions}
+						/>
+						<input
+							class="field"
+							id="circle-code"
+							name="code"
+							type={activePrefix === 'EMAIL' ? 'email' : 'text'}
+							inputmode={activePrefix === 'EMAIL' ? 'email' : 'numeric'}
+							required
+							autocomplete="off"
+							bind:value={code}
+							placeholder={activePrefix === 'EMAIL' ? 'name@example.com' : '1001'}
+						/>
+					</div>
+				</div>
+				<button class="btn" type="submit" disabled={lookingUp}>
+					{lookingUp ? 'Looking up…' : 'Add to my circle'}
+				</button>
 			</form>
 
 			{#if data.trustees.length}
@@ -182,6 +239,74 @@
 		{/if}
 	</section>
 </div>
+
+{#if candidate}
+	<div
+		class="fixed inset-0 z-50 grid place-items-center bg-[#0F172A]/50 p-4"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="grant-access-title"
+	>
+		<div class="w-full max-w-md rounded-xl border border-line bg-white p-5 shadow-xl">
+			<div class="flex items-start justify-between gap-3">
+				<div>
+					<p class="kicker !text-brand">Confirm chart access</p>
+					<h2 id="grant-access-title" class="display mt-1 text-xl font-bold text-ink">Grant access to {candidate.name}?</h2>
+				</div>
+				<button
+					class="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted hover:bg-canvas hover:text-ink"
+					type="button"
+					aria-label="Close confirmation"
+					onclick={closeModal}
+				>
+					<span class="material-symbols-outlined text-[20px]">close</span>
+				</button>
+			</div>
+
+			<dl class="mt-4 space-y-2 rounded-lg border border-line bg-canvas p-3.5 text-sm">
+				<div class="flex items-baseline justify-between gap-3">
+					<dt class="text-muted">Name</dt>
+					<dd class="font-semibold text-ink">{candidate.name}</dd>
+				</div>
+				<div class="flex items-baseline justify-between gap-3 border-t border-line pt-2">
+					<dt class="text-muted">Age</dt>
+					<dd class="nums font-semibold text-ink">{candidate.age || 'Not on file'}</dd>
+				</div>
+				<div class="flex items-baseline justify-between gap-3 border-t border-line pt-2">
+					<dt class="text-muted">Patient ID</dt>
+					<dd class="nums font-semibold text-ink">{candidate.pid}</dd>
+				</div>
+			</dl>
+
+			<p class="mt-3 text-xs leading-relaxed text-muted">
+				This adds {candidate.name} to your circle with access to view your chart. You can change or turn off permissions at any time.
+			</p>
+
+			<form
+				class="mt-4 grid grid-cols-2 gap-2"
+				method="POST"
+				action="?/add"
+				use:enhance={() => {
+					granting = true;
+					return async ({ result, update }) => {
+						granting = false;
+						if (result.type === 'redirect' || result.type === 'success') {
+							candidate = null;
+							code = '';
+						}
+						await update();
+					};
+				}}
+			>
+				<input type="hidden" name="query" value={candidate.pid} />
+				<button class="btn-line" type="button" disabled={granting} onclick={closeModal}>Cancel</button>
+				<button class="btn" type="submit" disabled={granting}>
+					{granting ? 'Granting…' : 'Grant access'}
+				</button>
+			</form>
+		</div>
+	</div>
+{/if}
 
 <style>
 	@media (max-width: 1023px) {

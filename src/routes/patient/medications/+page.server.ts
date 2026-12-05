@@ -1,5 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { actingPatient, addOtc, addPrescriptionItemNote, doseLogsFor, prescriptionsFor, removePrescriptionItemNote, takeDose } from '#lib/server/clinic';
+import { actingPatient, addOtc, addPrescriptionItemNote, deleteSelfPrescriptionItem, doseLogsFor, prescriptionsFor, removePrescriptionItemNote, takeDose } from '#lib/server/clinic';
 
 export async function load({ parent }) {
 	const { patient } = await parent();
@@ -26,6 +26,15 @@ export const actions = {
 		if (!name) return { message: 'Name the supplement.' };
 		await addOtc(patient.id, name, detail);
 		redirect(303, '/patient/medications?notice=Supplement saved to your record');
+	},
+	removeOtc: async ({ request, locals }) => {
+		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in as the patient to remove a supplement.' });
+		const patient = await actingPatient(locals.user);
+		if (!patient) return fail(404, { message: 'Patient not found.' });
+		const data = await request.formData();
+		const removed = await deleteSelfPrescriptionItem(patient.id, Number(data.get('id')));
+		if (!removed) return fail(400, { message: 'Only self-reported supplements can be removed from your chart.' });
+		redirect(303, '/patient/medications?notice=Removed%20from%20chart');
 	},
 	note: async ({ request, locals }) => {
 		if (!locals.user) error(401, 'Sign in required');

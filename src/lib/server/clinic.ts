@@ -41,6 +41,7 @@ import { client, type ClinicSql } from './db';
 import { resolveImagePaths } from './storage';
 import {
 	deletePrescriptionPhoto,
+	deleteReportFile,
 	deleteTaskPdf,
 	deleteVaccineProof,
 	readPrescriptionPhoto,
@@ -2614,6 +2615,13 @@ export async function careOrdersFor(patientId: number) {
 export async function doseLogsFor(patientId: number) {
 	const rows = await client`
 		SELECT * FROM dose_logs WHERE patient_id = ${patientId} AND log_date = ${CLINIC_DAY} ORDER BY id
+	`;
+	return presentChart(patientId, rows);
+}
+
+export async function allDoseLogsFor(patientId: number) {
+	const rows = await client`
+		SELECT * FROM dose_logs WHERE patient_id = ${patientId} ORDER BY log_date, id
 	`;
 	return presentChart(patientId, rows);
 }
@@ -6014,4 +6022,101 @@ export async function linkSelfMedicineToConsult(
 		patientId
 	);
 	return { linked: true as const };
+}
+
+export async function deleteSelfReport(patientId: number, reportId: number) {
+	const [owned] = await client<{ id: number }[]>`
+		SELECT id FROM self_reports
+		WHERE id = ${reportId} AND patient_id = ${patientId}
+	`;
+	if (!owned) return false;
+	const files = await client<{ stored_name: string }[]>`
+		SELECT stored_name FROM self_report_files WHERE report_id = ${reportId}
+	`;
+	await client`DELETE FROM self_report_files WHERE report_id = ${reportId}`;
+	await client`DELETE FROM self_report_edits WHERE report_id = ${reportId}`;
+	await client`DELETE FROM self_report_alerts WHERE report_id = ${reportId}`;
+	await client`DELETE FROM vitals WHERE patient_id = ${patientId} AND source = ${`self-report:${reportId}`}`;
+	await client`DELETE FROM self_reports WHERE id = ${reportId} AND patient_id = ${patientId}`;
+	for (const file of files) {
+		await deleteReportFile(file.stored_name).catch(() => undefined);
+	}
+	return true;
+}
+
+export async function deleteSelfVaccination(patientId: number, vaccinationId: number) {
+	await ensureVaccinationStore();
+	const [row] = await client<{ id: number; proof_name: string | null }[]>`
+		DELETE FROM vaccinations
+		WHERE id = ${vaccinationId} AND patient_id = ${patientId} AND source = 'self'
+		RETURNING id, proof_name
+	`;
+	if (!row) return false;
+	if (row.proof_name) {
+		await deleteVaccineProof(row.id).catch(() => undefined);
+	}
+	return true;
+}
+
+export async function deleteSelfMonitoringPlan(patientId: number, planId: number) {
+	const [owned] = await client<{ id: number }[]>`
+		SELECT id FROM monitoring_plans
+		WHERE id = ${planId} AND patient_id = ${patientId} AND source = 'self'
+	`;
+	if (!owned) return false;
+	await client`DELETE FROM monitoring_entries WHERE plan_id = ${planId} AND patient_id = ${patientId}`;
+	await client`DELETE FROM patient_tasks WHERE monitoring_plan_id = ${planId} AND patient_id = ${patientId}`;
+	await client`DELETE FROM monitoring_plans WHERE id = ${planId} AND patient_id = ${patientId} AND source = 'self'`;
+	return true;
+}
+
+export async function deleteSelfPrescription(patientId: number, prescriptionId: number) {
+	const [order] = await client<{ id: number; code: string; prescriber: string }[]>`
+		SELECT id, code, prescriber FROM prescriptions
+		WHERE id = ${prescriptionId} AND patient_id = ${patientId}
+	`;
+	if (!order) return false;
+	const opened = await presentChart(patientId, order);
+	if (opened.code !== 'OTC-SELF' && opened.prescriber !== 'Self-reported') return false;
+	await client`
+		DELETE FROM prescription_item_notes
+		WHERE item_id IN (SELECT id FROM prescription_items WHERE prescription_id = ${prescriptionId})
+	`;
+	await client`DELETE FROM prescription_items WHERE prescription_id = ${prescriptionId}`;
+	await client`DELETE FROM prescriptions WHERE id = ${prescriptionId} AND patient_id = ${patientId}`;
+	return true;
+}
+
+export async function deleteSelfPrescriptionItem(patientId: number, itemId: number) {
+	const [item] = await client<{ id: number; prescription_id: number; code: string; prescriber: string }[]>`
+		SELECT i.id, i.prescription_id, p.code, p.prescriber
+		FROM prescription_items i
+		JOIN prescriptions p ON p.id = i.prescription_id
+		WHERE i.id = ${itemId} AND p.patient_id = ${patientId}
+	`;
+	if (!item) return false;
+	const opened = await presentChart(patientId, item);
+	if (opened.code !== 'OTC-SELF' && opened.prescriber !== 'Self-reported') return false;
+	await client`DELETE FROM prescription_item_notes WHERE item_id = ${itemId}`;
+	await client`DELETE FROM prescription_items WHERE id = ${itemId}`;
+	const [left] = await client<{ id: number }[]>`
+		SELECT id FROM prescription_items WHERE prescription_id = ${item.prescription_id} LIMIT 1
+	`;
+	if (!left) {
+		await client`DELETE FROM prescriptions WHERE id = ${item.prescription_id} AND patient_id = ${patientId}`;
+	}
+	return true;
+}
+
+export async function deleteSelfVital(patientId: number, vitalId: number) {
+	const [row] = await client<{ id: number; source: string | null }[]>`
+		SELECT id, source FROM vitals
+		WHERE id = ${vitalId} AND patient_id = ${patientId}
+	`;
+	if (!row) return false;
+	const opened = await presentChart(patientId, row);
+	const src = String(opened.source ?? '').trim().toLowerCase();
+	if (src && src !== 'self-reported' && src !== 'patient portal') return false;
+	await client`DELETE FROM vitals WHERE id = ${vitalId} AND patient_id = ${patientId}`;
+	return true;
 }

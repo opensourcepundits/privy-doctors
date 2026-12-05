@@ -1,26 +1,35 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { liveDay } from '#lib/format';
+import { buildMedGraphData } from '#lib/med-graphs';
 import { readMonitoringPlanForm } from '#lib/monitoring';
 import {
 	actingPatient,
+	allDoseLogsFor,
 	createSelfMonitoringPlan,
 	deleteMonitoringEntry,
+	deleteSelfMonitoringPlan,
 	logMonitoringEntry,
 	monitoringEntriesForPatient,
 	monitoringPlansForPatient,
 	patientForUser,
+	prescriptionsFor,
+	selfReportsFor,
 	setMonitoringPlanStatus,
 	updateMonitoringPlan
 } from '#lib/server/clinic';
 
 export async function load({ locals, url }) {
 	const today = liveDay();
-	if (!locals.user) return { today, plans: [], entries: [], initialPlanIds: [] };
+	const emptyMeds = { series: [], points: [] };
+	if (!locals.user) return { today, plans: [], entries: [], initialPlanIds: [], medGraphs: emptyMeds, initialView: 'tracking' as const };
 	const patient = await actingPatient(locals.user);
-	if (!patient) return { today, plans: [], entries: [], initialPlanIds: [] };
-	const [plans, entries] = await Promise.all([
+	if (!patient) return { today, plans: [], entries: [], initialPlanIds: [], medGraphs: emptyMeds, initialView: 'tracking' as const };
+	const [plans, entries, prescriptions, doseLogs, selfReports] = await Promise.all([
 		monitoringPlansForPatient(patient.id),
-		monitoringEntriesForPatient(patient.id)
+		monitoringEntriesForPatient(patient.id),
+		prescriptionsFor(patient.id),
+		allDoseLogsFor(patient.id),
+		selfReportsFor(patient.id)
 	]);
 	const requested = Number(url.searchParams.get('plan'));
 	const initialPlanIds =
@@ -28,11 +37,22 @@ export async function load({ locals, url }) {
 			? [requested]
 			: plans.filter((p) => p.status === 'active').slice(0, 2).map((p) => p.id);
 
+	const medGraphs = buildMedGraphData({
+		prescriptions,
+		doseLogs,
+		monitoringPlans: plans,
+		monitoringEntries: entries,
+		selfReports,
+		today
+	});
+
 	return {
 		today,
 		plans,
 		entries,
-		initialPlanIds: initialPlanIds.length ? initialPlanIds : plans.slice(0, 1).map((p) => p.id)
+		initialPlanIds: initialPlanIds.length ? initialPlanIds : plans.slice(0, 1).map((p) => p.id),
+		medGraphs,
+		initialView: url.searchParams.get('view') === 'meds' ? ('meds' as const) : ('tracking' as const)
 	};
 }
 
@@ -94,5 +114,15 @@ export const actions = {
 		if (!Number.isInteger(entryId) || entryId <= 0) return fail(400, { message: 'Reading not found.' });
 		await deleteMonitoringEntry(patient.id, entryId);
 		return { deletedEntry: entryId };
+	},
+	deletePlan: async ({ request, locals }) => {
+		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in required.' });
+		const patient = await patientForUser(locals.user.id);
+		if (!patient) return fail(401, { message: 'Sign in required.' });
+		const data = await request.formData();
+		const planId = Number(data.get('plan_id'));
+		const removed = await deleteSelfMonitoringPlan(patient.id, planId);
+		if (!removed) return fail(400, { message: 'Only self-started tracking plans can be removed from your chart.' });
+		redirect(303, '/patient/monitoring?notice=Removed%20from%20chart');
 	}
 };

@@ -6,6 +6,7 @@ import {
 	actingPatient,
 	createSelfMonitoringPlan,
 	deleteMonitoringEntry,
+	deleteSelfMonitoringPlan,
 	logMonitoringEntry,
 	monitoringEntriesForPatient,
 	monitoringPlansForPatient,
@@ -150,5 +151,15 @@ export const actions = {
 		if (!Number.isInteger(entryId) || entryId <= 0) return fail(400, { message: 'Reading not found.' });
 		await deleteMonitoringEntry(patient.id, entryId);
 		return { deletedEntry: entryId };
+	},
+	deletePlan: async ({ request, locals }) => {
+		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in required.' });
+		const patient = await patientForUser(locals.user.id);
+		if (!patient) return fail(401, { message: 'Sign in required.' });
+		const data = await request.formData();
+		const planId = Number(data.get('plan_id'));
+		const removed = await deleteSelfMonitoringPlan(patient.id, planId);
+		if (!removed) return fail(400, { message: 'Only self-started tracking plans can be removed from your chart.' });
+		redirect(303, '/patient/tasks?notice=Removed%20from%20chart');
 	}
 };

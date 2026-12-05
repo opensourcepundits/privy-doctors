@@ -215,10 +215,11 @@
 	.stop {
 		display: flex;
 		min-width: 0;
+		min-height: 2.5rem;
 		flex-direction: column;
 		align-items: center;
 		gap: 0.7rem;
-		padding: 0 0.1rem 0.1rem;
+		padding: 0 0.1rem 0.25rem;
 		border: 0;
 		background: transparent;
 		color: var(--color-muted);

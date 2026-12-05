@@ -25,17 +25,12 @@
 {#if report.added_by}
 	<section class="mx-4 max-w-xl pb-2 lg:mx-0">
 		<p class="text-sm text-[#64748B]">Added by {report.added_by}</p>
-		{#if !data.preview}
-			<form method="POST" action="?/remove">
-				<button class="btn-line mt-2" type="submit">Remove</button>
-			</form>
-		{/if}
 	</section>
 {/if}
 
 {#if !data.preview}
 	<section class="mx-4 max-w-xl space-y-4 pb-6 lg:mx-0">
-		<div>
+		<div class="flex flex-wrap items-center gap-2">
 			<button
 				class={editOpen ? 'btn-line' : 'btn'}
 				type="button"
@@ -45,6 +40,18 @@
 				<span class="material-symbols-outlined text-lg">{editOpen ? 'close' : 'edit'}</span>
 				{editOpen ? 'Close edit' : 'Edit this report'}
 			</button>
+			<form
+				method="POST"
+				action="?/remove"
+				onsubmit={(event) => {
+					if (!confirm('Remove this self-reported item from your chart?')) event.preventDefault();
+				}}
+			>
+				<button class="btn-danger" type="submit">
+					<span class="material-symbols-outlined text-lg">delete_outline</span>
+					Remove from chart
+				</button>
+			</form>
 		</div>
 		{#if editOpen}
 			{#key report.id}

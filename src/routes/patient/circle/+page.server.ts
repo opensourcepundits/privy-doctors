@@ -1,8 +1,11 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { ageLabel } from '#lib/format';
 import {
 	addTrustee,
 	addedRecords,
 	circleLists,
+	lookupTrusteeCandidate,
+	pidPrefixes,
 	removeAddedReport,
 	removeAddedScan,
 	removeTrustee,
@@ -14,14 +17,38 @@ const powers = new Set(['view_chart', 'accept_access', 'add_records']);
 
 export async function load({ locals, parent }) {
 	const { preview } = await parent();
-	if (!locals.user || preview) return { preview, trustees: [], sharedWithMe: [], added: { reports: [], scans: [] } };
+	if (!locals.user || preview) {
+		return { preview, trustees: [], sharedWithMe: [], added: { reports: [], scans: [] }, prefixes: ['PID-'] };
+	}
 	const patient = await patientForUser(locals.user.id);
 	if (!patient) redirect(303, '/login');
-	const [lists, added] = await Promise.all([circleLists(patient.id), addedRecords(patient.id)]);
-	return { preview, ...lists, added };
+	const [lists, added, prefixes] = await Promise.all([
+		circleLists(patient.id),
+		addedRecords(patient.id),
+		pidPrefixes()
+	]);
+	return { preview, ...lists, added, prefixes };
 }
 
 export const actions = {
+	lookup: async ({ request, locals }) => {
+		const patient = await signedIn(locals);
+		if (!patient) redirect(303, '/login');
+		const data = await request.formData();
+		const prefix = String(data.get('prefix') ?? 'PID-');
+		const code = String(data.get('code') ?? '');
+		const result = await lookupTrusteeCandidate(patient.id, prefix, code);
+		if ('error' in result) return fail(400, { message: result.error, prefix, code });
+		return {
+			candidate: {
+				pid: result.candidate.pid,
+				name: result.candidate.name,
+				age: ageLabel(result.candidate.dob, 'years')
+			},
+			prefix,
+			code
+		};
+	},
 	add: async ({ request, locals }) => {
 		const patient = await signedIn(locals);
 		if (!patient) redirect(303, '/login');

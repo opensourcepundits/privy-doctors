@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import EyesOnly from '#lib/components/EyesOnly.svelte';
+	import MedGraphs from '#lib/components/MedGraphs.svelte';
 	import Mention from '#lib/components/Mention.svelte';
 	import MonitoringChartStack from '#lib/components/MonitoringChartStack.svelte';
 	import MonitoringCheckIn from '#lib/components/MonitoringCheckIn.svelte';
@@ -15,7 +16,9 @@
 	let builderOverride = $state<boolean | null>(null);
 	let pickedCheckInPlanId = $state<number | null>(null);
 	let editingPlanId = $state<number | null>(null);
+	let tabOverride = $state<'tracking' | 'meds' | null>(null);
 
+	const activeTab = $derived(tabOverride ?? data.initialView);
 	const activeToday = $derived(browser ? liveDay() : data.today);
 	const builderOpen = $derived(
 		builderOverride ?? Boolean(form && 'monitoringBuilder' in form && form.monitoringBuilder)
@@ -32,17 +35,28 @@
 			<span class="material-symbols-outlined text-base">arrow_back</span> Back to To do
 		</a>
 		<p class="kicker mt-2">Tracking &amp; progress</p>
-		<h1 class="display text-2xl font-bold">Health trends</h1>
+		<h1 class="display text-2xl font-bold">My tracking</h1>
 		<p class="mt-0.5 max-w-2xl text-sm text-muted">
 			Review treatments, medicines, and monitoring plans over time. Compare metrics or multiple plans on one timeline, or by time of day.
 		</p>
 	</div>
-	{#if !data.preview}
-		<button class="btn-sm shrink-0" type="button" onclick={() => (builderOverride = !builderOpen)}>
-			<span class="material-symbols-outlined text-[16px]">{builderOpen ? 'close' : 'add_task'}</span>
-			{builderOpen ? 'Close builder' : 'New tracking plan'}
+	<div class="flex flex-wrap items-center gap-2">
+		<button
+			class={activeTab === 'meds' ? 'btn-sm' : 'btn-sm-line'}
+			type="button"
+			aria-pressed={activeTab === 'meds'}
+			onclick={() => (tabOverride = activeTab === 'meds' ? 'tracking' : 'meds')}
+		>
+			<span class="material-symbols-outlined text-[16px]">medication</span>
+			Med graphs
 		</button>
-	{/if}
+		{#if !data.preview}
+			<button class="btn-sm shrink-0" type="button" onclick={() => (builderOverride = !builderOpen)}>
+				<span class="material-symbols-outlined text-[16px]">{builderOpen ? 'close' : 'add_task'}</span>
+				{builderOpen ? 'Close builder' : 'New tracking plan'}
+			</button>
+		{/if}
+	</div>
 </header>
 
 <section class="space-y-4 px-4 py-4 pb-8 lg:px-0">
@@ -57,6 +71,14 @@
 			onsaved={() => (builderOverride = false)}
 		/>
 	{/if}
+
+	{#if activeTab === 'meds'}
+		<MedGraphs
+			series={data.medGraphs.series}
+			points={data.medGraphs.points}
+			today={activeToday}
+		/>
+	{:else}
 
 	{#if !data.preview && selectedCheckInPlan}
 		<article class="card space-y-3">
@@ -166,6 +188,21 @@
 										<button class="btn-sm-line" type="submit">Resume</button>
 									</form>
 								{/if}
+								{#if plan.source === 'self'}
+									<form
+										method="POST"
+										action="?/deletePlan"
+										onsubmit={(event) => {
+											if (!confirm(`Remove "${plan.title}" and all its logged readings from your chart?`)) event.preventDefault();
+										}}
+									>
+										<input type="hidden" name="plan_id" value={plan.id} />
+										<button class="btn-sm-danger" type="submit">
+											<span class="material-symbols-outlined text-[15px]">delete_outline</span>
+											Remove from chart
+										</button>
+									</form>
+								{/if}
 							</div>
 							{#if editingPlanId === plan.id}
 								<div class="pt-2">
@@ -195,5 +232,6 @@
 				</button>
 			{/if}
 		</article>
+	{/if}
 	{/if}
 </section>

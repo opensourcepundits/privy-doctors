@@ -53,7 +53,7 @@
 			<p class="kicker">Clinical monitoring · {data.patient.pid}</p>
 			<h1 class="display text-2xl font-bold">{data.patient.first_name} {data.patient.last_name}</h1>
 			<p class="mt-0.5 text-sm text-muted">
-				Compare health trends across ordered and shared self-tracking plans.
+				Compare tracking data across ordered and shared self-tracking plans.
 			</p>
 		</div>
 		<button

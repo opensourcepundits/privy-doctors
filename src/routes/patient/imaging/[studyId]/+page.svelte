@@ -13,9 +13,18 @@
 	<p class="kicker mt-3">{data.study.added_by ? `Added by ${data.study.added_by}` : 'Clinically verified'} · {formatDate(data.study.performed_on)}</p>
 	<h1 class="display text-2xl font-bold">{data.study.title}</h1>
 	<p class="text-sm text-[#64748B]">{data.study.facility}</p>
-	{#if data.study.added_by}
-		<form method="POST" action="?/remove">
-			<button class="btn-line mt-3" type="submit">Remove</button>
+	{#if data.study.added_by && !data.preview}
+		<form
+			method="POST"
+			action="?/remove"
+			onsubmit={(event) => {
+				if (!confirm('Remove this scan from your chart?')) event.preventDefault();
+			}}
+		>
+			<button class="btn-sm-danger mt-3" type="submit">
+				<span class="material-symbols-outlined text-[15px]">delete_outline</span>
+				Remove from chart
+			</button>
 		</form>
 	{/if}
 </header>
