@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { enhance, type SubmitFunction } from '$app/forms';
+	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import { isoDate, liveDay } from '#lib/format';
 	import { addDays } from '#lib/schedule';
 	import {
@@ -43,6 +44,8 @@
 		oncancel?: () => void;
 		onsaved?: () => void;
 	} = $props();
+
+	const uid = $props.id();
 
 	const initialPreset = MONITORING_PRESETS[0];
 	function seedState() {
@@ -724,28 +727,32 @@
 				{/each}
 			</div>
 			<div class="mt-2 grid grid-cols-2 gap-2">
-				<label class="block text-xs font-semibold">
-					Start date
-					<input
-						class="field mt-1 !h-10 text-sm"
+				<div class="min-w-0">
+					<label class="block text-xs font-semibold" for="{uid}-starts-on">Start date</label>
+					<DatePicker
+						id="{uid}-starts-on"
+						class="mt-1"
+						triggerClass="!min-h-10 py-1.5 text-sm pointer-coarse:!min-h-11"
 						name="starts_on"
-						type="date"
 						required
 						value={startsOn}
-						oninput={(event) => handleStartDateChange(event.currentTarget.value)}
+						onchange={(next) => handleStartDateChange(next)}
 					/>
-				</label>
-				<label class="block text-xs font-semibold">
-					End date <span class="font-normal text-[#64748B]">optional</span>
-					<input
-						class="field mt-1 !h-10 text-sm"
+				</div>
+				<div class="min-w-0">
+					<label class="block text-xs font-semibold" for="{uid}-ends-on">
+						End date <span class="font-normal text-muted">optional</span>
+					</label>
+					<DatePicker
+						id="{uid}-ends-on"
+						class="mt-1"
+						triggerClass="!min-h-10 py-1.5 text-sm pointer-coarse:!min-h-11"
 						name="ends_on"
-						type="date"
 						min={startsOn}
 						bind:value={endsOn}
-						oninput={() => (durationDays = -1)}
+						onchange={() => (durationDays = -1)}
 					/>
-				</label>
+				</div>
 			</div>
 		</div>
 

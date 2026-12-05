@@ -9,6 +9,7 @@
 	import OfflineStatusCard from '#lib/components/OfflineStatusCard.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
+	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import { pwa } from '#lib/pwa.svelte';
 	import type { PageProps } from './$types';
 
@@ -199,6 +200,8 @@
 							{ value: 'Male', label: 'Male' }
 						]}
 					/>
+				{:else if kind === 'date'}
+					<DatePicker id={inputId} bind:value={draft} />
 				{:else}
 					<input id={inputId} class="field" type={kind} bind:value={draft} autocomplete="off" />
 				{/if}

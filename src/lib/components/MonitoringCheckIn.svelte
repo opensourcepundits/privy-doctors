@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { enhance, type SubmitFunction } from '$app/forms';
+	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import { formatDate, isoDate, liveDay } from '#lib/format';
 	import {
 		entryIsoDate,
@@ -27,6 +28,8 @@
 		action?: string;
 		compact?: boolean;
 	} = $props();
+
+	const uid = $props.id();
 
 	let formOpen = $state(false);
 	let chosenSlotId = $state<string>('');
@@ -469,18 +472,19 @@
 			<!-- Split Date & Time inputs -->
 			<div class="space-y-1">
 				<div class="grid grid-cols-2 gap-2">
-					<label class="block text-xs font-semibold">
-						Date
-						<input
-							class="field mt-1 !h-10 text-sm"
+					<div class="min-w-0">
+						<label class="block text-xs font-semibold" for="{uid}-recorded-date">Date</label>
+						<DatePicker
+							id="{uid}-recorded-date"
+							class="mt-1"
+							triggerClass="!min-h-10 py-1.5 text-sm pointer-coarse:!min-h-11"
 							name="recorded_date"
-							type="date"
 							required
-							min={planStart || undefined}
-							max={maxLogDate || undefined}
+							min={planStart || ''}
+							max={maxLogDate || ''}
 							bind:value={recordedDate}
 						/>
-					</label>
+					</div>
 					<label class="block text-xs font-semibold">
 						Time
 						<input class="field mt-1 !h-10 text-sm" name="recorded_time" type="time" required bind:value={recordedTime} />

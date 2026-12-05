@@ -214,7 +214,7 @@
 
 <svelte:window onbeforeunload={handleBeforeUnload} />
 
-<header class="sticky top-14 z-20 space-y-2 border-b border-line bg-canvas px-4 py-3 lg:top-16 lg:bg-shell-desk lg:px-0">
+<header class="sticky top-14 z-sticky space-y-2 border-b border-line bg-canvas px-4 py-3 lg:top-16 lg:bg-shell-desk lg:px-0">
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div class="flex min-w-0 items-center gap-2">
 			<a

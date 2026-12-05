@@ -57,6 +57,22 @@
 	--shadow-xl: 0 14px 36px rgb(15 31 38 / 0.13);
 
 	/* ------------------------------------------------------------------
+	   Semantic Z-Index Scale (single source of truth)
+	   Closed inputs/calendars stay at base (0) so they always scroll
+	   underneath sticky sub-headers (20) and the primary header (40).
+	   Open overlays portal to <body> at --z-popover (60).
+	   ------------------------------------------------------------------ */
+	--z-base: 0;
+	--z-raised: 10;
+	--z-sticky: 20;
+	--z-nav: 30;
+	--z-header: 40;
+	--z-popover: 60;
+	--z-modal: 70;
+	--z-toast: 80;
+	--z-skip: 100;
+
+	/* ------------------------------------------------------------------
 	   Clinical Surfaces (cool-neutral medical clarity, zero glare)
 	   ------------------------------------------------------------------ */
 	--color-canvas: #f5f7f8;
@@ -557,7 +573,7 @@
 
 	.picker-menu {
 		position: absolute;
-		z-index: 40;
+		z-index: var(--z-popover);
 		top: calc(100% + 0.25rem);
 		right: 0;
 		left: 0;
@@ -804,7 +820,7 @@
 		position: fixed;
 		top: var(--space-sm);
 		left: var(--space-sm);
-		z-index: 100;
+		z-index: var(--z-skip);
 		padding: 0.5rem 0.9rem;
 		border-radius: var(--radius-md);
 		background: var(--color-ink);
@@ -819,6 +835,18 @@
 	.skip-link:focus {
 		transform: translateY(0);
 	}
+}
+
+@layer utilities {
+	.z-base { z-index: var(--z-base); }
+	.z-raised { z-index: var(--z-raised); }
+	.z-sticky { z-index: var(--z-sticky); }
+	.z-nav { z-index: var(--z-nav); }
+	.z-header { z-index: var(--z-header); }
+	.z-popover { z-index: var(--z-popover); }
+	.z-modal { z-index: var(--z-modal); }
+	.z-toast { z-index: var(--z-toast); }
+	.z-skip { z-index: var(--z-skip); }
 }
 
 @media (prefers-reduced-motion: reduce) {

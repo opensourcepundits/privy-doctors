@@ -4,6 +4,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import VaxxList from '#lib/components/VaxxList.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
+	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -84,10 +85,10 @@
 						Vaccination
 						<input class="field mt-1" id="vax-name" name="name" required maxlength="120" autocomplete="off" value={form?.name ?? ''} placeholder="Influenza, COVID-19, Tdap" />
 					</label>
-					<label class="block text-sm font-semibold text-ink" for="vax-date">
-						Date given
-						<input class="field mt-1" id="vax-date" name="given_on" type="date" required max={data.today} value={form?.givenOn ?? data.today} />
-					</label>
+					<div class="block">
+						<label class="block text-sm font-semibold text-ink" for="vax-date">Date given</label>
+						<DatePicker class="mt-1" id="vax-date" name="given_on" required max={data.today} value={form?.givenOn ?? data.today} />
+					</div>
 					<label class="block text-sm font-semibold text-ink" for="vax-site">
 						Site <span class="font-normal text-muted">(optional)</span>
 						<input class="field mt-1" id="vax-site" name="site" maxlength="80" autocomplete="off" value={form?.site ?? ''} placeholder="Left deltoid" />

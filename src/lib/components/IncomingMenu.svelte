@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { DropdownMenu as BitsDropdownMenu } from 'bits-ui';
 	import Icon from '#lib/components/Icon.svelte';
+	import DropdownMenu from '#lib/components/ui/DropdownMenu.svelte';
 	import type { IncomingReferral } from '#lib/server/clinic';
 
 	let {
@@ -13,34 +15,18 @@
 	} = $props();
 
 	let open = $state(false);
-	let root = $state<HTMLDivElement | null>(null);
-	let trigger = $state<HTMLButtonElement | null>(null);
-	const menuId = $props.id();
+	let startForm = $state<HTMLFormElement | null>(null);
+	let startIdInput = $state<HTMLInputElement | null>(null);
 	const waiting = $derived(referrals.filter((item) => item.status !== 'completed'));
 
-	function close(returnFocus = false) {
-		if (!open) return;
-		open = false;
-		if (returnFocus) trigger?.focus();
-	}
-
-	function onPointerDown(event: PointerEvent) {
-		if (!open || !root) return;
-		if (event.target instanceof Node && root.contains(event.target)) return;
-		close(false);
-	}
-
-	function onKeyDown(event: KeyboardEvent) {
-		if (open && event.key === 'Escape') {
-			event.preventDefault();
-			close(true);
-		}
+	function startReferral(id: number) {
+		if (!startForm || !startIdInput) return;
+		startIdInput.value = String(id);
+		startForm.requestSubmit();
 	}
 </script>
 
-<svelte:window onpointerdown={onPointerDown} onkeydown={onKeyDown} />
-
-<div class="relative h-full w-full min-w-0" bind:this={root}>
+<div class="relative h-full w-full min-w-0">
 	<div class="flex h-full w-full min-w-0">
 		{#if href}
 			<a class="btn btn-split" {href}>
@@ -48,52 +34,62 @@
 				{label}
 			</a>
 		{/if}
-		<button
-			bind:this={trigger}
-			class={href ? 'btn-caret' : 'btn min-w-0 flex-1'}
-			type="button"
-			aria-haspopup="menu"
-			aria-expanded={open}
-			aria-controls={open ? menuId : undefined}
-			aria-label={waiting.length
-				? `Incoming referrals, ${waiting.length} waiting`
-				: 'Start a consultation from an incoming referral'}
-			onclick={() => (open = !open)}
+
+		<DropdownMenu
+			bind:open
+			align="end"
+			side="bottom"
+			sideOffset={6}
+			contentClass="min-w-[16rem] p-2"
 		>
-			{#if !href}<span>Incoming referrals</span>{/if}
-			{#if waiting.length}
-				<span class="nums rounded-sm bg-surface/20 px-1.5 text-xs leading-5 font-semibold text-surface">{waiting.length}</span>
-			{/if}
-			<Icon name={open ? 'expand_less' : 'expand_more'} />
-		</button>
-	</div>
-	{#if open}
-		<div
-			id={menuId}
-			class="absolute right-0 left-0 z-30 mt-1.5 min-w-full rounded-lg border border-line-strong bg-surface p-2 shadow-lg"
-			role="menu"
-		>
+			{#snippet trigger({ props })}
+				<button
+					{...props}
+					class={href ? 'btn-caret' : 'btn min-w-0 flex-1'}
+					type="button"
+					aria-label={waiting.length
+						? `Incoming referrals, ${waiting.length} waiting`
+						: 'Start a consultation from an incoming referral'}
+				>
+					{#if !href}<span>Incoming referrals</span>{/if}
+					{#if waiting.length}
+						<span class="nums rounded-sm bg-surface/20 px-1.5 text-xs leading-5 font-semibold text-surface">{waiting.length}</span>
+					{/if}
+					<Icon name={open ? 'expand_less' : 'expand_more'} />
+				</button>
+			{/snippet}
+
 			<p class="kicker px-2 py-1">Incoming referrals</p>
-			{#each waiting as referral (referral.id)}
-				<form method="POST" action="/doctor/referrals?/start" role="none">
-					<input type="hidden" name="id" value={referral.id} />
-					<button
-						class="w-full rounded-md px-2 py-2 text-left transition-colors hover:bg-brand-soft motion-reduce:transition-none"
-						type="submit"
-						role="menuitem"
+				{#each waiting as referral (referral.id)}
+					<BitsDropdownMenu.Item
+						textValue={`${referral.first_name} ${referral.last_name} ${referral.pid}`}
+						onSelect={() => startReferral(referral.id)}
+						class="w-full cursor-pointer rounded-md px-2 py-2 text-left outline-none transition-colors data-[highlighted]:bg-brand-soft motion-reduce:transition-none"
 					>
 						<span class="block text-sm font-semibold text-ink">{referral.first_name} {referral.last_name}</span>
 						<span class="block text-xs text-muted">
 							{referral.status === 'in_session' ? 'Continue' : 'Start'} · from {referral.from_name} · <span class="nums">{referral.pid}</span>
 						</span>
-					</button>
-				</form>
-			{:else}
-				<p class="px-2 py-2 text-sm text-muted">No referrals are waiting.</p>
-			{/each}
-			<a class="btn-sm mt-1" href="/doctor/referrals" role="menuitem" onclick={() => close(false)}>
-				All incoming referrals
-			</a>
-		</div>
-	{/if}
+					</BitsDropdownMenu.Item>
+				{:else}
+					<p class="px-2 py-2 text-sm text-muted">No referrals are waiting.</p>
+				{/each}
+				<BitsDropdownMenu.Separator class="my-1.5 h-px bg-line" />
+				<BitsDropdownMenu.Item textValue="All incoming referrals">
+					{#snippet child({ props })}
+						<a
+							{...props}
+							class="btn-sm w-full justify-center outline-none data-[highlighted]:bg-brand-soft"
+							href="/doctor/referrals"
+						>
+							All incoming referrals
+						</a>
+					{/snippet}
+			</BitsDropdownMenu.Item>
+		</DropdownMenu>
+	</div>
+
+	<form class="hidden" method="POST" action="/doctor/referrals?/start" bind:this={startForm}>
+		<input type="hidden" name="id" bind:this={startIdInput} value="" />
+	</form>
 </div>

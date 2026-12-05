@@ -144,7 +144,7 @@
 				{/if}
 			</aside>
 			<div class="relative pb-24 lg:min-h-dvh lg:pb-12">
-				<header class="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-line bg-surface/95 px-4 py-1.5 backdrop-blur print:hidden lg:min-h-16 lg:justify-end lg:px-8">
+				<header class="sticky top-0 z-header flex min-h-14 items-center justify-between gap-2 border-b border-line bg-surface/95 px-4 py-1.5 backdrop-blur print:hidden lg:min-h-16 lg:justify-end lg:px-8">
 					<a class="text-lg font-semibold tracking-tight text-ink lg:hidden" href="/{scheme}">care<span class="font-mono font-medium text-brand">OS</span></a>
 					<div class="flex min-w-0 items-center justify-end gap-2">
 						{#if shown}
@@ -191,7 +191,7 @@
 	</div>
 
 	<nav
-		class="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface pb-[max(0.35rem,env(safe-area-inset-bottom))] lg:hidden"
+		class="fixed inset-x-0 bottom-0 z-nav border-t border-line bg-surface pb-[max(0.35rem,env(safe-area-inset-bottom))] lg:hidden"
 		aria-label="Mobile navigation"
 	>
 		<div class="mx-auto grid max-w-2xl grid-cols-5 items-stretch px-1">

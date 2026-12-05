@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ReportMedCards from '#lib/components/ReportMedCards.svelte';
 	import Select from '#lib/components/Select.svelte';
+	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import { isReportKind, reportKinds, reportShows, type MedEntry, type SelfReportDraft } from '#lib/report-form';
 
 	let {
@@ -217,20 +218,22 @@
 		</label>
 	{/if}
 	{#if modules.range}
-		<label class="block text-sm font-semibold" for="occurred-on">
-			Started
-			<input class="field mt-1" id="occurred-on" name="occurred_on" type="date" required max={today} bind:value={occurredOn} />
-		</label>
-		<label class="block text-sm font-semibold" for="ended-on">
-			Until when
-			<input class="field mt-1" id="ended-on" name="ended_on" type="date" required={!ongoing} min={occurredOn} bind:value={endedOn} />
-			<span class="mt-1 block text-xs font-normal text-[#64748B]">The last day you are taking it. This can be a future day.</span>
-		</label>
+		<div class="block">
+			<label class="block text-sm font-semibold" for="occurred-on">Started</label>
+			<DatePicker class="mt-1" id="occurred-on" name="occurred_on" required max={today} bind:value={occurredOn} />
+		</div>
+		<div class="block">
+			<label class="block text-sm font-semibold" for="ended-on">Until when</label>
+			<DatePicker class="mt-1" id="ended-on" name="ended_on" required={!ongoing} min={occurredOn} bind:value={endedOn} />
+			<span class="mt-1 block text-xs font-normal text-muted">The last day you are taking it. This can be a future day.</span>
+		</div>
 	{:else}
-		<label class="block text-sm font-semibold" for="occurred-on">
-			{modules.bp ? 'Date checked' : 'When it happened'}
-			<input class="field mt-1" id="occurred-on" name="occurred_on" type="date" required max={today} bind:value={occurredOn} />
-		</label>
+		<div class="block">
+			<label class="block text-sm font-semibold" for="occurred-on">
+				{modules.bp ? 'Date checked' : 'When it happened'}
+			</label>
+			<DatePicker class="mt-1" id="occurred-on" name="occurred_on" required max={today} bind:value={occurredOn} />
+		</div>
 	{/if}
 	{#if modules.ongoing}
 		<label class="flex items-center gap-2 text-sm font-semibold">

@@ -4,6 +4,7 @@
 	import DoseMarks from '#lib/components/DoseMarks.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import PrescriptionPhotoField from '#lib/components/PrescriptionPhotoField.svelte';
+	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import { frequencyTags, mealTags, tagsFrom } from '#lib/doses';
 	import { formatDate, isoDate } from '#lib/format';
 	import type { PageProps } from './$types';
@@ -317,16 +318,20 @@
 						placeholder="e.g. 1 tab 30 minutes before food, finish full course"
 					/>
 				</label>
-				<label class="block text-sm font-semibold text-ink" for="edit-med-complete">
-					Medicine completion date
-					<span class="font-normal text-muted">optional</span>
-					<input class="field mt-1" id="edit-med-complete" name="completes_on" type="date" bind:value={medicineCompletes} />
-				</label>
-				<label class="block text-sm font-semibold text-ink" for="edit-rx-complete">
-					Prescription completion date
-					<span class="font-normal text-muted">optional</span>
-					<input class="field mt-1" id="edit-rx-complete" name="prescription_completes_on" type="date" bind:value={completesOn} />
-				</label>
+				<div class="block">
+					<label class="block text-sm font-semibold text-ink" for="edit-med-complete">
+						Medicine completion date
+						<span class="font-normal text-muted">optional</span>
+					</label>
+					<DatePicker class="mt-1" id="edit-med-complete" name="completes_on" bind:value={medicineCompletes} />
+				</div>
+				<div class="block">
+					<label class="block text-sm font-semibold text-ink" for="edit-rx-complete">
+						Prescription completion date
+						<span class="font-normal text-muted">optional</span>
+					</label>
+					<DatePicker class="mt-1" id="edit-rx-complete" name="prescription_completes_on" bind:value={completesOn} />
+				</div>
 				<div class="flex flex-wrap gap-2 [&>button]:w-auto">
 					<button class="btn" type="submit" disabled={savingMed}>{savingMed ? 'Saving…' : 'Save medication'}</button>
 					<button class="btn-line" type="button" onclick={() => { blankMedication(); open = false; }}>Cancel</button>

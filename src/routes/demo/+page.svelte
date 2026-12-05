@@ -85,7 +85,7 @@
 </svelte:head>
 
 <div class="scheme-{activePortal} min-h-dvh bg-canvas text-ink">
-	<header class="sticky top-0 z-30 border-b border-line bg-surface">
+	<header class="sticky top-0 z-header border-b border-line bg-surface">
 		<div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 lg:h-16 lg:px-8">
 			<div class="flex min-w-0 items-center gap-3">
 				<a class="text-lg font-semibold tracking-tight text-ink" href={data.backHref}>

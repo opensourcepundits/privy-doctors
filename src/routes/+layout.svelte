@@ -8,9 +8,21 @@
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
-	const themeColor = $derived(page.url.pathname.startsWith('/patient') ? '#1d4f8a' : '#0e6b6b');
+	const isPatientRoute = $derived(
+		page.url.pathname.startsWith('/patient') ||
+			page.url.pathname === '/login' ||
+			page.url.pathname.startsWith('/login/') ||
+			page.url.pathname === '/register' ||
+			page.url.pathname.startsWith('/join/')
+	);
+	const themeColor = $derived(isPatientRoute ? '#1d4f8a' : '#0e6b6b');
 	const SW_UPDATE_INTERVAL_MS = 15 * 60 * 1000;
 	let lastSwUpdateCheck = 0;
+
+	$effect(() => {
+		document.documentElement.classList.toggle('scheme-patient', isPatientRoute);
+		document.documentElement.classList.toggle('scheme-doctor', !isPatientRoute);
+	});
 
 	onMount(() => {
 		pwa.init();

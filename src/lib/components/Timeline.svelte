@@ -48,7 +48,7 @@
 		{#each events as event, index (`${event.kind}-${event.at}-${event.href}-${index}`)}
 			<li class="relative grid grid-cols-[3.25rem_0.7rem_minmax(0,1fr)] gap-x-1.5 sm:grid-cols-[6.5rem_1.25rem_minmax(0,1fr)] sm:gap-x-4">
 				{#if event.href}
-					<a class="absolute inset-0 z-0" href={event.href} aria-label={event.link || event.title}></a>
+					<a class="absolute inset-0 z-base" href={event.href} aria-label={event.link || event.title}></a>
 				{/if}
 				<div class="pointer-events-none pt-0.5 text-left sm:text-right">
 					<p class="nums text-xs leading-4 font-semibold whitespace-nowrap text-ink sm:text-sm sm:leading-5">{event.day}</p>
@@ -56,9 +56,9 @@
 				</div>
 				<div class="pointer-events-none relative flex justify-center">
 					<span class={['absolute w-px bg-brand/25', index === events.length - 1 ? 'top-0 h-3' : 'inset-y-0']}></span>
-					<span class={['relative z-10 mt-1 h-2.5 w-2.5 shrink-0 rounded-full ring-4 ring-canvas sm:mt-1.5 sm:h-3 sm:w-3', event.tone]}></span>
+					<span class={['relative z-raised mt-1 h-2.5 w-2.5 shrink-0 rounded-full ring-4 ring-canvas sm:mt-1.5 sm:h-3 sm:w-3', event.tone]}></span>
 				</div>
-				<div class="pointer-events-none relative z-10 pb-6 sm:pb-8">
+				<div class="pointer-events-none relative z-raised pb-6 sm:pb-8">
 					<div class="flex items-start justify-between gap-2">
 						<div class="min-w-0">
 							<p class="kicker">{event.kind}</p>
@@ -72,7 +72,7 @@
 					{#if event.body}<p class="mt-1 text-sm text-ink"><Mention text={event.body} /></p>{/if}
 					{#if event.note}<p class="mt-1 text-sm text-muted"><Mention text={event.note} /></p>{/if}
 					{#if event.files?.length}
-						<ul class="pointer-events-auto relative z-10 mt-2 space-y-2">
+						<ul class="pointer-events-auto relative z-raised mt-2 space-y-2">
 							{#each event.files as file (file.href)}
 								<li>
 									{#if file.image}
@@ -93,12 +93,12 @@
 						</ul>
 					{/if}
 					{#if event.image}
-						<a class="pointer-events-auto relative z-10" href={event.href}>
+						<a class="pointer-events-auto relative z-raised" href={event.href}>
 							<img class="mt-2 h-28 w-full max-w-xs rounded-lg bg-ink object-contain" src={event.image} alt="" loading="lazy" decoding="async" />
 						</a>
 					{/if}
 					{#if event.href && event.image}
-						<div class="pointer-events-auto relative z-10 mt-2 flex flex-wrap items-center gap-2">
+						<div class="pointer-events-auto relative z-raised mt-2 flex flex-wrap items-center gap-2">
 							<a class="btn-sm" href={event.href}>{event.link}</a>
 							{#if removeAction && event.removable}
 								{@const item = event.removable}
@@ -124,7 +124,7 @@
 							{/if}
 							{#if event.download}
 								<a
-									class="pointer-events-auto relative z-10 grid h-9 w-9 shrink-0 place-items-center rounded-md border border-line bg-surface text-brand hover:bg-brand-soft pointer-coarse:h-11 pointer-coarse:w-11"
+									class="pointer-events-auto relative z-raised grid h-9 w-9 shrink-0 place-items-center rounded-md border border-line bg-surface text-brand hover:bg-brand-soft pointer-coarse:h-11 pointer-coarse:w-11"
 									href={event.download}
 									aria-label="Download report"
 									title="Download report"
@@ -135,7 +135,7 @@
 							{#if removeAction && event.removable}
 								{@const item = event.removable}
 								<form
-									class="pointer-events-auto relative z-10"
+									class="pointer-events-auto relative z-raised"
 									method="POST"
 									action={removeAction}
 									use:enhance
