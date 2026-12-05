@@ -3,7 +3,11 @@
 	import CareCalendar from '#lib/components/CareCalendar.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import Timeline from '#lib/components/Timeline.svelte';
-	import { buildFullCalendarEvents, patientCalendarLinks } from '#lib/care-calendar';
+	import {
+		buildFullCalendarEvents,
+		filterCalendarEventsBySlice,
+		patientCalendarLinks
+	} from '#lib/care-calendar';
 	import { ageLabel } from '#lib/format';
 	import { historyEvents, type HistorySlice } from '#lib/history';
 	import type { PageProps } from './$types';
@@ -11,7 +15,9 @@
 	let { data }: PageProps = $props();
 	let modeOverride = $state<'timeline' | 'calendar' | null>(null);
 	const rawView = $derived(page.url.searchParams.get('view') ?? 'all');
-	const displayMode = $derived(modeOverride ?? (rawView === 'calendar' ? 'calendar' : 'timeline'));
+	const displayMode = $derived(
+		modeOverride ?? (rawView === 'calendar' || page.url.searchParams.get('mode') === 'calendar' ? 'calendar' : 'timeline')
+	);
 	const view = $derived(rawView === 'calendar' ? 'all' : rawView);
 	const views = [
 		['all', 'All history'],
@@ -24,52 +30,61 @@
 		['vaccinations', 'Vaccinations'],
 		['hospital', 'Hospital visits']
 	] as const;
+
+	function filterHref(id: string) {
+		return displayMode === 'calendar' ? `?view=${id}&mode=calendar` : `?view=${id}`;
+	}
 </script>
 
-<header class="flex flex-col gap-3 px-4 pt-5 lg:flex-row lg:items-end lg:justify-between lg:px-0">
-	<div>
-		<h1 class="display text-2xl font-bold">Health and medical history</h1>
-		<p class="text-sm">{[`${data.patient.first_name} ${data.patient.last_name}`, ageLabel(data.patient.dob, 'yrs'), data.patient.pid].filter(Boolean).join(' · ')}</p>
-		<p class="mt-3 max-w-3xl text-sm text-[#64748B]">
-			Conditions: {data.patient.conditions.join(' · ') || 'None filed'}. Allergies: {data.patient.allergies.join(' · ') || 'None filed'}. Blood type {data.patient.blood_type}.
-		</p>
+<header class="px-4 pt-5 lg:px-0">
+	<div class="flex flex-wrap items-start justify-between gap-3">
+		<div class="min-w-0">
+			<h1 class="display text-2xl font-bold">Health and medical history</h1>
+			<p class="text-sm">{[`${data.patient.first_name} ${data.patient.last_name}`, ageLabel(data.patient.dob, 'yrs'), data.patient.pid].filter(Boolean).join(' · ')}</p>
+		</div>
+		<div class="inline-flex shrink-0 rounded-full border border-line bg-white p-0.5 text-xs font-semibold" role="group" aria-label="History display mode">
+			<button
+				class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 {displayMode === 'timeline' ? 'bg-ink text-white' : 'text-muted hover:text-ink'}"
+				type="button"
+				aria-pressed={displayMode === 'timeline'}
+				onclick={() => (modeOverride = 'timeline')}
+			>
+				<span class="material-symbols-outlined text-[15px]">view_timeline</span>
+				Timeline
+			</button>
+			<button
+				class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 {displayMode === 'calendar' ? 'bg-ink text-white' : 'text-muted hover:text-ink'}"
+				type="button"
+				aria-pressed={displayMode === 'calendar'}
+				onclick={() => (modeOverride = 'calendar')}
+			>
+				<span class="material-symbols-outlined text-[15px]">calendar_month</span>
+				Calendar
+			</button>
+		</div>
 	</div>
-	<div class="inline-flex shrink-0 rounded-md border border-line-strong bg-white p-0.5 text-xs font-semibold" role="group" aria-label="History view mode">
-		<button
-			class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 {displayMode === 'timeline' ? 'bg-ink text-white' : 'text-muted'}"
-			type="button"
-			aria-pressed={displayMode === 'timeline'}
-			onclick={() => (modeOverride = 'timeline')}
-		>
-			<span class="material-symbols-outlined text-[16px]">view_timeline</span>
-			Timeline
-		</button>
-		<button
-			class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 {displayMode === 'calendar' ? 'bg-ink text-white' : 'text-muted'}"
-			type="button"
-			aria-pressed={displayMode === 'calendar'}
-			onclick={() => (modeOverride = 'calendar')}
-		>
-			<span class="material-symbols-outlined text-[16px]">calendar_month</span>
-			Calendar
-		</button>
-	</div>
+	<p class="mt-3 max-w-3xl text-sm text-[#64748B]">
+		Conditions: {data.patient.conditions.join(' · ') || 'None filed'}. Allergies: {data.patient.allergies.join(' · ') || 'None filed'}. Blood type {data.patient.blood_type}.
+	</p>
 </header>
 
-{#if displayMode === 'timeline'}
-	<nav class="mt-4 flex gap-2 overflow-x-auto px-4 lg:px-0">
-		{#each views as [id, label] (id)}
-			<a class="shrink-0 rounded-full px-3 py-2 text-sm font-semibold {view === id ? 'bg-brand text-white' : 'bg-white text-[#64748B]'}" href="?view={id}">{label}</a>
-		{/each}
-	</nav>
-{/if}
+<nav class="mt-4 flex gap-2 overflow-x-auto px-4 lg:px-0" aria-label="History categories">
+	{#each views as [id, label] (id)}
+		<a
+			class="shrink-0 rounded-full px-3 py-2 text-sm font-semibold {view === id ? 'bg-brand text-white' : 'bg-white text-[#64748B]'}"
+			href={filterHref(id)}
+		>
+			{label}
+		</a>
+	{/each}
+</nav>
 
 <section class="px-3 py-6 sm:px-4 lg:px-0">
 	{#await data.record}
 		<Skeleton count={4} />
 	{:then record}
 		{#if displayMode === 'calendar'}
-			{@const calendarEvents = record
+			{@const allCalendarEvents = record
 				? buildFullCalendarEvents({
 						prescriptions: record.prescriptions,
 						doseLogs: record.doseLogs,
@@ -88,12 +103,10 @@
 						links: patientCalendarLinks()
 					})
 				: []}
-			<CareCalendar
-				events={calendarEvents}
-				today={data.today}
-				title="Medical history calendar"
-				subtitle="All visits, medicines, treatments, tracking check-ins, vitals, labs, scans, tasks, vaccinations, and certificates."
-			/>
+			{@const filteredCalendarEvents = filterCalendarEventsBySlice(allCalendarEvents, view)}
+			<div class="max-w-3xl">
+				<CareCalendar events={filteredCalendarEvents} today={data.today} />
+			</div>
 		{:else}
 		{@const events = !record || view === 'hospital'
 			? []

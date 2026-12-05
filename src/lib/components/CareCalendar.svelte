@@ -9,13 +9,15 @@
 	let {
 		events,
 		today,
-		title = 'Calendar',
-		subtitle = 'Medicines, treatments, and dated items across your record.'
+		title = '',
+		subtitle = '',
+		showFilters = false
 	}: {
 		events: CalendarEvent[];
 		today: string;
 		title?: string;
 		subtitle?: string;
+		showFilters?: boolean;
 	} = $props();
 
 	const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
@@ -58,7 +60,9 @@
 	});
 
 	const filteredEvents = $derived(
-		activeCategory === 'all' ? events : events.filter((ev) => ev.category === activeCategory)
+		!showFilters || activeCategory === 'all'
+			? events
+			: events.filter((ev) => ev.category === activeCategory)
 	);
 
 	const monthLabel = $derived(
@@ -85,11 +89,6 @@
 		return cells;
 	});
 
-	const monthStartIso = $derived(toIso(currentMonth.y, currentMonth.m, 1));
-	const monthEndIso = $derived(
-		toIso(currentMonth.y, currentMonth.m, new Date(currentMonth.y, currentMonth.m, 0).getDate())
-	);
-
 	function eventsOnDay(dayIso: string) {
 		return filteredEvents.filter((ev) => ev.startDate <= dayIso && ev.endDate >= dayIso);
 	}
@@ -106,10 +105,6 @@
 	const selectedDayEvents = $derived(eventsOnDay(selectedDay));
 	const selectedRanges = $derived(selectedDayEvents.filter((ev) => ev.isRange));
 	const selectedSingleEvents = $derived(selectedDayEvents.filter((ev) => !ev.isRange));
-
-	const monthEventsCount = $derived(
-		filteredEvents.filter((ev) => ev.startDate <= monthEndIso && ev.endDate >= monthStartIso).length
-	);
 
 	const activeMonthDays = $derived(
 		gridDays.filter((cell) => cell.inMonth && (dayEventsMap[cell.iso]?.length ?? 0) > 0)
@@ -143,7 +138,7 @@
 	function selectedHeading(iso: string) {
 		const parsed = parseIso(iso);
 		return new Intl.DateTimeFormat('en-US', {
-			weekday: 'long',
+			weekday: 'short',
 			month: 'short',
 			day: 'numeric',
 			year: 'numeric'
@@ -157,41 +152,42 @@
 	}
 </script>
 
-<div class="space-y-4">
-	<div class="card space-y-3">
-		<!-- Header & Month Navigation -->
+<div class="overflow-hidden rounded-lg border border-line bg-white">
+	<div class="p-3 sm:p-4">
+		<!-- Clean single-row month bar -->
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<div class="min-w-0">
-				<p class="kicker">{title}</p>
-				<p class="mt-0.5 text-xs text-muted">{subtitle}</p>
+				<h2 class="display text-base font-semibold text-ink">{monthLabel}</h2>
+				{#if title || subtitle}
+					<p class="mt-0.5 text-xs text-muted">{subtitle || title}</p>
+				{/if}
 			</div>
-			<div class="flex items-center gap-1.5">
+			<div class="flex items-center gap-1">
 				<button
-					class="grid h-9 w-9 place-items-center rounded-md border border-line bg-white text-ink hover:border-brand hover:text-brand"
+					class="grid h-8 w-8 place-items-center rounded-md border border-line bg-white text-ink hover:border-brand hover:text-brand"
 					type="button"
 					aria-label="Previous month"
 					onclick={() => shiftMonth(-1)}
 				>
-					<span class="material-symbols-outlined text-[20px]">chevron_left</span>
+					<span class="material-symbols-outlined text-[18px]">chevron_left</span>
 				</button>
-				<p class="display min-w-[9.5rem] text-center text-sm font-semibold text-ink">{monthLabel}</p>
+				<button class="btn-sm-line" type="button" onclick={jumpToday}>Today</button>
 				<button
-					class="grid h-9 w-9 place-items-center rounded-md border border-line bg-white text-ink hover:border-brand hover:text-brand"
+					class="grid h-8 w-8 place-items-center rounded-md border border-line bg-white text-ink hover:border-brand hover:text-brand"
 					type="button"
 					aria-label="Next month"
 					onclick={() => shiftMonth(1)}
 				>
-					<span class="material-symbols-outlined text-[20px]">chevron_right</span>
+					<span class="material-symbols-outlined text-[18px]">chevron_right</span>
 				</button>
-				<button class="btn-sm-line" type="button" onclick={jumpToday}>Today</button>
 			</div>
 		</div>
 
-		<!-- Category Filter Pills -->
-		{#if availableCategories.length > 1}
-			<div class="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter calendar">
+		<!-- Optional internal category filter pills (only when page has no external filters) -->
+		{#if showFilters && availableCategories.length > 1}
+			<div class="mt-3 flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter calendar">
 				<button
-					class="shrink-0 rounded-full border px-3 py-1 text-xs font-semibold {activeCategory === 'all'
+					class="shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold {activeCategory === 'all'
 						? 'border-brand bg-brand text-white'
 						: 'border-line bg-white text-muted'}"
 					type="button"
@@ -201,7 +197,7 @@
 				</button>
 				{#each availableCategories as cat (cat.id)}
 					<button
-						class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold {activeCategory === cat.id
+						class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold {activeCategory === cat.id
 							? 'border-brand bg-brand-soft text-brand'
 							: 'border-line bg-white text-ink'}"
 						type="button"
@@ -216,14 +212,14 @@
 		{/if}
 
 		<!-- Weekday Header -->
-		<div class="grid grid-cols-7 border-b border-line pb-1.5 text-center">
+		<div class="mt-3 grid grid-cols-7 pb-1.5 text-center">
 			{#each WEEKDAYS as dayName (dayName)}
 				<p class="kicker !text-[10px]">{dayName}</p>
 			{/each}
 		</div>
 
 		<!-- Responsive Month Grid -->
-		<div class="grid grid-cols-7 gap-1 sm:gap-1.5">
+		<div class="grid grid-cols-7 gap-1">
 			{#each gridDays as cell (cell.iso)}
 				{@const list = dayEventsMap[cell.iso] ?? []}
 				{@const ranges = list.filter((ev) => ev.isRange)}
@@ -235,13 +231,13 @@
 					onclick={() => selectDay(cell.iso)}
 					aria-label="{formatDate(cell.iso)}, {list.length} {list.length === 1 ? 'item' : 'items'}"
 					aria-pressed={isSelected}
-					class="flex min-h-[3.5rem] flex-col rounded-lg border p-1 text-left transition sm:min-h-[5.5rem] sm:p-1.5 {isSelected
+					class="flex min-h-[3.1rem] flex-col rounded-md border p-1 text-left transition sm:min-h-[4.75rem] sm:p-1.5 {isSelected
 						? 'border-brand bg-brand-wash ring-1 ring-brand'
 						: isToday
-							? 'border-brand/60 bg-white'
+							? 'border-brand/50 bg-white'
 							: cell.inMonth
-								? 'border-line bg-white hover:border-line-strong'
-								: 'border-transparent bg-canvas/60 text-muted/60'}"
+								? 'border-line/80 bg-white hover:border-line-strong'
+								: 'border-transparent bg-canvas/50 text-muted/60'}"
 				>
 					<div class="flex items-center justify-between gap-1">
 						<span
@@ -260,14 +256,11 @@
 						{/if}
 					</div>
 
-					<!-- Mobile compact range bars + event dots -->
 					{#if list.length > 0}
+						<!-- Mobile compact bars + dots -->
 						<div class="mt-1 flex flex-col gap-0.5 sm:hidden">
 							{#each ranges.slice(0, 2) as ev (ev.id)}
-								<span
-									class="block h-1 w-full rounded-full"
-									style:background={ev.color}
-								></span>
+								<span class="block h-1 w-full rounded-full" style:background={ev.color}></span>
 							{/each}
 							{#if singles.length > 0}
 								<div class="mt-0.5 flex flex-wrap gap-0.5">
@@ -278,7 +271,7 @@
 							{/if}
 						</div>
 
-						<!-- Desktop / tablet labeled pills -->
+						<!-- Desktop labeled pills -->
 						<div class="mt-1 hidden flex-col gap-0.5 sm:flex">
 							{#each list.slice(0, 3) as ev (ev.id)}
 								<span
@@ -289,127 +282,81 @@
 								</span>
 							{/each}
 							{#if list.length > 3}
-								<span class="nums px-1 text-[10px] font-semibold text-muted">+{list.length - 3} more</span>
+								<span class="nums px-1 text-[10px] font-semibold text-muted">+{list.length - 3}</span>
 							{/if}
 						</div>
 					{/if}
 				</button>
 			{/each}
 		</div>
-
-		<p class="text-xs text-muted">
-			<strong class="nums text-ink">{monthEventsCount}</strong>
-			{monthEventsCount === 1 ? 'item' : 'items'} in {monthLabel}. Tap any day to see medicines, treatments, and events.
-		</p>
 	</div>
 
-	<!-- Selected Day Detail Agenda -->
-	<div class="card space-y-3">
+	<!-- Integrated Selected Day Panel -->
+	<div class="border-t border-line bg-canvas/45 p-3 sm:p-4">
 		<div class="flex items-center justify-between gap-2">
-			<div class="min-w-0">
-				<p class="kicker">Selected day</p>
-				<h3 class="display text-base font-semibold text-ink">{selectedHeading(selectedDay)}</h3>
-			</div>
+			<h3 class="display text-sm font-semibold text-ink">{selectedHeading(selectedDay)}</h3>
 			<div class="flex shrink-0 items-center gap-1">
 				<button
-					class="grid h-8 w-8 place-items-center rounded-md border border-line bg-white text-ink hover:border-brand"
+					class="grid h-7 w-7 place-items-center rounded-md border border-line bg-white text-ink hover:border-brand"
 					type="button"
 					aria-label="Previous day"
 					onclick={() => shiftSelectedDay(-1)}
 				>
-					<span class="material-symbols-outlined text-[18px]">chevron_left</span>
+					<span class="material-symbols-outlined text-[16px]">chevron_left</span>
 				</button>
 				<button
-					class="grid h-8 w-8 place-items-center rounded-md border border-line bg-white text-ink hover:border-brand"
+					class="grid h-7 w-7 place-items-center rounded-md border border-line bg-white text-ink hover:border-brand"
 					type="button"
 					aria-label="Next day"
 					onclick={() => shiftSelectedDay(1)}
 				>
-					<span class="material-symbols-outlined text-[18px]">chevron_right</span>
+					<span class="material-symbols-outlined text-[16px]">chevron_right</span>
 				</button>
 			</div>
 		</div>
 
 		{#if selectedDayEvents.length}
-			{#if selectedRanges.length}
-				<div class="space-y-2">
-					<p class="text-xs font-semibold text-muted">Active medicines, treatments &amp; ranges</p>
-					<ul class="space-y-2">
-						{#each selectedRanges as ev (ev.id)}
-							<li class="rounded-lg border border-line bg-canvas/50 p-3 text-sm">
-								<div class="flex items-start justify-between gap-2">
-									<div class="flex min-w-0 items-start gap-2">
-										<span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style:background={ev.color}></span>
-										<div class="min-w-0">
-											<p class="font-semibold text-ink">
-												{ev.title}{#if ev.subtitle} <span class="font-normal text-muted">· {ev.subtitle}</span>{/if}
-											</p>
-											<p class="nums mt-0.5 text-xs text-brand">{rangeSummary(ev)}</p>
-										</div>
-									</div>
-									<span class="shrink-0 rounded-full border border-line bg-white px-2 py-0.5 text-[11px] font-semibold text-ink">
-										{ev.categoryLabel}
-									</span>
+			<ul class="mt-2.5 space-y-2">
+				{#each [...selectedRanges, ...selectedSingleEvents] as ev (ev.id)}
+					<li class="rounded-md border border-line bg-white p-2.5 text-sm">
+						<div class="flex items-start justify-between gap-2">
+							<div class="flex min-w-0 items-start gap-2">
+								<span class="mt-1.5 h-2 w-2 shrink-0 rounded-full" style:background={ev.color}></span>
+								<div class="min-w-0">
+									<p class="font-semibold text-ink">
+										{ev.title}{#if ev.subtitle} <span class="font-normal text-muted">· {ev.subtitle}</span>{/if}
+									</p>
+									{#if ev.isRange}
+										<p class="nums mt-0.5 text-xs text-brand">{rangeSummary(ev)}</p>
+									{:else if ev.timeLabel}
+										<p class="nums mt-0.5 text-xs text-muted">{ev.timeLabel}</p>
+									{/if}
 								</div>
-								{#if ev.where}
-									<p class="mt-1.5 text-xs text-muted">Where: <span class="font-medium text-ink">{ev.where}</span></p>
-								{/if}
-								{#if ev.detail}
-									<p class="mt-1 text-xs text-ink">{ev.detail}</p>
-								{/if}
-								{#if ev.href}
-									<a class="btn-sm-line mt-2" href={ev.href}>Open details</a>
-								{/if}
-							</li>
-						{/each}
-					</ul>
-				</div>
-			{/if}
-
-			{#if selectedSingleEvents.length}
-				<div class="space-y-2">
-					<p class="text-xs font-semibold text-muted">Logged on this day</p>
-					<ul class="space-y-2">
-						{#each selectedSingleEvents as ev (ev.id)}
-							<li class="rounded-lg border border-line bg-white p-3 text-sm">
-								<div class="flex items-start justify-between gap-2">
-									<div class="flex min-w-0 items-start gap-2">
-										<span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style:background={ev.color}></span>
-										<div class="min-w-0">
-											<p class="font-semibold text-ink">
-												{ev.title}{#if ev.subtitle} <span class="font-normal text-muted">· {ev.subtitle}</span>{/if}
-											</p>
-											{#if ev.timeLabel}
-												<p class="nums mt-0.5 text-xs text-muted">{ev.timeLabel}</p>
-											{/if}
-										</div>
-									</div>
-									<span class="shrink-0 rounded-full border border-line bg-canvas px-2 py-0.5 text-[11px] font-semibold text-ink">
-										{ev.categoryLabel}
-									</span>
-								</div>
-								{#if ev.where}
-									<p class="mt-1.5 text-xs text-muted">{ev.where}</p>
-								{/if}
-								{#if ev.detail}
-									<p class="mt-1 text-xs text-ink">{ev.detail}</p>
-								{/if}
-								{#if ev.href}
-									<a class="btn-sm-line mt-2" href={ev.href}>Open details</a>
-								{/if}
-							</li>
-						{/each}
-					</ul>
-				</div>
-			{/if}
+							</div>
+							<span class="shrink-0 rounded-full border border-line bg-canvas px-2 py-0.5 text-[11px] font-semibold text-ink">
+								{ev.categoryLabel}
+							</span>
+						</div>
+						{#if ev.where}
+							<p class="mt-1 text-xs text-muted">{ev.where}</p>
+						{/if}
+						{#if ev.detail}
+							<p class="mt-0.5 text-xs text-ink">{ev.detail}</p>
+						{/if}
+						{#if ev.href}
+							<a class="btn-sm-line mt-2" href={ev.href}>Open</a>
+						{/if}
+					</li>
+				{/each}
+			</ul>
 		{:else}
-			<div class="rounded-lg border border-dashed border-line-strong px-3.5 py-4 text-sm text-muted">
-				<p>Nothing scheduled or recorded on {formatDate(selectedDay)}.</p>
+			<div class="mt-2 text-xs text-muted">
+				<p>No entries on {formatDate(selectedDay)}.</p>
 				{#if activeMonthDays.length}
-					<div class="mt-2.5 flex flex-wrap gap-1.5">
+					<div class="mt-2 flex flex-wrap gap-1.5">
 						{#each activeMonthDays.slice(0, 6) as cell (cell.iso)}
 							<button
-								class="nums rounded-full border border-line bg-white px-2.5 py-1 text-xs font-semibold text-brand hover:border-brand"
+								class="nums rounded-full border border-line bg-white px-2.5 py-0.5 text-xs font-semibold text-brand hover:border-brand"
 								type="button"
 								onclick={() => selectDay(cell.iso)}
 							>

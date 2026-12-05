@@ -6,16 +6,22 @@
 	import TaskChecklist from '#lib/components/TaskChecklist.svelte';
 	import VaxxList from '#lib/components/VaxxList.svelte';
 	import Timeline from '#lib/components/Timeline.svelte';
-	import { buildFullCalendarEvents, doctorCalendarLinks } from '#lib/care-calendar';
+	import { buildFullCalendarEvents, doctorCalendarLinks, filterCalendarEventsBySlice } from '#lib/care-calendar';
 	import { ageLabel, formatDate, toLive } from '#lib/format';
 	import { byRecent, historyEvents, type HistorySlice, type TimelineEvent } from '#lib/history';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	let modeOverride = $state<'timeline' | 'calendar' | null>(null);
 	const visibleUrl = $derived(page.shallow?.url ?? page.url);
+	const rawTab = $derived(visibleUrl.searchParams.get('tab'));
+	const displayMode = $derived(
+		modeOverride ?? (rawTab === 'calendar' || visibleUrl.searchParams.get('mode') === 'calendar' ? 'calendar' : 'timeline')
+	);
 	const tab = $derived.by(() => {
-		const requested = visibleUrl.searchParams.get('tab');
-		return requested === 'checkups' ? 'consults' : (requested ?? 'timeline');
+		if (rawTab === 'checkups') return 'consults';
+		if (rawTab === 'calendar') return 'timeline';
+		return rawTab ?? 'timeline';
 	});
 
 	function selectTab(event: MouseEvent & { currentTarget: HTMLAnchorElement }) {
@@ -25,8 +31,7 @@
 		goto(`${next.pathname}${next.search}${next.hash}`, { shallow: true, replace: true });
 	}
 	const tabs = [
-		['timeline', 'Timeline'],
-		['calendar', 'Calendar'],
+		['timeline', 'All'],
 		['consults', 'Consults'],
 		['prescriptions', 'Prescriptions'],
 		['images', 'Images'],
@@ -108,7 +113,7 @@
 	}
 
 	function calendarEventsFor(loaded: Chart) {
-		return buildFullCalendarEvents({
+		const all = buildFullCalendarEvents({
 			prescriptions: loaded.prescriptions,
 			doseLogs: loaded.doseLogs,
 			monitoringPlans: loaded.monitoringPlans,
@@ -127,6 +132,7 @@
 			today: data.today,
 			links: doctorCalendarLinks(data.patient.pid)
 		});
+		return filterCalendarEventsBySlice(all, tab);
 	}
 
 	function prescriptionEventsFor(loaded: Chart) {
@@ -207,16 +213,38 @@
 	{/if}
 </header>
 
-<nav class="mt-4 flex gap-2 overflow-x-auto px-4 lg:px-0">
-	{#each tabs as [id, label] (id)}
-		<a
-			class="shrink-0 rounded-full px-3 py-2 text-sm font-semibold {tab === id ? 'bg-brand text-white' : 'bg-white text-[#64748B]'}"
-			href="?tab={id}"
-			aria-current={tab === id ? 'page' : undefined}
-			data-sveltekit-preload-data="off"
-			onclick={selectTab}>{label}</a>
-	{/each}
-</nav>
+<div class="mt-4 flex flex-wrap items-center justify-between gap-2 px-4 lg:px-0">
+	<nav class="flex gap-2 overflow-x-auto pb-0.5" aria-label="Chart sections">
+		{#each tabs as [id, label] (id)}
+			<a
+				class="shrink-0 rounded-full px-3 py-2 text-sm font-semibold {tab === id ? 'bg-brand text-white' : 'bg-white text-[#64748B]'}"
+				href="?tab={id}{displayMode === 'calendar' ? '&mode=calendar' : ''}"
+				aria-current={tab === id ? 'page' : undefined}
+				data-sveltekit-preload-data="off"
+				onclick={selectTab}>{label}</a>
+		{/each}
+	</nav>
+	<div class="inline-flex shrink-0 rounded-full border border-line bg-white p-0.5 text-xs font-semibold" role="group" aria-label="Chart display mode">
+		<button
+			class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 {displayMode === 'timeline' ? 'bg-ink text-white' : 'text-muted hover:text-ink'}"
+			type="button"
+			aria-pressed={displayMode === 'timeline'}
+			onclick={() => (modeOverride = 'timeline')}
+		>
+			<span class="material-symbols-outlined text-[15px]">view_timeline</span>
+			Timeline
+		</button>
+		<button
+			class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 {displayMode === 'calendar' ? 'bg-ink text-white' : 'text-muted hover:text-ink'}"
+			type="button"
+			aria-pressed={displayMode === 'calendar'}
+			onclick={() => (modeOverride = 'calendar')}
+		>
+			<span class="material-symbols-outlined text-[15px]">calendar_month</span>
+			Calendar
+		</button>
+	</div>
+</div>
 
 <section class="px-3 py-4 sm:px-4 lg:px-0">
 	{#if tab === 'labs'}
@@ -226,20 +254,15 @@
 			<input class="field" name="facility" placeholder="Facility" />
 			<button class="btn" type="submit">Save order</button>
 		</form>
-	{:else if tab === 'tasks'}
+	{:else if tab === 'tasks' && displayMode === 'timeline'}
 		<p class="mb-3 max-w-2xl text-sm text-[#64748B]">Tests, vaccinations, and monitoring plans ordered during a consultation (plus visible self-started tracking plans). Open tracking data to compare progress across check-ins.</p>
 	{/if}
 	{#await data.chart}
 		<Skeleton count={4} />
 	{:then loaded}
-		{#if tab === 'calendar'}
-			<div class="max-w-4xl">
-				<CareCalendar
-					events={calendarEventsFor(loaded)}
-					today={data.today}
-					title="Chart calendar"
-					subtitle="All consultations, medicines, treatments, tracking check-ins, vitals, labs, scans, tasks, vaccinations, and certificates."
-				/>
+		{#if displayMode === 'calendar'}
+			<div class="max-w-3xl">
+				<CareCalendar events={calendarEventsFor(loaded)} today={data.today} />
 			</div>
 		{:else if tab === 'timeline' || tab === 'consults' || tab === 'images' || tab === 'labs'}
 			<Timeline events={chartEventsFor(loaded)} />

@@ -92,8 +92,7 @@
 		<CareCalendar
 			events={data.calendarEvents}
 			today={activeToday}
-			title="Care calendar"
-			subtitle="All medicines, treatments, tracking plans, visits, labs, scans, vaccinations, and certificates."
+			showFilters
 		/>
 	{:else}
 

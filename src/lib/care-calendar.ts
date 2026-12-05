@@ -38,7 +38,15 @@ export type CalendarEvent = {
 	detail?: string;
 	status?: string;
 	href?: string;
+	slices?: string[];
 };
+
+export function filterCalendarEventsBySlice(events: CalendarEvent[], slice: string): CalendarEvent[] {
+	if (!slice || slice === 'all' || slice === 'timeline') return events;
+	if (slice === 'hospital') return [];
+	const normalized = slice === 'consults' ? 'consultations' : slice === 'labs' ? 'diagnostics' : slice;
+	return events.filter((ev) => ev.slices?.includes(normalized));
+}
 
 export const CALENDAR_CATEGORY_META: Record<
 	CalendarCategory,
@@ -135,6 +143,15 @@ export function calendarEventsFromMedGraph(
 		const isTreatment =
 			item.sourceKind === 'self_reported' &&
 			item.schedule.toLowerCase().includes('treatment');
+		const slices: string[] = [];
+		if (item.sourceKind === 'prescribed') slices.push('prescriptions');
+		else if (item.sourceKind === 'tracked') {
+			slices.push('tasks', 'prescriptions');
+			if (item.sourceLabel === 'Self-tracked') slices.push('reports');
+		} else {
+			slices.push('reports');
+			if (item.id.startsWith('rx-')) slices.push('prescriptions');
+		}
 		events.push({
 			id: `med-range-${item.id}`,
 			title: item.name,
@@ -149,9 +166,12 @@ export function calendarEventsFromMedGraph(
 			where: item.where,
 			detail: item.schedule || item.fromWhenLabel,
 			status: item.status,
-			href: hrefForSeriesId(item.id)
+			href: hrefForSeriesId(item.id),
+			slices
 		});
 	}
+
+	const slicesBySeries = new Map(events.map((ev) => [ev.id.replace(/^med-range-/, ''), ev.slices ?? ['prescriptions']]));
 
 	for (const pt of points) {
 		if (!pt.dateIso || (pt.kind !== 'taken' && pt.kind !== 'skipped')) continue;
@@ -169,7 +189,8 @@ export function calendarEventsFromMedGraph(
 			where: pt.where,
 			detail: pt.detail || pt.fromWhen,
 			status: pt.kind,
-			href: hrefForSeriesId(pt.seriesId)
+			href: hrefForSeriesId(pt.seriesId),
+			slices: slicesBySeries.get(pt.seriesId) ?? ['prescriptions']
 		});
 	}
 
@@ -221,6 +242,7 @@ export type FullCalendarInput = MedGraphInput & {
 		performed_on?: Date | string | null;
 		facility?: string | null;
 		summary?: string | null;
+		added_by?: string | null;
 	}>;
 	vaccinations?: Array<{
 		id: number;
@@ -298,7 +320,8 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			where: plan.doctor_name || 'Self-tracked',
 			detail: describeMonitoringPlan(plan.formula, plan.starts_on, plan.ends_on),
 			status: plan.status,
-			href: links.monitoring?.(plan.id)
+			href: links.monitoring?.(plan.id),
+			slices: plan.source === 'self' ? ['tasks', 'reports'] : ['tasks']
 		});
 	}
 
@@ -323,7 +346,8 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			detail: [formatEntrySummary(plan.formula, entry.readings), entry.note?.trim()]
 				.filter(Boolean)
 				.join(' · '),
-			href: links.monitoring?.(plan.id)
+			href: links.monitoring?.(plan.id),
+			slices: plan.source === 'self' ? ['tasks', 'reports'] : ['tasks']
 		});
 	}
 
@@ -359,7 +383,8 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			isRange: safeEnd > start || ongoing,
 			where,
 			detail: report.detail || undefined,
-			href: links.report?.(report.id)
+			href: links.report?.(report.id),
+			slices: ['reports']
 		});
 	}
 
@@ -380,7 +405,8 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			timeLabel: formatTime(appt.starts_at),
 			where: [appt.doctor_name, appt.location].filter(Boolean).join(' · ') || undefined,
 			status: appt.status || undefined,
-			href: links.appointment?.()
+			href: links.appointment?.(),
+			slices: ['consultations']
 		});
 	}
 
@@ -402,7 +428,8 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			timeLabel: visit.started_at ? formatTime(visit.started_at) : undefined,
 			where: [visit.doctor_name, visit.kind].filter(Boolean).join(' · ') || undefined,
 			detail: visit.findings || undefined,
-			href: links.visit?.(visit.id)
+			href: links.visit?.(visit.id),
+			slices: ['consultations']
 		});
 	}
 
@@ -434,7 +461,8 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			isRange: false,
 			timeLabel: formatTime(consult.started_at),
 			where: [consult.doctor_name, consult.credentials].filter(Boolean).join(', ') || undefined,
-			href: links.consult?.(consult.id, live)
+			href: links.consult?.(consult.id, live),
+			slices: ['consultations']
 		});
 	}
 
@@ -453,7 +481,8 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			isRange: false,
 			where: [lab.facility, lab.ordering_md].filter(Boolean).join(' · ') || undefined,
 			detail: lab.note || undefined,
-			href: links.lab?.(lab.id)
+			href: links.lab?.(lab.id),
+			slices: ['diagnostics']
 		});
 	}
 
@@ -472,7 +501,8 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			isRange: false,
 			where: study.facility || undefined,
 			detail: study.summary || undefined,
-			href: links.image?.(study.id)
+			href: links.image?.(study.id),
+			slices: study.added_by ? ['images', 'reports'] : ['images']
 		});
 	}
 
@@ -491,7 +521,8 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			isRange: false,
 			where: [shot.doctor_name, shot.site].filter(Boolean).join(' · ') || undefined,
 			detail: shot.note || undefined,
-			href: links.vaccination?.()
+			href: links.vaccination?.(),
+			slices: shot.source === 'self' ? ['vaccinations', 'reports'] : ['vaccinations']
 		});
 	}
 
@@ -523,7 +554,8 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			timeLabel: formatTime(vital.recorded_at),
 			where: vital.source || 'Self-reported',
 			detail: vital.note || undefined,
-			href: links.vital?.()
+			href: links.vital?.(),
+			slices: ['reports']
 		});
 	}
 
@@ -551,7 +583,8 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 				task.note ||
 				task.detail ||
 				undefined,
-			href: links.task?.(task.id, hasPdf)
+			href: links.task?.(task.id, hasPdf),
+			slices: ['tasks']
 		});
 	}
 
@@ -573,7 +606,8 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			isRange: safeEnd > start,
 			where: [cert.doctor_name, cert.specialty].filter(Boolean).join(' · ') || undefined,
 			detail: `Rest ${formatDate(start)} – ${formatDate(safeEnd)}`,
-			href: links.certificate?.(cert.id)
+			href: links.certificate?.(cert.id),
+			slices: ['consultations']
 		});
 	}
 
