@@ -35,12 +35,12 @@
 			<div class="lg:w-[16rem]">
 				<IncomingMenu href="/doctor/search?intent=consult" label="Start consultation" referrals={data.incoming} />
 			</div>
-			<div class="grid grid-cols-2 gap-2 lg:flex [&_.btn-line]:px-2 [&_.btn-line]:text-sm [&_.btn-line]:whitespace-nowrap">
-				<a class="btn-line" href="/doctor/scan">
+			<div class="grid grid-cols-2 gap-2 lg:flex lg:items-stretch">
+				<a class="btn-line btn-block lg:w-auto lg:whitespace-nowrap" href="/doctor/scan">
 					<Icon name="qr_code_scanner" class="text-lg" />
 					Scan QR
 				</a>
-				<InviteColleague name={data.doctor.name} />
+				<InviteColleague name={data.doctor.name} class="min-w-0" />
 			</div>
 		</div>
 	</div>
@@ -51,7 +51,7 @@
 		<span class="sr-only">Find a patient</span>
 		<Icon name="search" class="field-icon text-muted" />
 		<input class="field field-search" id="home-patient-search" name="q" placeholder="Name, PID, NIC, or passport" />
-		<button class="absolute top-1/2 right-1.5 h-9 -translate-y-1/2 rounded-md bg-brand px-4 text-sm font-semibold text-surface hover:bg-brand-strong pointer-coarse:min-h-10" type="submit">Find</button>
+		<button class="field-search-btn" type="submit">Find</button>
 	</label>
 </form>
 
