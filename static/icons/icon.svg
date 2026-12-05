@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>careOS</title>
+  <rect width="512" height="512" rx="112" fill="#17605a" />
+  <rect x="41" y="41" width="430" height="430" rx="77" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="6" />
+  <rect x="209" y="118" width="94" height="276" rx="16" fill="#ffffff" />
+  <rect x="118" y="209" width="276" height="94" rx="16" fill="#ffffff" />
+  <circle cx="256" cy="256" r="21" fill="#17605a" />
+</svg>

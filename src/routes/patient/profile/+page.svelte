@@ -3,8 +3,10 @@
 	import { onMount } from 'svelte';
 	import { ageLabel, formatDate, formatTime, initials, liveProcedureYear } from '#lib/format';
 	import { describeMonitoringPlan, formatEntrySummary } from '#lib/monitoring';
+	import OfflineStatusCard from '#lib/components/OfflineStatusCard.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
+	import { pwa } from '#lib/pwa.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -192,7 +194,7 @@
 				<span class="material-symbols-outlined text-[18px]">{censored ? 'visibility_off' : 'visibility'}</span>
 			</button>
 			{#if !data.preview}
-				<form method="POST" action="/logout">
+				<form method="POST" action="/logout" onsubmit={() => void pwa.clearOfflineData()}>
 					<button class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700" type="submit">
 						<span class="material-symbols-outlined text-[16px]">logout</span>
 						Sign out
@@ -415,6 +417,10 @@
 	<div class="span-2">
 		<a class="btn" href="/patient/help">Contact care team</a>
 	</div>
+
+	{#if !data.preview}
+		<OfflineStatusCard scheme="patient" />
+	{/if}
 
 	{#if patient.shredded}
 		<article class="card span-2">

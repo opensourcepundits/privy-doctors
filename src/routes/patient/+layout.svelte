@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { setContext } from 'svelte';
+	import { onMount, setContext } from 'svelte';
 	import Frame from '#lib/components/Frame.svelte';
+	import { pwa } from '#lib/pwa.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -22,6 +24,14 @@
 		{ href: '/patient/history', label: 'History', icon: 'clinical_notes' },
 		{ href: '/patient/profile', label: 'Profile', icon: 'person' }
 	];
+
+	onMount(() => {
+		if (!data.preview) void pwa.syncOfflineData({ force: true });
+	});
+
+	afterNavigate(() => {
+		if (!data.preview) void pwa.syncOfflineData();
+	});
 </script>
 
 <Frame

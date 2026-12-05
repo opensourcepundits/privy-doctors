@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import type { Snippet } from 'svelte';
+	import PwaInstallBanner from '#lib/components/PwaInstallBanner.svelte';
 
 	let {
 		role,
@@ -63,6 +64,7 @@
 	<div class="flex flex-col px-5 pt-6 pb-8 lg:items-center lg:justify-center lg:p-12">
 		<div class="w-full max-w-[26rem]">
 			<p class="text-xl font-semibold tracking-tight lg:hidden">care<span class="font-mono font-medium text-brand">OS</span></p>
+			<PwaInstallBanner compact class="mt-4 lg:mt-0 lg:mb-5" />
 
 			<nav class="mt-6 grid grid-cols-2 border-b border-line lg:mt-0" aria-label="Who is signing in">
 				{#each tabs as tab (tab.id)}

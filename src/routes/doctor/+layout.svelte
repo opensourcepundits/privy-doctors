@@ -1,20 +1,26 @@
 <script lang="ts">
 	import { afterNavigate, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { setContext } from 'svelte';
+	import { onMount, setContext } from 'svelte';
 	import Frame from '#lib/components/Frame.svelte';
+	import { pwa } from '#lib/pwa.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
 	const openConsults = 'doctor:open-consults';
 
+	onMount(() => {
+		void pwa.syncOfflineData({ force: true });
+	});
+
 	afterNavigate((navigation) => {
-		if (navigation.type === 'enter') return;
+		void pwa.syncOfflineData();
+		if (navigation.type === 'enter' || !navigator.onLine) return;
 		invalidate(openConsults);
 	});
 
 	function recheckOpenConsults() {
-		if (document.visibilityState !== 'visible') return;
+		if (document.visibilityState !== 'visible' || !navigator.onLine) return;
 		invalidate(openConsults);
 	}
 	setContext('mentions', {
@@ -47,7 +53,7 @@
 <svelte:document onvisibilitychange={recheckOpenConsults} />
 <svelte:window
 	onpageshow={(event) => {
-		if (event.persisted) invalidate(openConsults);
+		if (event.persisted && navigator.onLine) invalidate(openConsults);
 	}}
 />
 
