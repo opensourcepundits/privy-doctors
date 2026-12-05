@@ -2,6 +2,7 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import Icon from '#lib/components/Icon.svelte';
+	import PatientAccessDialog from '#lib/components/PatientAccessDialog.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { formatMinutes, practiceSpan, practiceSpans, summarizePractice } from '#lib/practice';
 	import type { PageProps } from './$types';
@@ -54,6 +55,7 @@
 			<Icon name="group" class="text-lg" />
 			My patients
 		</a>
+		<PatientAccessDialog variant="line" />
 	</div>
 </header>
 

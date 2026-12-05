@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
+	import PatientAccessDialog from '#lib/components/PatientAccessDialog.svelte';
 	import { ageLabel, initials } from '#lib/format';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import type { PageProps } from './$types';
@@ -12,6 +13,9 @@
 	<p class="kicker">Data</p>
 	<h1 class="display text-2xl font-bold text-ink lg:text-3xl">My patients</h1>
 	<p class="mt-1 max-w-2xl text-sm text-muted">Everyone who has granted you access. Open a chart to see the full history.</p>
+	<div class="action-row mt-4">
+		<PatientAccessDialog variant="primary" />
+	</div>
 </header>
 
 <form class="px-4 pt-4 lg:px-0" method="GET" role="search">
