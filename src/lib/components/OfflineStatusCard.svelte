@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
 	import { pwa } from '#lib/pwa.svelte';
 
 	let { scheme }: { scheme: 'doctor' | 'patient' } = $props();
@@ -26,7 +27,7 @@
 	);
 </script>
 
-<article class="card {scheme === 'patient' ? 'span-2' : 'lg:col-span-2'}">
+<article class={['card', scheme === 'patient' ? 'span-2' : 'lg:col-span-2']}>
 	<div class="flex flex-wrap items-start justify-between gap-3">
 		<div class="min-w-0 flex-1">
 			<p class="kicker">Offline access</p>
@@ -65,7 +66,7 @@
 				disabled={!pwa.online || pwa.syncing}
 				onclick={() => pwa.syncOfflineData({ force: true })}
 			>
-				<span class="material-symbols-outlined text-[16px]">sync</span>
+				<Icon name="sync" class="text-[16px]" />
 				{pwa.syncing ? 'Syncing…' : 'Refresh offline copy'}
 			</button>
 			{#if canReopenInstall}
@@ -80,7 +81,7 @@
 						}
 					}}
 				>
-					<span class="material-symbols-outlined text-[16px]">install_mobile</span>
+					<Icon name="install_mobile" class="text-[16px]" />
 					{pwa.platform === 'ios' ? 'Add to Home Screen' : 'Install app'}
 				</button>
 			{/if}

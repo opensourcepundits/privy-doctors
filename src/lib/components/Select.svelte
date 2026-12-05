@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
+
 	type Option = { value: string | number; label: string; disabled?: boolean };
 
 	let {
@@ -24,6 +26,7 @@
 	let open = $state(false);
 	let active = $state(-1);
 	let root = $state<HTMLDivElement | null>(null);
+	let trigger = $state<HTMLButtonElement | null>(null);
 	let menu = $state<HTMLUListElement | null>(null);
 	let native = $state<HTMLSelectElement | null>(null);
 	const listId = $props.id();
@@ -33,6 +36,7 @@
 	const shown = $derived(resolved?.label || placeholder || 'Select');
 	const submitted = $derived(resolved == null ? '' : String(resolved.value));
 	const hasEmpty = $derived(options.some((option) => String(option.value) === ''));
+	const activeDescendant = $derived(open && active >= 0 ? `${listId}-${active}` : undefined);
 
 	$effect(() => {
 		const next = submitted;
@@ -47,10 +51,15 @@
 		menu?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: 'nearest' });
 	});
 
+	function close(returnFocus = false) {
+		open = false;
+		if (returnFocus) trigger?.focus();
+	}
+
 	function toggle() {
 		if (disabled) return;
 		if (open) {
-			open = false;
+			close(false);
 			return;
 		}
 		const index = options.findIndex((option) => resolved != null && String(option.value) === String(resolved.value));
@@ -61,14 +70,14 @@
 	function choose(option: Option) {
 		if (option.disabled || disabled) return;
 		value = option.value;
-		open = false;
+		close(true);
 		root?.classList.remove('picker-invalid');
 	}
 
 	function onWindow(event: PointerEvent) {
 		if (!open || !root) return;
 		if (event.target instanceof Node && root.contains(event.target)) return;
-		open = false;
+		close(false);
 	}
 
 	function move(step: number) {
@@ -83,10 +92,21 @@
 		}
 	}
 
+	function jumpEdge(fromStart: boolean) {
+		const indices = options.map((opt, idx) => (opt.disabled ? -1 : idx)).filter((idx) => idx >= 0);
+		if (!indices.length) return;
+		active = fromStart ? indices[0] : indices[indices.length - 1];
+	}
+
 	function onKey(event: KeyboardEvent) {
 		if (disabled) return;
-		if (event.key === 'Escape') {
-			open = false;
+		if (event.key === 'Escape' && open) {
+			event.preventDefault();
+			close(true);
+			return;
+		}
+		if (event.key === 'Tab' && open) {
+			close(false);
 			return;
 		}
 		if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ')) {
@@ -98,6 +118,12 @@
 		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 			event.preventDefault();
 			move(event.key === 'ArrowDown' ? 1 : -1);
+		} else if (event.key === 'Home') {
+			event.preventDefault();
+			jumpEdge(true);
+		} else if (event.key === 'End') {
+			event.preventDefault();
+			jumpEdge(false);
 		} else if (event.key === 'Enter' || event.key === ' ') {
 			event.preventDefault();
 			const option = options[active];
@@ -108,35 +134,38 @@
 
 <svelte:window onpointerdown={onWindow} />
 
-<div class="picker {className}" bind:this={root}>
+<div class={['picker', className]} bind:this={root}>
 	<button
+		bind:this={trigger}
 		class="picker-trigger"
 		type="button"
+		role="combobox"
 		{id}
 		{disabled}
 		aria-haspopup="listbox"
 		aria-expanded={open}
-		aria-controls={listId}
+		aria-controls={open ? listId : undefined}
+		aria-activedescendant={activeDescendant}
 		aria-required={required}
 		onclick={toggle}
 		onkeydown={onKey}
 	>
-		<span class="picker-label">{shown}</span>
-		<span class="material-symbols-outlined picker-chevron" aria-hidden="true">{open ? 'expand_less' : 'expand_more'}</span>
+		<span class={['picker-label', !resolved && 'text-muted']}>{shown}</span>
+		<Icon name={open ? 'expand_less' : 'expand_more'} class="picker-chevron" />
 	</button>
 	{#if open}
 		<ul class="picker-menu" id={listId} role="listbox" bind:this={menu}>
 			{#each options as option, index (String(option.value))}
-				<li>
+				{@const isCurrent = resolved != null && String(option.value) === String(resolved.value)}
+				<li role="none">
 					<button
-						class="picker-option"
-						class:is-active={index === active}
-						class:is-current={resolved != null && String(option.value) === String(resolved.value)}
+						class={['picker-option', index === active && 'is-active', isCurrent && 'is-current']}
 						type="button"
 						role="option"
 						id="{listId}-{index}"
 						data-index={index}
-						aria-selected={resolved != null && String(option.value) === String(resolved.value)}
+						tabindex="-1"
+						aria-selected={isCurrent}
 						disabled={option.disabled}
 						onclick={() => choose(option)}
 					>
