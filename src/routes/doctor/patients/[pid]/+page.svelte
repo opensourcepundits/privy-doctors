@@ -1,21 +1,31 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { enhance } from '$app/forms';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import CareCalendar from '#lib/components/CareCalendar.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import SegmentedControl from '#lib/components/SegmentedControl.svelte';
 	import SignupLink from '#lib/components/SignupLink.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import TaskChecklist from '#lib/components/TaskChecklist.svelte';
 	import VaxxList from '#lib/components/VaxxList.svelte';
 	import Timeline from '#lib/components/Timeline.svelte';
 	import { buildFullCalendarEvents, doctorCalendarLinks, filterCalendarEventsBySlice } from '#lib/care-calendar';
-	import { ageLabel, formatDate, toLive } from '#lib/format';
-	import { byRecent, historyEvents, type HistorySlice, type TimelineEvent } from '#lib/history';
+	import { ageLabel, formatDate } from '#lib/format';
+	import { historyEvents, type HistorySlice, type TimelineEvent } from '#lib/history';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 	let modeOverride = $state<'timeline' | 'calendar' | null>(null);
+	let orderingLab = $state(false);
+	let cancelDialogOpen = $state(false);
+	let pendingCancelForm = $state<HTMLFormElement | null>(null);
+	let confirmedCancelForm: HTMLFormElement | null = null;
+
 	const visibleUrl = $derived(page.shallow?.url ?? page.url);
 	const rawTab = $derived(visibleUrl.searchParams.get('tab'));
-	const displayMode = $derived(
+	const displayMode = $derived<'timeline' | 'calendar'>(
 		modeOverride ?? (rawTab === 'calendar' || visibleUrl.searchParams.get('mode') === 'calendar' ? 'calendar' : 'timeline')
 	);
 	const tab = $derived.by(() => {
@@ -24,12 +34,36 @@
 		return rawTab ?? 'timeline';
 	});
 
+	const displayModeOptions = [
+		{ value: 'timeline', label: 'Timeline', icon: 'view_timeline' },
+		{ value: 'calendar', label: 'Calendar', icon: 'calendar_month' }
+	] as const;
+
 	function selectTab(event: MouseEvent & { currentTarget: HTMLAnchorElement }) {
 		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
 		event.preventDefault();
 		const next = new URL(event.currentTarget.href);
 		goto(`${next.pathname}${next.search}${next.hash}`, { shallow: true, replace: true });
 	}
+
+	function handleCancelSubmit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
+		if (confirmedCancelForm === event.currentTarget) {
+			confirmedCancelForm = null;
+			return;
+		}
+		event.preventDefault();
+		pendingCancelForm = event.currentTarget;
+		cancelDialogOpen = true;
+	}
+
+	function confirmCancelConsult() {
+		const target = pendingCancelForm;
+		cancelDialogOpen = false;
+		if (!target) return;
+		confirmedCancelForm = target;
+		target.requestSubmit();
+	}
+
 	const tabs = [
 		['timeline', 'All'],
 		['consults', 'Consults'],
@@ -143,7 +177,7 @@
 				day: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(date),
 				year: String(date.getFullYear()),
 				kind: 'Prescription',
-				tone: order.status === 'completed' ? 'bg-emerald-600' : order.status === 'ceased' ? 'bg-slate-400' : 'bg-sky-700',
+				tone: order.status === 'completed' ? 'bg-success' : order.status === 'ceased' ? 'bg-muted' : 'bg-brand',
 				title: `Order #${order.code}`,
 				meta: [order.prescriber, order.specialty, order.status].filter(Boolean).join(' · '),
 				body: order.items.length
@@ -162,10 +196,10 @@
 
 {#await data.chart then loaded}
 	{#each needsBanner(loaded) as consult (consult.id)}
-		<div class="mx-4 mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm lg:mx-0">
-			<p class="min-w-0 flex-1">Consultation in progress with <span class="font-semibold">{data.patient.first_name} {data.patient.last_name}</span>.</p>
+		<div class="mx-4 mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-warning-border bg-warning-soft px-4 py-3 text-sm text-warning-fg lg:mx-0">
+			<p class="min-w-0 flex-1">Consultation in progress with <span class="font-semibold text-ink">{data.patient.first_name} {data.patient.last_name}</span>.</p>
 			<a class="btn-sm" href="/doctor/patients/{data.patient.pid}/consult">Resume</a>
-			<form method="POST" action="/doctor/session?/cancel" onsubmit={(event) => { if (!confirm(`Cancel the consultation with ${data.patient.first_name} ${data.patient.last_name}? Notes from this session will be discarded.`)) event.preventDefault(); }}>
+			<form method="POST" action="/doctor/session?/cancel" onsubmit={handleCancelSubmit}>
 				<input type="hidden" name="id" value={consult.id} />
 				<input type="hidden" name="return" value={page.url.pathname} />
 				<button class="btn-sm-danger" type="submit">Cancel</button>
@@ -175,22 +209,23 @@
 {:catch}{/await}
 
 <header class="px-4 pt-5 lg:px-0">
-	<a class="inline-flex items-center gap-1 text-sm font-semibold text-brand" href="/doctor">
-		<span class="material-symbols-outlined text-base">arrow_back</span> Schedule
+	<a class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand pointer-coarse:min-h-11" href="/doctor">
+		<Icon name="arrow_back" class="text-base" />
+		Schedule
 	</a>
 	<div class="mt-3 flex items-center gap-3">
-		<div class="grid h-12 w-12 place-items-center rounded-full bg-brand font-bold text-white">
+		<div class="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand font-bold text-surface">
 			{data.patient.first_name[0]}{data.patient.last_name[0]}
 		</div>
-		<div>
-			<h1 class="display text-2xl font-bold">{data.patient.first_name} {data.patient.last_name}</h1>
+		<div class="min-w-0">
+			<h1 class="display text-2xl font-bold text-ink">{data.patient.first_name} {data.patient.last_name}</h1>
 			{#if data.patient.other_names}
-				<p class="text-sm text-[#64748B]">Other names: {data.patient.other_names}</p>
+				<p class="text-sm text-muted">Other names: {data.patient.other_names}</p>
 			{/if}
 			{#if data.patient.shredded}
-				<p class="text-sm text-[#64748B]">This medical record was deleted.</p>
+				<p class="text-sm text-muted">This medical record was deleted.</p>
 			{/if}
-			<p class="text-sm text-[#64748B]">{[
+			<p class="text-sm text-muted">{[
 				data.patient.pid,
 				ageLabel(data.patient.dob),
 				data.patient.sex,
@@ -198,64 +233,94 @@
 				data.patient.nic ? `NIC ${data.patient.nic}` : '',
 				data.patient.passport ? `Passport ${data.patient.passport}` : ''
 			].filter(Boolean).join(' · ')}</p>
+			{#if data.patient.dob}
+				<p class="mt-0.5 text-xs text-muted">DOB {formatDate(data.patient.dob)}</p>
+			{/if}
 		</div>
 	</div>
-	<div class="mt-4">
+
+	{#if data.patient.allergies.length}
+		<div class="mt-3 flex items-start gap-2 rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger-fg" role="status">
+			<Icon name="warning" class="mt-0.5 shrink-0 text-[18px]" />
+			<p class="min-w-0">
+				<span class="font-semibold">Critical allergies:</span>
+				{data.patient.allergies.join(', ')}
+			</p>
+		</div>
+	{:else}
+		<p class="mt-3 flex items-center gap-1.5 rounded-lg border border-line bg-surface-subtle px-3 py-2 text-xs font-medium text-ink-secondary">
+			<Icon name="verified_user" class="shrink-0 text-[16px] text-muted" />
+			No known allergies on file
+		</p>
+	{/if}
+
+	<div class="mt-3">
 		<SignupLink link={data.signupLink} name={data.patient.first_name} />
 	</div>
 	<a class="btn mt-4" href="/doctor/patients/{data.patient.pid}/consult">
-		<span class="material-symbols-outlined text-lg">play_arrow</span>
+		<Icon name="play_arrow" class="text-lg" />
 		Start consultation
 	</a>
-	{#if data.patient.dob}<p class="mt-3 text-sm">DOB {formatDate(data.patient.dob)}</p>{/if}
-	{#if data.patient.allergies.length}
-		<p class="mt-2 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-700">Critical allergies: {data.patient.allergies.join(', ')}</p>
-	{/if}
 </header>
 
 <div class="mt-4 flex flex-wrap items-center justify-between gap-2 px-4 lg:px-0">
 	<nav class="flex gap-2 overflow-x-auto pb-0.5" aria-label="Chart sections">
 		{#each tabs as [id, label] (id)}
 			<a
-				class="shrink-0 rounded-full px-3 py-2 text-sm font-semibold {tab === id ? 'bg-brand text-white' : 'bg-white text-[#64748B]'}"
+				class={[
+					'inline-flex shrink-0 items-center rounded-full px-3 py-2 text-sm font-semibold transition-colors pointer-coarse:min-h-11',
+					tab === id
+						? 'bg-brand text-surface'
+						: 'border border-line bg-surface text-ink-secondary hover:bg-surface-subtle hover:text-ink'
+				]}
 				href="?tab={id}{displayMode === 'calendar' ? '&mode=calendar' : ''}"
 				aria-current={tab === id ? 'page' : undefined}
 				data-sveltekit-preload-data="off"
-				onclick={selectTab}>{label}</a>
+				onclick={selectTab}
+			>{label}</a>
 		{/each}
 	</nav>
-	<div class="inline-flex shrink-0 rounded-full border border-line bg-white p-0.5 text-xs font-semibold" role="group" aria-label="Chart display mode">
-		<button
-			class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 {displayMode === 'timeline' ? 'bg-ink text-white' : 'text-muted hover:text-ink'}"
-			type="button"
-			aria-pressed={displayMode === 'timeline'}
-			onclick={() => (modeOverride = 'timeline')}
-		>
-			<span class="material-symbols-outlined text-[15px]">view_timeline</span>
-			Timeline
-		</button>
-		<button
-			class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 {displayMode === 'calendar' ? 'bg-ink text-white' : 'text-muted hover:text-ink'}"
-			type="button"
-			aria-pressed={displayMode === 'calendar'}
-			onclick={() => (modeOverride = 'calendar')}
-		>
-			<span class="material-symbols-outlined text-[15px]">calendar_month</span>
-			Calendar
-		</button>
-	</div>
+	<SegmentedControl
+		options={displayModeOptions}
+		value={displayMode}
+		ariaLabel="Chart display mode"
+		onchange={(next) => (modeOverride = next)}
+	/>
 </div>
 
 <section class="px-3 py-4 sm:px-4 lg:px-0">
 	{#if tab === 'labs'}
-		<form class="card mb-6 max-w-3xl space-y-2" method="POST" action="?/orderLab">
-			<p class="font-semibold">Order a laboratory panel</p>
-			<input class="field" name="name" placeholder="Panel name" required />
-			<input class="field" name="facility" placeholder="Facility" />
-			<button class="btn" type="submit">Save order</button>
+		<form
+			class="card mb-6 max-w-3xl space-y-3"
+			method="POST"
+			action="?/orderLab"
+			use:enhance={() => {
+				orderingLab = true;
+				return async ({ update }) => {
+					orderingLab = false;
+					await update();
+				};
+			}}
+		>
+			<h2 class="display text-base font-semibold text-ink">Order a laboratory panel</h2>
+			{#if form?.message}
+				<p class="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger-fg" role="alert">{form.message}</p>
+			{/if}
+			<label class="block text-sm font-semibold text-ink" for="lab-panel-name">
+				Panel name <span class="text-danger-fg" aria-hidden="true">*</span>
+				<input class="field mt-1" id="lab-panel-name" name="name" placeholder="e.g. Complete metabolic panel" required />
+			</label>
+			<label class="block text-sm font-semibold text-ink" for="lab-panel-facility">
+				Facility
+				<span class="font-normal text-muted">optional</span>
+				<input class="field mt-1" id="lab-panel-facility" name="facility" placeholder="e.g. Quest Diagnostics" />
+			</label>
+			<button class="btn" type="submit" disabled={orderingLab}>
+				{orderingLab ? 'Saving order…' : 'Save order'}
+			</button>
 		</form>
 	{:else if tab === 'tasks' && displayMode === 'timeline'}
-		<p class="mb-3 max-w-2xl text-sm text-[#64748B]">Tests, vaccinations, and monitoring plans ordered during a consultation (plus visible self-started tracking plans). Open tracking data to compare progress across check-ins.</p>
+		<p class="mb-3 max-w-2xl text-sm text-muted">Tests, vaccinations, and monitoring plans ordered during a consultation (plus visible self-started tracking plans). Open tracking data to compare progress across check-ins.</p>
 	{/if}
 	{#await data.chart}
 		<Skeleton count={4} />
@@ -278,15 +343,15 @@
 						</p>
 					</div>
 					<a class="btn-sm" href="/doctor/patients/{data.patient.pid}/monitoring">
-						<span class="material-symbols-outlined text-[16px]">stacked_line_chart</span>
+						<Icon name="stacked_line_chart" class="text-[16px]" />
 						View data
 					</a>
 				</div>
 			{/if}
 			<div class="mb-6 max-w-3xl space-y-3">
 				<div>
-					<h2 class="display text-lg font-semibold">Vaccination card</h2>
-					<p class="mt-1 text-sm text-[#64748B]">Vaccinations given in clinic, recorded after an order, or added by the patient.</p>
+					<h2 class="display text-lg font-semibold text-ink">Vaccination card</h2>
+					<p class="mt-1 text-sm text-muted">Vaccinations given in clinic, recorded after an order, or added by the patient.</p>
 				</div>
 				<VaxxList shots={loaded.vaccinations} viewer="doctor" />
 			</div>
@@ -301,9 +366,23 @@
 			</div>
 		{/if}
 	{:catch}
-		<p class="text-sm text-[#64748B]">The chart could not be loaded.</p>
+		<div class="card flex flex-wrap items-center justify-between gap-3 text-sm text-muted" role="alert">
+			<p>The chart could not be loaded.</p>
+			<button class="btn-sm-line" type="button" onclick={() => void invalidateAll()}>Try again</button>
+		</div>
 	{/await}
 	{#if tab === 'prescriptions'}
 		<a class="btn mt-2 max-w-3xl" href="/doctor/patients/{data.patient.pid}/consult/orders">Create prescription order</a>
 	{/if}
 </section>
+
+<ConfirmDialog
+	bind:open={cancelDialogOpen}
+	title="Cancel consultation?"
+	description="Cancel the consultation with {data.patient.first_name} {data.patient.last_name}? Notes from this session will be discarded."
+	confirmLabel="Cancel consultation"
+	cancelLabel="Keep session"
+	tone="danger"
+	onconfirm={confirmCancelConsult}
+	oncancel={() => (pendingCancelForm = null)}
+/>

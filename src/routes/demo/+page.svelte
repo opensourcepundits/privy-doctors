@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
+	import SegmentedControl from '#lib/components/SegmentedControl.svelte';
 	import {
 		DOCTOR_DEMO_FEATURES,
 		PATIENT_DEMO_FEATURES,
@@ -21,6 +23,21 @@
 	const activeFeatures = $derived(
 		activePortal === 'doctor' ? DOCTOR_DEMO_FEATURES : PATIENT_DEMO_FEATURES
 	);
+
+	const portalOptions = [
+		{ value: 'doctor', label: 'Doctor portal', icon: 'stethoscope' },
+		{ value: 'patient', label: 'Patient portal', icon: 'person' }
+	] as const;
+
+	const globalViewportOptions: readonly { value: DemoViewport | ''; label: string; icon: string }[] = [
+		{ value: 'web', label: 'Web', icon: 'computer' },
+		{ value: 'mobile', label: 'Mobile', icon: 'smartphone' }
+	];
+
+	const featureViewportOptions = [
+		{ value: 'web', label: 'Web view', icon: 'computer' },
+		{ value: 'mobile', label: 'Mobile view', icon: 'smartphone' }
+	] as const;
 
 	const portalCopy = $derived(
 		activePortal === 'doctor'
@@ -54,8 +71,13 @@
 		}
 	}
 
-	const allWeb = $derived(activeFeatures.every((feature) => getView(feature.id) === 'web'));
-	const allMobile = $derived(activeFeatures.every((feature) => getView(feature.id) === 'mobile'));
+	const allView = $derived<DemoViewport | ''>(
+		activeFeatures.every((feature) => getView(feature.id) === 'web')
+			? 'web'
+			: activeFeatures.every((feature) => getView(feature.id) === 'mobile')
+				? 'mobile'
+				: ''
+	);
 </script>
 
 <svelte:head>
@@ -63,7 +85,7 @@
 </svelte:head>
 
 <div class="scheme-{activePortal} min-h-dvh bg-canvas text-ink">
-	<header class="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
+	<header class="sticky top-0 z-30 border-b border-line bg-surface">
 		<div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 lg:h-16 lg:px-8">
 			<div class="flex min-w-0 items-center gap-3">
 				<a class="text-lg font-semibold tracking-tight text-ink" href={data.backHref}>
@@ -73,18 +95,18 @@
 				<span class="kicker hidden sm:inline-block">Feature walkthrough</span>
 			</div>
 			<a class="btn-sm-line shrink-0" href={data.backHref}>
-				<span class="material-symbols-outlined text-[16px]">arrow_back</span>
+				<Icon name="arrow_back" class="text-[16px]" />
 				{data.backLabel}
 			</a>
 		</div>
 	</header>
 
 	<div class="mx-auto max-w-6xl px-4 pt-6 pb-16 lg:px-8 lg:pt-10">
-		<section class="rounded-lg border border-line bg-white p-5 sm:p-7 lg:p-8">
+		<section class="rounded-lg border border-line bg-surface p-5 sm:p-7 lg:p-8">
 			<div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
 				<div class="max-w-2xl">
-					<p class="kicker !text-brand">{portalCopy.kicker}</p>
-					<h1 class="display mt-2 text-2xl font-bold lg:text-3xl">
+					<p class="kicker text-brand">{portalCopy.kicker}</p>
+					<h1 class="display mt-2 text-2xl font-bold text-ink lg:text-3xl">
 						{portalCopy.title}
 					</h1>
 					<p class="mt-2 text-sm leading-relaxed text-muted">
@@ -93,65 +115,29 @@
 				</div>
 
 				<div class="flex flex-col gap-3 sm:flex-row sm:items-center lg:flex-col lg:items-end">
-					<div class="inline-flex rounded-md border border-line bg-canvas p-1" role="tablist" aria-label="Portal guide">
-						<button
-							type="button"
-							role="tab"
-							aria-selected={activePortal === 'doctor'}
-							onclick={() => (chosenPortal = 'doctor')}
-							class={[
-								'inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold transition-colors',
-								activePortal === 'doctor'
-									? 'bg-brand text-white'
-									: 'text-muted hover:bg-white hover:text-ink'
-							]}
-						>
-							<span class="material-symbols-outlined text-[16px]">stethoscope</span>
-							Doctor portal
-						</button>
-						<button
-							type="button"
-							role="tab"
-							aria-selected={activePortal === 'patient'}
-							onclick={() => (chosenPortal = 'patient')}
-							class={[
-								'inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold transition-colors',
-								activePortal === 'patient'
-									? 'bg-brand text-white'
-									: 'text-muted hover:bg-white hover:text-ink'
-							]}
-						>
-							<span class="material-symbols-outlined text-[16px]">person</span>
-							Patient portal
-						</button>
-					</div>
+					<SegmentedControl
+						mode="tablist"
+						tone="brand"
+						size="md"
+						ariaLabel="Portal guide"
+						options={portalOptions}
+						value={activePortal}
+						onchange={(next) => (chosenPortal = next)}
+					/>
 
 					<div class="flex items-center gap-2 text-xs text-muted">
 						<span class="font-medium">Preview all:</span>
-						<div class="inline-flex rounded-md border border-line bg-canvas p-0.5">
-							<button
-								class={[
-									'inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-semibold transition-colors',
-									allWeb ? 'bg-white text-brand shadow-sm' : 'text-muted hover:text-ink'
-								]}
-								type="button"
-								onclick={() => setAllViews('web')}
-							>
-								<span class="material-symbols-outlined text-[15px]">computer</span>
-								Web
-							</button>
-							<button
-								class={[
-									'inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-semibold transition-colors',
-									allMobile ? 'bg-white text-brand shadow-sm' : 'text-muted hover:text-ink'
-								]}
-								type="button"
-								onclick={() => setAllViews('mobile')}
-							>
-								<span class="material-symbols-outlined text-[15px]">smartphone</span>
-								Mobile
-							</button>
-						</div>
+						<SegmentedControl
+							mode="group"
+							tone="brand"
+							size="sm"
+							ariaLabel="Preview all features viewport"
+							options={globalViewportOptions}
+							value={allView}
+							onchange={(next) => {
+								if (next === 'web' || next === 'mobile') setAllViews(next);
+							}}
+						/>
 					</div>
 				</div>
 			</div>
@@ -159,7 +145,7 @@
 			<nav class="mt-6 flex gap-2 overflow-x-auto border-t border-line pt-4 lg:hidden" aria-label="Jump to feature">
 				{#each activeFeatures as feature (feature.id)}
 					<a
-						class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-canvas px-3 py-1.5 text-xs font-semibold text-ink hover:border-brand hover:text-brand"
+						class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface-subtle px-3 py-1.5 text-xs font-semibold text-ink hover:border-brand hover:text-brand pointer-coarse:min-h-11"
 						href="#{feature.id}"
 					>
 						{feature.title}
@@ -175,7 +161,7 @@
 					{#each activeFeatures as feature (feature.id)}
 						<li>
 							<a
-								class="group flex items-baseline gap-2.5 border-l-2 border-transparent py-2 pl-3 text-sm font-medium text-muted transition-colors hover:border-brand hover:bg-white/70 hover:text-ink"
+								class="group flex items-baseline gap-2.5 border-l-2 border-transparent py-2 pl-3 text-sm font-medium text-muted transition-colors hover:border-brand hover:bg-surface hover:text-ink"
 								href="#{feature.id}"
 							>
 								<span class="leading-snug">{feature.title}</span>
@@ -192,7 +178,7 @@
 					<section
 						id={feature.id}
 						aria-labelledby="heading-{feature.id}"
-						class="scroll-mt-20 overflow-hidden rounded-lg border border-line bg-white"
+						class="scroll-mt-20 overflow-hidden rounded-lg border border-line bg-surface"
 					>
 						<div class="border-b border-line p-5 sm:p-6">
 							<h2 id="heading-{feature.id}" class="display text-xl font-bold text-ink">
@@ -209,17 +195,17 @@
 										class={[
 											'rounded-md border px-3.5 py-3',
 											item.wide && 'sm:col-span-2',
-											item.note ? 'border-brand-tint bg-brand-wash/70' : 'border-line bg-canvas/60'
+											item.note ? 'border-brand-tint bg-brand-wash' : 'border-line bg-surface-subtle'
 										]}
 									>
 										<p class="text-sm font-semibold text-ink">{item.label}</p>
 										<p class="mt-1 text-sm leading-relaxed text-muted">{item.detail}</p>
 										{#if item.note}
-											<div class="mt-3 flex items-start gap-2.5 border-t border-brand-tint/80 pt-3">
-												<span class="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-brand">diversity_3</span>
+											<div class="mt-3 flex items-start gap-2.5 border-t border-brand-tint pt-3">
+												<Icon name="diversity_3" class="mt-0.5 shrink-0 text-[18px] text-brand" />
 												<div class="min-w-0">
 													<p class="text-sm font-semibold text-brand-strong">{item.note.title}</p>
-													<p class="mt-0.5 text-sm leading-relaxed text-ink/85">{item.note.body}</p>
+													<p class="mt-0.5 text-sm leading-relaxed text-ink-secondary">{item.note.body}</p>
 												</div>
 											</div>
 										{/if}
@@ -228,56 +214,31 @@
 							</ul>
 						</div>
 
-						<div class="bg-canvas/55 p-5 sm:p-6">
+						<div class="bg-surface-subtle p-5 sm:p-6">
 							<div class="flex flex-wrap items-center justify-between gap-3">
 								<p class="min-w-0 text-sm font-semibold text-ink">{activeMedia.label}</p>
 
-								<div
-									class="inline-flex shrink-0 rounded-md border border-line bg-white p-0.5"
-									role="group"
-									aria-label="Choose viewport preview for {feature.title}"
-								>
-									<button
-										type="button"
-										aria-pressed={activeView === 'web'}
-										onclick={() => setView(feature.id, 'web')}
-										class={[
-											'inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold transition-colors',
-											activeView === 'web'
-												? 'bg-brand text-white'
-												: 'text-muted hover:bg-canvas hover:text-ink'
-										]}
-									>
-										<span class="material-symbols-outlined text-[16px]">computer</span>
-										Web view
-									</button>
-									<button
-										type="button"
-										aria-pressed={activeView === 'mobile'}
-										onclick={() => setView(feature.id, 'mobile')}
-										class={[
-											'inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold transition-colors',
-											activeView === 'mobile'
-												? 'bg-brand text-white'
-												: 'text-muted hover:bg-canvas hover:text-ink'
-										]}
-									>
-										<span class="material-symbols-outlined text-[16px]">smartphone</span>
-										Mobile view
-									</button>
-								</div>
+								<SegmentedControl
+									mode="group"
+									tone="brand"
+									size="sm"
+									ariaLabel="Choose viewport preview for {feature.title}"
+									options={featureViewportOptions}
+									value={activeView}
+									onchange={(next) => setView(feature.id, next)}
+								/>
 							</div>
 
 							<div class="mt-4">
 								{#if activeView === 'web'}
-									<div class="overflow-hidden rounded-lg border border-line-strong bg-white shadow-sm">
-										<div class="flex items-center justify-between border-b border-line bg-[#f8f9f8] px-3.5 py-2">
+									<div class="overflow-hidden rounded-lg border border-line-strong bg-surface shadow-sm">
+										<div class="flex items-center justify-between border-b border-line bg-surface-subtle px-3.5 py-2">
 											<div class="flex items-center gap-1.5" aria-hidden="true">
 												<span class="h-2.5 w-2.5 rounded-full bg-line-strong"></span>
 												<span class="h-2.5 w-2.5 rounded-full bg-line-strong"></span>
 												<span class="h-2.5 w-2.5 rounded-full bg-line-strong"></span>
 											</div>
-											<span class="rounded border border-line bg-white px-2.5 py-0.5 text-xs font-medium text-muted">
+											<span class="rounded border border-line bg-surface px-2.5 py-0.5 text-xs font-medium text-muted">
 												careOS · desktop
 											</span>
 											<span class="w-10" aria-hidden="true"></span>
@@ -285,14 +246,14 @@
 
 										<div
 											class={[
-												'demo-grid relative flex aspect-video w-full flex-col items-center justify-center text-center',
+												'relative flex aspect-video w-full flex-col items-center justify-center bg-brand-wash text-center',
 												!activeMedia.src && 'p-6'
 											]}
 										>
 											{#if activeMedia.src}
 												<!-- svelte-ignore a11y_media_has_caption -->
 												<video
-													class="h-full w-full bg-black object-contain"
+													class="h-full w-full bg-ink object-contain"
 													controls
 													playsinline
 													preload="metadata"
@@ -300,37 +261,37 @@
 													poster={activeMedia.poster}
 												></video>
 											{:else}
-												<div class="flex h-14 w-14 items-center justify-center rounded-full border border-brand-tint bg-white text-brand shadow-sm">
-													<span class="material-symbols-outlined fill text-[30px]">play_arrow</span>
+												<div class="flex h-14 w-14 items-center justify-center rounded-full border border-brand-tint bg-surface text-brand shadow-sm">
+													<Icon name="play_arrow" filled class="text-[30px]" />
 												</div>
 												<p class="mt-4 text-sm font-semibold text-ink">Web walkthrough video space</p>
 												<p class="mt-1 max-w-md text-sm leading-relaxed text-muted">{activeMedia.caption}</p>
-												<span class="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-white px-3 py-1 text-xs font-medium text-muted">
-													<span class="h-1.5 w-1.5 rounded-full bg-brand"></span>
+												<span class="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3 py-1 text-xs font-medium text-muted">
+													<span class="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true"></span>
 													Recording not yet attached
 												</span>
 											{/if}
 										</div>
 									</div>
 								{:else}
-									<div class="flex justify-center rounded-lg border border-dashed border-line-strong bg-white/70 px-4 py-6 sm:py-8">
+									<div class="flex justify-center rounded-lg border border-dashed border-line-strong bg-surface px-4 py-6 sm:py-8">
 										<div class="w-full max-w-[17.5rem] overflow-hidden rounded-[2rem] border-[6px] border-ink bg-ink shadow-md">
-											<div class="flex items-center justify-between bg-ink px-5 pt-2.5 pb-2 text-[11px] font-medium text-white/70">
-												<span>9:41</span>
-												<span class="h-1.5 w-12 rounded-full bg-white/20" aria-hidden="true"></span>
+											<div class="flex items-center justify-between bg-ink px-5 pt-2.5 pb-2 text-[11px] font-medium text-surface/75">
+												<span class="nums">9:41</span>
+												<span class="h-1.5 w-12 rounded-full bg-surface/20" aria-hidden="true"></span>
 												<span class="w-6" aria-hidden="true"></span>
 											</div>
 
 											<div
 												class={[
-													'demo-grid relative flex aspect-[9/17] w-full flex-col items-center justify-center overflow-hidden rounded-[1.4rem] bg-canvas text-center',
+													'relative flex aspect-[9/17] w-full flex-col items-center justify-center overflow-hidden rounded-[1.4rem] bg-brand-wash text-center',
 													!activeMedia.src && 'p-5'
 												]}
 											>
 												{#if activeMedia.src}
 													<!-- svelte-ignore a11y_media_has_caption -->
 													<video
-														class="h-full w-full rounded-[1.1rem] bg-black object-cover"
+														class="h-full w-full rounded-[1.1rem] bg-ink object-cover"
 														controls
 														playsinline
 														preload="metadata"
@@ -338,20 +299,20 @@
 														poster={activeMedia.poster}
 													></video>
 												{:else}
-													<div class="flex h-12 w-12 items-center justify-center rounded-full border border-brand-tint bg-white text-brand shadow-sm">
-														<span class="material-symbols-outlined fill text-[26px]">play_arrow</span>
+													<div class="flex h-12 w-12 items-center justify-center rounded-full border border-brand-tint bg-surface text-brand shadow-sm">
+														<Icon name="play_arrow" filled class="text-[26px]" />
 													</div>
 													<p class="mt-3.5 text-sm font-semibold text-ink">Mobile video space</p>
 													<p class="mt-1 text-xs leading-relaxed text-muted">{activeMedia.caption}</p>
-													<span class="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-white px-2.5 py-1 text-xs font-medium text-muted">
-														<span class="h-1.5 w-1.5 rounded-full bg-brand"></span>
+													<span class="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-muted">
+														<span class="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true"></span>
 														Recording pending
 													</span>
 												{/if}
 											</div>
 
 											<div class="flex justify-center bg-ink py-2" aria-hidden="true">
-												<span class="h-1 w-20 rounded-full bg-white/30"></span>
+												<span class="h-1 w-20 rounded-full bg-surface/30"></span>
 											</div>
 										</div>
 									</div>
@@ -366,13 +327,3 @@
 		</div>
 	</div>
 </div>
-
-<style>
-	.demo-grid {
-		background-color: var(--color-brand-wash);
-		background-image:
-			linear-gradient(to right, color-mix(in srgb, var(--color-brand) 7%, transparent) 1px, transparent 1px),
-			linear-gradient(to bottom, color-mix(in srgb, var(--color-brand) 7%, transparent) 1px, transparent 1px);
-		background-size: 24px 24px;
-	}
-</style>

@@ -9,42 +9,47 @@
 
 <header class="px-4 pt-5 lg:px-0">
 	<p class="kicker">Financial and billing services</p>
-	<h1 class="display text-2xl font-bold">Statements</h1>
-	<p class="text-sm text-[#64748B]">Insurance is filed automatically. This is your direct responsibility.</p>
-	<p class="display nums mt-3 text-3xl font-bold">{money(data.outstanding)}</p>
-	<p class="text-sm">Total outstanding</p>
+	<h1 class="display text-2xl font-bold text-ink">Statements</h1>
+	<p class="text-sm text-muted">Insurance is filed automatically. This is your direct responsibility.</p>
+	<p class="display nums mt-3 text-3xl font-bold text-ink">{money(data.outstanding)}</p>
+	<p class="text-sm text-ink-secondary">Total outstanding</p>
 </header>
 
 <section class="cards-2 px-4 py-4 lg:px-0">
-	{#each open as invoice}
+	{#each open as invoice (invoice.code)}
 		<article class="card">
-			<p class="font-semibold">{invoice.code}</p>
-			<p>{invoice.title}</p>
-			<p class="text-sm text-[#64748B]">{formatDate(invoice.issued_on)} · due {formatDate(invoice.due_on)}</p>
-			<ul class="mt-2 space-y-1 text-sm">
-				{#each invoice.lines as line}
-					<li class="flex justify-between"><span>{line.description}</span><span class="nums">{money(line.amount)}</span></li>
+			<p class="nums font-semibold text-ink">{invoice.code}</p>
+			<p class="text-ink">{invoice.title}</p>
+			<p class="text-sm text-muted">{formatDate(invoice.issued_on)} · due {formatDate(invoice.due_on)}</p>
+			<ul class="mt-2 space-y-1 text-sm text-ink-secondary">
+				{#each invoice.lines as line, index (`${line.description}-${index}`)}
+					<li class="flex justify-between gap-3">
+						<span>{line.description}</span>
+						<span class="nums shrink-0 text-ink">{money(line.amount)}</span>
+					</li>
 				{/each}
 			</ul>
 			{#if invoice.insurance_note && !invoice.insurance_note.startsWith('Paid via')}
-				<p class="mt-2 text-sm">{liveCopy(invoice.insurance_note)}</p>
+				<p class="mt-2 text-sm text-ink-secondary">{liveCopy(invoice.insurance_note)}</p>
 			{/if}
-			<p class="font-semibold">Patient responsibility {money(invoice.patient_due)}</p>
+			<p class="nums mt-2 font-semibold text-ink">Patient responsibility {money(invoice.patient_due)}</p>
 		</article>
 	{/each}
-	<h2 class="display text-lg font-semibold">Past settled statements</h2>
-	{#each paid as invoice}
+	<h2 class="display text-lg font-semibold text-ink">Past settled statements</h2>
+	{#each paid as invoice (invoice.code)}
 		<article class="card">
-			<p class="font-semibold">{invoice.code} · Paid</p>
-			<p>{invoice.title}</p>
-			<p class="text-sm text-[#64748B]">{formatDate(invoice.issued_on)}{#if invoice.insurance_note && !invoice.insurance_note.startsWith('Paid via')} · {liveCopy(invoice.insurance_note)}{/if}</p>
-			<p class="nums font-semibold">{money(invoice.patient_due)}</p>
+			<p class="nums font-semibold text-ink">{invoice.code} · Paid</p>
+			<p class="text-ink">{invoice.title}</p>
+			<p class="text-sm text-muted">
+				{formatDate(invoice.issued_on)}{#if invoice.insurance_note && !invoice.insurance_note.startsWith('Paid via')} · {liveCopy(invoice.insurance_note)}{/if}
+			</p>
+			<p class="nums mt-1 font-semibold text-ink">{money(invoice.patient_due)}</p>
 		</article>
 	{/each}
 	<article class="card text-sm">
-		<p class="font-semibold">{data.patient.insurance_name}</p>
-		<p>Group {data.patient.insurance_group}</p>
-		<p>Member {data.patient.insurance_member}</p>
+		<p class="font-semibold text-ink">{data.patient.insurance_name}</p>
+		<p class="text-ink-secondary">Group {data.patient.insurance_group}</p>
+		<p class="text-ink-secondary">Member {data.patient.insurance_member}</p>
 		<a class="btn mt-3" href="/patient/help">Questions about a bill</a>
 	</article>
 </section>

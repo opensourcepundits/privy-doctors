@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
 	import SelfReportForm from '#lib/components/SelfReportForm.svelte';
 	import type { PageProps } from './$types';
 
@@ -6,9 +7,14 @@
 </script>
 
 <header class="px-4 pt-6 lg:px-0">
-	<a class="text-sm font-semibold text-brand" href="/patient">Home</a>
-	<h1 class="display mt-2 text-2xl font-bold lg:text-3xl">Report something</h1>
-	<p class="mt-1 max-w-2xl text-sm text-[#64748B]">File a 3rd-party consultation, symptom, blood pressure check, treatment, medicine, scan, or another event. You can attach a document and tell a physician who already has access to your record.</p>
+	<a class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand hover:underline pointer-coarse:min-h-11" href="/patient">
+		<Icon name="arrow_back" class="text-[18px]" />
+		Home
+	</a>
+	<h1 class="display mt-1 text-2xl font-bold text-ink lg:text-3xl">Report something</h1>
+	<p class="mt-1 max-w-2xl text-sm text-muted">
+		File a 3rd-party consultation, symptom, blood pressure check, treatment, medicine, scan, or another event. You can attach a document and tell a physician who already has access to your record.
+	</p>
 </header>
 
 <section class="mx-4 max-w-xl space-y-4 py-4 lg:mx-0">
@@ -19,7 +25,7 @@
 			<p class="text-xs text-muted">Set up a structured tracking task with daily check-in slots, date ranges, and My tracking graphs.</p>
 		</div>
 		<a class="btn-sm shrink-0" href="/patient/tasks?new=monitoring">
-			<span class="material-symbols-outlined text-[16px]">monitoring</span>
+			<Icon name="monitoring" class="text-[16px]" />
 			Start tracking task
 		</a>
 	</div>
