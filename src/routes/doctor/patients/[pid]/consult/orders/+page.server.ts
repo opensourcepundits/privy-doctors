@@ -123,16 +123,18 @@ export const actions = {
 		const data = await request.formData();
 		const title = String(data.get('title') ?? '').trim();
 		if (!title) return { message: 'Name the medication.' };
+		const instruction = String(data.get('note') ?? '').trim();
+		if (instruction.length > 300) return { message: 'Keep instructions to 300 characters or fewer.' };
 		const completes = completionDate(data.get('completes_on'));
 		if (completes === false) return { message: 'Enter a valid completion date for this medicine.' };
 		const tagText = medicineTags([...data.getAll('frequency'), ...data.getAll('meal')].map(String)).text;
 		const orderId = Number(data.get('id'));
 		if (orderId) {
-			const result = await updateConsultMedication(consult.id, orderId, doctor.id, doctor.name, title, completes, tagText);
+			const result = await updateConsultMedication(consult.id, orderId, doctor.id, doctor.name, title, completes, tagText, instruction);
 			if ('error' in result) return { message: result.error };
 			return { saved: true };
 		}
-		await addConsultOrder(consult.id, 'medication', title, '', '', completes, tagText);
+		await addConsultOrder(consult.id, 'medication', title, '', instruction, completes, tagText);
 		await recordMedicineUse(doctor.id, doctor.name, title, '');
 		return { saved: true };
 	},

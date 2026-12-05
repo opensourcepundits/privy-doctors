@@ -24,7 +24,7 @@ const retiredKinds: Record<string, string> = {
 
 const kindIds = new Set<string>(reportKinds.map(([id]) => id));
 
-export type MedEntry = { name: string; dose: string };
+export type MedEntry = { name: string; dose: string; instruction?: string };
 
 export type BpReportValues = {
 	systolic: number;
@@ -101,10 +101,11 @@ export function parseMeds(raw: string | null | undefined): MedEntry[] {
 			if (Array.isArray(parsed)) {
 				return parsed.flatMap((item) => {
 					if (!item || typeof item !== 'object') return [];
-					const record = item as { name?: unknown; dose?: unknown };
+					const record = item as { name?: unknown; dose?: unknown; instruction?: unknown };
 					const name = typeof record.name === 'string' ? record.name.trim() : '';
 					const dose = typeof record.dose === 'string' ? record.dose.trim() : '';
-					return name ? [{ name, dose }] : [];
+					const instruction = typeof record.instruction === 'string' ? record.instruction.trim() : '';
+					return name ? [{ name, dose, ...(instruction ? { instruction } : {}) }] : [];
 				});
 			}
 		} catch {
@@ -116,7 +117,7 @@ export function parseMeds(raw: string | null | undefined): MedEntry[] {
 
 export function medsLabel(raw: string | null | undefined) {
 	return parseMeds(raw)
-		.map((med) => (med.dose ? `${med.name} · ${med.dose}` : med.name))
+		.map((med) => [med.name, med.dose, med.instruction].filter(Boolean).join(' · '))
 		.join(', ');
 }
 
@@ -135,18 +136,21 @@ function pastDate(value: string) {
 function readMeds(data: FormData): { meds: MedEntry[]; message: string } {
 	const names = data.getAll('med_name').map((value) => String(value).trim());
 	const doses = data.getAll('med_dose').map((value) => String(value).trim());
+	const instructions = data.getAll('med_instruction').map((value) => String(value).trim());
 	const meds: MedEntry[] = [];
-	for (let index = 0; index < Math.max(names.length, doses.length); index += 1) {
+	for (let index = 0; index < Math.max(names.length, doses.length, instructions.length); index += 1) {
 		const name = names[index] ?? '';
 		const dose = doses[index] ?? '';
-		if (!name && !dose) continue;
-		meds.push({ name, dose });
+		const instruction = instructions[index] ?? '';
+		if (!name && !dose && !instruction) continue;
+		meds.push({ name, dose, ...(instruction ? { instruction } : {}) });
 	}
 	if (meds.length > 12) return { meds, message: 'Add at most 12 medicines.' };
 	for (const med of meds) {
 		if (!med.name) return { meds, message: 'Name each medicine.' };
 		if (med.name.length > 80) return { meds, message: 'Use a shorter medicine name.' };
 		if (med.dose.length > 80) return { meds, message: 'Use a shorter dose.' };
+		if ((med.instruction ?? '').length > 240) return { meds, message: 'Keep instructions to 240 characters or fewer.' };
 	}
 	return { meds, message: '' };
 }
