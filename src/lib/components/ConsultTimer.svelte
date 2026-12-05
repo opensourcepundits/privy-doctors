@@ -20,7 +20,7 @@
 	});
 </script>
 
-<div class="shrink-0 rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-right">
-	<p class="text-[10px] font-semibold tracking-wide text-emerald-700 uppercase">Started {formatTime(startedAt)}</p>
-	<p class="nums text-lg leading-none font-bold text-[#0F172A]" aria-live="polite">{elapsed}</p>
+<div class="shrink-0 rounded-lg border border-success-border bg-surface px-3 py-1.5 text-right">
+	<p class="font-mono text-[10px] font-medium tracking-wide text-success-fg uppercase">Started {formatTime(startedAt)}</p>
+	<p class="nums text-lg leading-none font-bold text-ink" role="timer" aria-live="off" aria-label="Elapsed consultation time {elapsed}">{elapsed}</p>
 </div>

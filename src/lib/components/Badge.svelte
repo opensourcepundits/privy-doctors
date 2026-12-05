@@ -1,18 +1,30 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	let { tone = 'brand', children }: { tone?: 'brand' | 'urgent' | 'warning' | 'success' | 'chronic' | 'ceased' | 'muted'; children: Snippet } = $props();
+	let {
+		tone = 'brand',
+		children
+	}: {
+		tone?: 'brand' | 'urgent' | 'warning' | 'success' | 'chronic' | 'ceased' | 'muted';
+		children: Snippet;
+	} = $props();
+
 	const tones = {
-		brand: 'bg-brand/12 text-brand',
-		urgent: 'bg-red-500/12 text-red-600',
-		warning: 'bg-amber-500/15 text-amber-700',
-		success: 'bg-emerald-500/12 text-emerald-700',
-		chronic: 'bg-violet-500/12 text-violet-700',
-		ceased: 'bg-rose-500/12 text-rose-700',
-		muted: 'bg-slate-500/12 text-slate-600'
+		brand: 'bg-brand-soft text-brand',
+		urgent: 'bg-danger-soft text-danger-fg',
+		warning: 'bg-warning-soft text-warning-fg',
+		success: 'bg-success-soft text-success-fg',
+		chronic: 'bg-chronic-soft text-chronic-fg',
+		ceased: 'bg-ceased-soft text-ceased-fg',
+		muted: 'bg-surface-muted text-ink-secondary'
 	};
 </script>
 
-<span class="inline-flex h-5 items-center rounded-sm px-1.5 font-mono text-[10.5px] font-medium tracking-wide uppercase {tones[tone]}">
+<span
+	class={[
+		'inline-flex min-h-5 items-center rounded-sm px-1.5 py-0.5 font-mono text-[10.5px] leading-none font-medium tracking-wide uppercase',
+		tones[tone]
+	]}
+>
 	{@render children()}
 </span>

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
+
 	let { name, class: className = '' }: { name: string; class?: string } = $props();
 
 	let open = $state(false);
@@ -7,7 +9,9 @@
 	let message = $state('');
 	let copied = $state<'message' | 'link' | ''>('');
 	let errorMessage = $state('');
-	let canShare = $state(false);
+	const canShare = $derived(typeof navigator !== 'undefined' && typeof navigator.share === 'function');
+	let dialogEl = $state<HTMLDialogElement | null>(null);
+	let triggerEl = $state<HTMLButtonElement | null>(null);
 	let messageEl = $state<HTMLTextAreaElement | null>(null);
 
 	function draft(colleague: string, href: string) {
@@ -21,18 +25,24 @@
 	}
 
 	$effect(() => {
-		canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+		const el = dialogEl;
+		if (!el) return;
+		if (open && !el.open) {
+			el.showModal();
+			messageEl?.focus();
+		} else if (!open && el.open) {
+			el.close();
+		}
 	});
 
-	$effect(() => {
-		if (!open) return;
-		messageEl?.focus();
-		function onKey(event: KeyboardEvent) {
-			if (event.key === 'Escape') open = false;
-		}
-		window.addEventListener('keydown', onKey);
-		return () => window.removeEventListener('keydown', onKey);
-	});
+	function close() {
+		open = false;
+		triggerEl?.focus();
+	}
+
+	function onBackdropClick(event: MouseEvent) {
+		if (event.target === dialogEl) close();
+	}
 
 	async function load(rotate = false) {
 		if (busy) return;
@@ -117,79 +127,87 @@
 </script>
 
 <div class={className}>
-	<button class="btn-line" type="button" aria-haspopup="dialog" aria-expanded={open} disabled={busy} onclick={() => load(false)}>
-		<span class="material-symbols-outlined text-lg">{busy && !open ? 'progress_activity' : 'person_add'}</span>
+	<button
+		bind:this={triggerEl}
+		class="btn-line"
+		type="button"
+		aria-haspopup="dialog"
+		aria-expanded={open}
+		disabled={busy}
+		onclick={() => load(false)}
+	>
+		<Icon name={busy && !open ? 'progress_activity' : 'person_add'} class="text-lg" />
 		Invite a Colleague
 	</button>
 	{#if errorMessage && !open}
-		<p class="mt-2 text-sm text-red-600">{errorMessage}</p>
+		<p class="mt-2 text-sm text-danger-fg" role="alert">{errorMessage}</p>
 	{/if}
-	{#if open}
-		<div class="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center">
-			<button class="absolute inset-0 bg-[#0F172A]/40" type="button" aria-label="Close invite" onclick={() => (open = false)}></button>
-			<div
-				class="relative z-10 max-h-[min(40rem,calc(100dvh-2rem))] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-5 shadow-xl"
-				role="dialog"
-				tabindex="-1"
-				aria-modal="true"
-				aria-labelledby="invite-colleague-title"
-			>
-				<p class="kicker">Colleague</p>
-				<h2 id="invite-colleague-title" class="display mt-1 text-xl font-bold">Invite a Colleague</h2>
-				<p class="mt-1 text-sm text-[#64748B]">
-					This message is ready to send. The link opens a colleague account directly and works once.
-				</p>
-				<label class="mt-4 block text-sm font-semibold" for="invite-message">
-					Message
-					<textarea class="field mt-1" id="invite-message" bind:this={messageEl} bind:value={message}></textarea>
-				</label>
-				<label class="mt-3 block text-sm font-semibold" for="invite-link">
-					Direct link
-					<input class="field mt-1" id="invite-link" readonly value={link} aria-label="Direct invite link" onfocus={select} />
-				</label>
-				<div class="mt-3 grid gap-2 {canShare ? 'sm:grid-cols-2' : ''}">
-					{#if canShare}
-						<button class="btn" type="button" onclick={share}>
-							<span class="material-symbols-outlined text-lg">ios_share</span>
-							Share message
-						</button>
-					{/if}
-					<button class={canShare ? 'btn-line' : 'btn'} type="button" onclick={() => copy(outgoing(), 'message')}>
-						<span class="material-symbols-outlined text-lg">{copied === 'message' ? 'check' : 'content_copy'}</span>
-						{copied === 'message' ? 'Message copied' : 'Copy message'}
-					</button>
-				</div>
-				<div class="mt-2 flex flex-wrap gap-2">
-					<button class="btn-sm" type="button" onclick={() => copy(link, 'link')}>
-						{copied === 'link' ? 'Link copied' : 'Copy link'}
-					</button>
-					<button class="btn-sm" type="button" onclick={() => openChannel(`https://wa.me/?text=${encodeURIComponent(outgoing())}`)}>
-						WhatsApp
-					</button>
-					<button
-						class="btn-sm"
-						type="button"
-						onclick={() => openChannel(`mailto:?subject=${encodeURIComponent(`${name} invited you to careOS`)}&body=${encodeURIComponent(outgoing())}`)}
-					>
-						Email
-					</button>
-					<button class="btn-sm" type="button" onclick={() => openChannel(`sms:?body=${encodeURIComponent(outgoing())}`)}>
-						Text message
-					</button>
-				</div>
-				{#if errorMessage}
-					<p class="mt-3 text-sm text-red-600">{errorMessage}</p>
-				{/if}
-				<div class="mt-4 border-t border-[#E2E8F0] pt-3">
-					<button class="text-sm font-semibold text-brand" type="button" disabled={busy} onclick={() => load(true)}>
-						{busy ? 'Preparing a new link…' : 'Generate a new link'}
-					</button>
-					<p class="mt-1 text-xs text-[#64748B]">
-						A new link replaces this one. A link you already sent will stop working.
-					</p>
-				</div>
-				<button class="btn-line mt-4" type="button" onclick={() => (open = false)}>Close</button>
-			</div>
+
+	<dialog
+		bind:this={dialogEl}
+		class="dialog-panel max-w-lg"
+		aria-labelledby="invite-colleague-title"
+		onclick={onBackdropClick}
+		oncancel={() => (open = false)}
+		onclose={() => {
+			open = false;
+			triggerEl?.focus();
+		}}
+	>
+		<p class="kicker">Colleague</p>
+		<h2 id="invite-colleague-title" class="display mt-1 text-xl text-ink">Invite a Colleague</h2>
+		<p class="mt-1 text-sm text-muted">
+			This message is ready to send. The link opens a colleague account directly and works once.
+		</p>
+		<label class="mt-4 block text-sm font-semibold text-ink" for="invite-message">
+			Message
+			<textarea class="field mt-1" id="invite-message" bind:this={messageEl} bind:value={message}></textarea>
+		</label>
+		<label class="mt-3 block text-sm font-semibold text-ink" for="invite-link">
+			Direct link
+			<input class="field mt-1" id="invite-link" readonly value={link} aria-label="Direct invite link" onfocus={select} />
+		</label>
+		<div class={['mt-3 grid gap-2', canShare && 'sm:grid-cols-2']}>
+			{#if canShare}
+				<button class="btn" type="button" onclick={share}>
+					<Icon name="ios_share" class="text-lg" />
+					Share message
+				</button>
+			{/if}
+			<button class={canShare ? 'btn-line' : 'btn'} type="button" onclick={() => copy(outgoing(), 'message')}>
+				<Icon name={copied === 'message' ? 'check' : 'content_copy'} class="text-lg" />
+				{copied === 'message' ? 'Message copied' : 'Copy message'}
+			</button>
 		</div>
-	{/if}
+		<div class="mt-2 flex flex-wrap gap-2">
+			<button class="btn-sm" type="button" onclick={() => copy(link, 'link')}>
+				{copied === 'link' ? 'Link copied' : 'Copy link'}
+			</button>
+			<button class="btn-sm" type="button" onclick={() => openChannel(`https://wa.me/?text=${encodeURIComponent(outgoing())}`)}>
+				WhatsApp
+			</button>
+			<button
+				class="btn-sm"
+				type="button"
+				onclick={() => openChannel(`mailto:?subject=${encodeURIComponent(`${name} invited you to careOS`)}&body=${encodeURIComponent(outgoing())}`)}
+			>
+				Email
+			</button>
+			<button class="btn-sm" type="button" onclick={() => openChannel(`sms:?body=${encodeURIComponent(outgoing())}`)}>
+				Text message
+			</button>
+		</div>
+		{#if errorMessage}
+			<p class="mt-3 text-sm text-danger-fg" role="alert">{errorMessage}</p>
+		{/if}
+		<div class="mt-4 border-t border-line pt-3">
+			<button class="text-sm font-semibold text-brand hover:underline" type="button" disabled={busy} onclick={() => load(true)}>
+				{busy ? 'Preparing a new link…' : 'Generate a new link'}
+			</button>
+			<p class="mt-1 text-xs text-muted">
+				A new link replaces this one. A link you already sent will stop working.
+			</p>
+		</div>
+		<button class="btn-line mt-4" type="button" onclick={close}>Close</button>
+	</dialog>
 </div>

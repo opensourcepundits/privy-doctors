@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import type { Snippet } from 'svelte';
 	import Bell from '#lib/components/Bell.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import OfflineBanner from '#lib/components/OfflineBanner.svelte';
 	import PwaInstallBanner from '#lib/components/PwaInstallBanner.svelte';
 
@@ -56,6 +57,7 @@
 	}
 
 	let hidden = $state('');
+	let noticePaused = $state(false);
 	const shown = $derived(notice && notice !== hidden ? notice : '');
 
 	function clearNotice() {
@@ -81,10 +83,10 @@
 	}
 
 	$effect(() => {
-		const current = notice ?? '';
-		if (!current) return;
+		const currentNotice = notice ?? '';
+		if (!currentNotice || noticePaused) return;
 		const timer = setTimeout(() => {
-			hidden = current;
+			hidden = currentNotice;
 			clearNotice();
 		}, 6000);
 		return () => clearTimeout(timer);
@@ -102,33 +104,38 @@
 </script>
 
 <div class="scheme-{scheme}">
-	<div class="min-h-dvh bg-shell lg:bg-canvas">
-		<div class="mx-auto min-h-dvh w-full max-w-[440px] bg-canvas shadow-xl lg:grid lg:max-w-none lg:grid-cols-[244px_minmax(0,1fr)] lg:shadow-none">
-			<aside class="sticky top-0 hidden h-dvh flex-col border-r border-line bg-white lg:flex">
-				<a class="flex h-16 items-center border-b border-line px-5 text-lg font-semibold tracking-tight text-ink" href="/{scheme}">
+	<a class="skip-link" href="#main-content">Skip to main content</a>
+	<div class="min-h-dvh bg-canvas">
+		<div class="min-h-dvh w-full bg-canvas lg:grid lg:grid-cols-[244px_minmax(0,1fr)]">
+			<aside class="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface lg:flex">
+				<a class="flex min-h-16 items-center border-b border-line px-5 text-lg font-semibold tracking-tight text-ink" href="/{scheme}">
 					care<span class="font-mono font-medium text-brand">OS</span>
 				</a>
 				<p class="kicker px-5 pt-5 pb-2">{scheme === 'doctor' ? 'Clinic' : 'Patient portal'}</p>
-				<nav class="flex flex-1 flex-col" aria-label="Main">
+				<nav class="flex flex-1 flex-col gap-0.5 px-2.5" aria-label="Primary navigation">
 					{#each nav as item (item.href)}
+						{@const active = current(item.href)}
 						<a
 							href={item.href}
-							aria-current={current(item.href) ? 'page' : undefined}
-							class="relative flex h-11 items-center gap-3 px-5 text-sm font-medium {current(item.href)
-								? 'bg-brand-wash text-ink before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-brand'
-								: 'text-muted hover:bg-canvas hover:text-ink'}"
+							aria-current={active ? 'page' : undefined}
+							class={[
+								'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors motion-reduce:transition-none',
+								active
+									? 'bg-brand-wash font-semibold text-brand-strong'
+									: 'font-medium text-muted hover:bg-surface-subtle hover:text-ink'
+							]}
 						>
-							<span class="material-symbols-outlined text-[20px] {current(item.href) ? 'text-brand' : ''}">{item.icon}</span>
-							{item.label}
+							<Icon name={item.icon} filled={active} class={['text-[20px]', active && 'text-brand']} />
+							<span class="min-w-0 truncate">{item.label}</span>
 							{#if item.badge}
-								<span class="nums ml-auto rounded-sm bg-brand px-1.5 text-[10px] leading-4 font-semibold text-white">{item.badge}</span>
+								<span class="nums ml-auto rounded-sm bg-brand px-1.5 text-[10px] leading-4 font-semibold text-surface">{item.badge}</span>
 							{/if}
 						</a>
 					{/each}
 				</nav>
 				{#if who}
 					<div class="flex items-center gap-3 border-t border-line px-5 py-4">
-						<span class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-ink font-mono text-xs font-medium text-white">{monogram}</span>
+						<span class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-ink font-mono text-xs font-medium text-surface" aria-hidden="true">{monogram}</span>
 						<span class="min-w-0">
 							<span class="block truncate text-sm font-semibold text-ink">{who}</span>
 							<span class="block truncate text-xs text-muted">{role}</span>
@@ -137,24 +144,36 @@
 				{/if}
 			</aside>
 			<div class="relative pb-24 lg:min-h-dvh lg:pb-12">
-				<header class="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-line bg-white/95 px-4 backdrop-blur lg:h-16 lg:justify-end lg:px-8">
+				<header class="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-line bg-surface/95 px-4 py-1.5 backdrop-blur lg:min-h-16 lg:justify-end lg:px-8">
 					<a class="text-lg font-semibold tracking-tight text-ink lg:hidden" href="/{scheme}">care<span class="font-mono font-medium text-brand">OS</span></a>
 					<div class="flex min-w-0 items-center justify-end gap-2">
 						{#if shown}
-							<p class="flex min-w-0 max-w-[min(100%,18rem)] items-center gap-2 rounded-md bg-ink py-1 pl-3 pr-1 text-sm text-white" role="status">
-								<span class="truncate">{shown}</span>
-								<button class="grid h-6 w-6 shrink-0 place-items-center rounded text-white/80 hover:bg-white/15" type="button" aria-label="Dismiss notice" onclick={dismiss}>
-									<span class="material-symbols-outlined text-[16px]">close</span>
+							<div
+								class="flex min-w-0 max-w-[min(100%,20rem)] items-center gap-2 rounded-md bg-ink py-1.5 pl-3 pr-1.5 text-sm text-surface"
+								role="status"
+								onmouseenter={() => (noticePaused = true)}
+								onmouseleave={() => (noticePaused = false)}
+								onfocusin={() => (noticePaused = true)}
+								onfocusout={() => (noticePaused = false)}
+							>
+								<span class="line-clamp-2">{shown}</span>
+								<button
+									class="grid h-8 w-8 shrink-0 place-items-center rounded text-surface/85 hover:bg-surface/15 pointer-coarse:h-10 pointer-coarse:w-10"
+									type="button"
+									aria-label="Dismiss notice"
+									onclick={dismiss}
+								>
+									<Icon name="close" class="text-[16px]" />
 								</button>
-							</p>
+							</div>
 						{/if}
 						{#if quickAction}
 							<a
-								class="btn-sm shrink-0 {path === quickAction.href ? 'ring-2 ring-brand/25' : ''}"
+								class={['btn-sm shrink-0', path === quickAction.href && 'ring-2 ring-brand/25']}
 								href={quickAction.href}
 								aria-current={path === quickAction.href ? 'page' : undefined}
 							>
-								<span class="material-symbols-outlined text-[16px]">{quickAction.icon}</span>
+								<Icon name={quickAction.icon} class="text-[16px]" />
 								<span class="hidden sm:inline">{quickAction.label}</span>
 								<span class="sm:hidden">{quickAction.shortLabel ?? quickAction.label}</span>
 							</a>
@@ -162,45 +181,45 @@
 						<Bell notes={notifications} {markSeen} />
 					</div>
 				</header>
-				<div class="lg:mx-auto lg:max-w-6xl lg:px-8 lg:pt-2">
+				<main id="main-content" tabindex="-1" class="mx-auto w-full max-w-4xl outline-none lg:max-w-6xl lg:px-8 lg:pt-2">
 					<OfflineBanner {scheme} />
 					<PwaInstallBanner />
 					{@render children()}
-				</div>
+				</main>
 			</div>
 		</div>
 	</div>
 
-	<nav class="fixed inset-x-0 bottom-0 z-20 mx-auto grid max-w-[440px] grid-cols-5 items-end border-t border-line bg-white pb-[max(0.35rem,env(safe-area-inset-bottom))] lg:hidden" aria-label="Main">
-		{#each nav as item (item.href)}
-			<a
-				href={item.href}
-				aria-current={current(item.href) ? 'page' : undefined}
-				class="relative flex min-w-0 flex-col items-center text-center text-[11px] font-medium {item.fab
-					? 'self-stretch'
-					: current(item.href)
-						? 'gap-0.5 pt-2.5 text-brand before:absolute before:inset-x-4 before:top-0 before:h-[2px] before:bg-brand'
-						: 'gap-0.5 pt-2.5 text-muted'}"
-			>
-				{#if item.fab}
-					<span
-						class="absolute inset-x-1.5 -top-4 bottom-2 flex flex-col items-center justify-center gap-0.5 rounded-full px-1 text-white shadow-[0_5px_0_var(--color-brand-strong),0_14px_22px_color-mix(in_srgb,var(--color-brand)_55%,transparent)] {current(item.href)
-							? 'bg-brand-strong'
-							: 'bg-brand'}"
-					>
-						<span class="material-symbols-outlined fill text-[26px]">{item.icon}</span>
-						<span class="max-w-full truncate px-0.5 text-[11px] font-semibold tracking-wide">{item.label}</span>
-					</span>
-				{:else}
-					<span class="relative grid h-8 place-items-center">
-						<span class="material-symbols-outlined">{item.icon}</span>
+	<nav
+		class="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface pb-[max(0.35rem,env(safe-area-inset-bottom))] lg:hidden"
+		aria-label="Mobile navigation"
+	>
+		<div class="mx-auto grid max-w-2xl grid-cols-5 items-stretch px-1">
+			{#each nav as item (item.href)}
+				{@const active = current(item.href)}
+				<a
+					href={item.href}
+					aria-current={active ? 'page' : undefined}
+					class={[
+						'relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center text-[11px] font-medium transition-colors motion-reduce:transition-none',
+						item.fab
+							? active
+								? 'my-1 rounded-lg bg-brand-strong font-semibold text-surface'
+								: 'my-1 rounded-lg bg-brand font-semibold text-surface hover:bg-brand-strong'
+							: active
+								? 'font-semibold text-brand before:absolute before:inset-x-3 before:top-0 before:h-[2px] before:bg-brand'
+								: 'text-muted hover:text-ink'
+					]}
+				>
+					<span class="relative grid h-7 place-items-center">
+						<Icon name={item.icon} filled={active || item.fab} class={item.fab ? 'text-[22px]' : ''} />
 						{#if item.badge}
-							<span class="nums absolute -top-0.5 -right-3 grid min-w-4 place-items-center rounded-sm bg-brand px-1 text-[9px] leading-4 font-semibold text-white">{item.badge}</span>
+							<span class="nums absolute -top-0.5 -right-3 grid min-w-4 place-items-center rounded-sm bg-brand px-1 text-[9px] leading-4 font-semibold text-surface">{item.badge}</span>
 						{/if}
 					</span>
 					<span class="max-w-full truncate px-0.5">{item.label}</span>
-				{/if}
-			</a>
-		{/each}
+				</a>
+			{/each}
+		</div>
 	</nav>
 </div>

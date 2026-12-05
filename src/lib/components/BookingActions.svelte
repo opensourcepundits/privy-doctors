@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import Badge from '#lib/components/Badge.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import { dayRelation, formatLongDate, formatTime } from '#lib/format';
 
@@ -28,46 +30,58 @@
 	});
 
 	let day = $state('');
+	let submitting = $state<'accept' | 'decline' | 'reschedule' | ''>('');
 	const chosen = $derived(days.some((item) => item.value === day) ? day : (days[0]?.value ?? ''));
 	const times = $derived(slots.filter((slot) => slot.startsAt.slice(0, 10) === chosen));
 
-	let override = $state<'approve' | 'decline' | 'reschedule' | '' | null>(null);
+	let override = $state<'decline' | 'reschedule' | '' | null>(null);
 	const picked = $derived(
-		override ??
-			(status === 'accepted' || status === 'confirmed' ? 'approve' : status === 'rescheduled' ? 'reschedule' : status === 'declined' ? 'decline' : '')
+		override ?? (status === 'rescheduled' ? 'reschedule' : status === 'declined' ? 'decline' : '')
 	);
-	function choose(kind: 'approve' | 'decline' | 'reschedule') {
-		if (kind === 'approve' && (status === 'accepted' || status === 'confirmed')) {
-			override = 'approve';
-			return;
-		}
-		const fallback = status === 'accepted' || status === 'confirmed' ? 'approve' : '';
-		override = picked === kind ? fallback : kind;
+
+	function choose(kind: 'decline' | 'reschedule') {
+		override = picked === kind ? '' : kind;
 	}
+
 	const approved = $derived(status === 'accepted' || status === 'confirmed');
 	const movable = $derived(approved || status === 'rescheduled');
 
 	function tone(kind: 'approve' | 'decline' | 'reschedule', on: boolean) {
-		const shape = 'rounded-lg px-3 py-1.5 text-sm font-semibold';
-		if (!on) return `${shape} bg-[#E2E8F0] text-[#64748B]`;
-		if (kind === 'approve') return `${shape} bg-emerald-700 text-white`;
-		if (kind === 'decline') return `${shape} bg-red-700 text-white`;
-		return `${shape} bg-brand text-white`;
+		const base =
+			'inline-flex min-h-9 items-center justify-center rounded-md px-3 py-1.5 text-sm font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11';
+		if (!on) return `${base} border border-line-strong bg-surface-muted text-ink-secondary hover:border-field-border hover:text-ink`;
+		if (kind === 'approve') return `${base} bg-success text-surface hover:bg-success-fg`;
+		if (kind === 'decline') return `${base} bg-danger text-surface hover:bg-danger-strong`;
+		return `${base} bg-brand text-surface hover:bg-brand-strong`;
 	}
 </script>
 
 {#if note}
-	<p class="mt-2 text-sm text-[#64748B]">{note}</p>
+	<p class="mt-2 text-sm text-muted">{note}</p>
 {/if}
 
 {#snippet rescheduleForm()}
-	<form class="mt-3 grid gap-2" method="POST" action="?/reschedule">
+	<form
+		class="mt-3 grid gap-2"
+		method="POST"
+		action="?/reschedule"
+		use:enhance={() => {
+			submitting = 'reschedule';
+			return async ({ update }) => {
+				try {
+					await update();
+				} finally {
+					submitting = '';
+				}
+			};
+		}}
+	>
 		<input name="id" type="hidden" value={id} />
-		<label class="grid gap-1 text-sm text-[#334155]">
+		<label class="grid gap-1 text-sm font-medium text-ink-secondary">
 			Day
 			<Select name="day" bind:value={day} options={days} />
 		</label>
-		<label class="grid gap-1 text-sm text-[#334155]">
+		<label class="grid gap-1 text-sm font-medium text-ink-secondary">
 			Time
 			{#key chosen}
 				<Select
@@ -80,17 +94,17 @@
 			{/key}
 		</label>
 		{#if !times.length}
-			<p class="text-xs text-[#64748B]">No open times in the next three weeks.</p>
+			<p class="text-xs text-muted">No open times in the next three weeks.</p>
 		{/if}
-		<button class="justify-self-start rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50" disabled={!times.length}>
-			Move visit
+		<button class="btn-sm justify-self-start" type="submit" disabled={!times.length || submitting !== ''}>
+			{submitting === 'reschedule' ? 'Moving visit…' : 'Move visit'}
 		</button>
 	</form>
 {/snippet}
 
 {#if mode === 'patient' && movable}
 	<div class="mt-3">
-		<button class={tone('reschedule', picked === 'reschedule')} type="button" onclick={() => choose('reschedule')}>
+		<button class={tone('reschedule', picked === 'reschedule')} type="button" aria-expanded={picked === 'reschedule'} onclick={() => choose('reschedule')}>
 			Reschedule
 		</button>
 		{#if picked === 'reschedule'}
@@ -98,28 +112,61 @@
 		{/if}
 	</div>
 {:else if mode === 'doctor' && status !== 'declined' && status !== 'cancelled'}
-	<div class="mt-3 flex flex-wrap gap-2">
+	<div class="mt-3 flex flex-wrap items-center gap-2">
 		{#if approved}
-			<button class={tone('approve', picked === 'approve')} type="button" onclick={() => choose('approve')}>Approve</button>
+			<Badge tone="success">Approved</Badge>
 		{:else}
-			<form method="POST" action="?/accept">
+			<form
+				method="POST"
+				action="?/accept"
+				use:enhance={() => {
+					submitting = 'accept';
+					return async ({ update }) => {
+						try {
+							await update();
+						} finally {
+							submitting = '';
+						}
+					};
+				}}
+			>
 				<input name="id" type="hidden" value={id} />
-				<button class={tone('approve', picked === 'approve')}>Approve</button>
+				<button class={tone('approve', true)} type="submit" disabled={submitting !== ''}>
+					{submitting === 'accept' ? 'Approving…' : 'Approve'}
+				</button>
 			</form>
 		{/if}
-		<button class={tone('decline', picked === 'decline')} type="button" onclick={() => choose('decline')}>Decline</button>
-		<button class={tone('reschedule', picked === 'reschedule')} type="button" onclick={() => choose('reschedule')}>
+		<button class={tone('decline', picked === 'decline')} type="button" aria-expanded={picked === 'decline'} onclick={() => choose('decline')}>
+			Decline
+		</button>
+		<button class={tone('reschedule', picked === 'reschedule')} type="button" aria-expanded={picked === 'reschedule'} onclick={() => choose('reschedule')}>
 			Reschedule
 		</button>
 	</div>
 	{#if picked === 'decline'}
-		<form class="mt-3 grid gap-2" method="POST" action="?/decline">
+		<form
+			class="mt-3 grid gap-2"
+			method="POST"
+			action="?/decline"
+			use:enhance={() => {
+				submitting = 'decline';
+				return async ({ update }) => {
+					try {
+						await update();
+					} finally {
+						submitting = '';
+					}
+				};
+			}}
+		>
 			<input name="id" type="hidden" value={id} />
-			<label class="grid gap-1 text-sm text-[#334155]">
+			<label class="grid gap-1 text-sm font-medium text-ink-secondary">
 				Note for the patient
-				<textarea class="min-h-16 rounded-lg border border-[#E2E8F0] px-3 py-2" name="note" maxlength="240" placeholder="Optional"></textarea>
+				<textarea class="field min-h-16" name="note" maxlength="240" placeholder="Optional"></textarea>
 			</label>
-			<button class="justify-self-start rounded-lg bg-red-700 px-3 py-1.5 text-sm font-semibold text-white">Decline visit</button>
+			<button class="btn-sm-danger justify-self-start" type="submit" disabled={submitting !== ''}>
+				{submitting === 'decline' ? 'Declining…' : 'Decline visit'}
+			</button>
 		</form>
 	{/if}
 	{#if picked === 'reschedule'}
