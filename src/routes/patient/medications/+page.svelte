@@ -126,9 +126,15 @@
 				{#if med.completes_on}<p class="text-xs text-muted">This medicine completes {formatDate(med.completes_on)}</p>{/if}
 				{#if med.isSelf && !data.preview}
 					<div class="mt-2">
-						<button class="btn-sm-danger" type="button" disabled={removingOtc} onclick={() => requestRemoveOtc(med.id, med.name)}>
-							<Icon name="delete_outline" class="text-[15px]" />
-							Remove from chart
+						<button
+							class="btn-icon-danger"
+							type="button"
+							aria-label="Remove from chart"
+							title="Remove from chart"
+							disabled={removingOtc}
+							onclick={() => requestRemoveOtc(med.id, med.name)}
+						>
+							<Icon name="delete_outline" class="text-[18px]" />
 						</button>
 					</div>
 				{/if}
@@ -177,9 +183,15 @@
 			<p class="text-sm text-ink-secondary capitalize">{med.status} · <Mention text={med.prescriber} /></p>
 			{#if med.isSelf && !data.preview}
 				<div class="mt-2">
-					<button class="btn-sm-danger" type="button" disabled={removingOtc} onclick={() => requestRemoveOtc(med.id, med.name)}>
-						<Icon name="delete_outline" class="text-[15px]" />
-						Remove from chart
+					<button
+						class="btn-icon-danger"
+						type="button"
+						aria-label="Remove from chart"
+						title="Remove from chart"
+						disabled={removingOtc}
+						onclick={() => requestRemoveOtc(med.id, med.name)}
+					>
+						<Icon name="delete_outline" class="text-[18px]" />
 					</button>
 				</div>
 			{/if}

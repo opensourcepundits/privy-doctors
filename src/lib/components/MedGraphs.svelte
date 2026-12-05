@@ -207,7 +207,7 @@
 
 			<!-- Medicine filter pills -->
 			{#if series.length > 1}
-				<div class="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter medicines">
+				<div class="no-scrollbar flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter medicines">
 					<button
 						class="shrink-0 rounded-full border px-3 py-1 text-xs font-semibold {filterSeriesId === 'all'
 							? 'border-brand bg-brand text-white'

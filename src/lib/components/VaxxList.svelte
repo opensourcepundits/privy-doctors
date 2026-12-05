@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { isoDate } from '#lib/format';
@@ -27,27 +28,18 @@
 	} = $props();
 
 	let confirmOpen = $state(false);
-	let confirmShotName = $state('');
-	let pendingForm = $state<HTMLFormElement | null>(null);
-	let confirmedForm: HTMLFormElement | null = null;
+	let removing = $state(false);
+	let pendingShot = $state<{ id: number; name: string } | null>(null);
+	let removeForm = $state<HTMLFormElement | null>(null);
 
-	function handleRemoveSubmit(event: SubmitEvent & { currentTarget: HTMLFormElement }, name: string) {
-		if (confirmedForm === event.currentTarget) {
-			confirmedForm = null;
-			return;
-		}
-		event.preventDefault();
-		pendingForm = event.currentTarget;
-		confirmShotName = name;
+	function askRemove(shot: { id: number; name: string }) {
+		pendingShot = shot;
 		confirmOpen = true;
 	}
 
 	function confirmRemove() {
-		const target = pendingForm;
-		confirmOpen = false;
-		if (!target) return;
-		confirmedForm = target;
-		target.requestSubmit();
+		if (!pendingShot) return;
+		removeForm?.requestSubmit();
 	}
 
 	function calendarDate(value: Date | string | null) {
@@ -92,18 +84,17 @@
 					</a>
 				{/if}
 				{#if removable && shot.source === 'self'}
-					<form
-						class="mt-3"
-						method="POST"
-						action="?/remove"
-						onsubmit={(event) => handleRemoveSubmit(event, shot.name)}
-					>
-						<input type="hidden" name="id" value={shot.id} />
-						<button class="btn-sm-danger" type="submit">
-							<Icon name="delete_outline" class="text-[15px]" />
-							Remove from chart
+					<div class="mt-3">
+						<button
+							class="btn-icon-danger"
+							type="button"
+							aria-label="Remove from chart"
+							title="Remove from chart"
+							onclick={() => askRemove({ id: shot.id, name: shot.name })}
+						>
+							<Icon name="delete_outline" class="text-[18px]" />
 						</button>
-					</form>
+					</div>
 				{/if}
 			</li>
 		{/each}
@@ -112,13 +103,35 @@
 	<p class="text-sm text-muted">No vaccinations recorded yet.</p>
 {/if}
 
+<form
+	bind:this={removeForm}
+	class="hidden"
+	method="POST"
+	action="?/remove"
+	use:enhance={() => {
+		removing = true;
+		return async ({ update }) => {
+			try {
+				await update();
+			} finally {
+				removing = false;
+				confirmOpen = false;
+				pendingShot = null;
+			}
+		};
+	}}
+>
+	<input type="hidden" name="id" value={pendingShot?.id ?? ''} />
+</form>
+
 <ConfirmDialog
 	bind:open={confirmOpen}
 	title="Remove vaccination record?"
-	description="Remove {confirmShotName} from your chart?"
-	confirmLabel="Remove"
+	description={pendingShot ? `Remove "${pendingShot.name}" from your chart?` : 'Remove this vaccination record from your chart?'}
+	confirmLabel="Remove from chart"
 	cancelLabel="Keep"
 	tone="danger"
+	busy={removing}
 	onconfirm={confirmRemove}
-	oncancel={() => (pendingForm = null)}
+	oncancel={() => (pendingShot = null)}
 />

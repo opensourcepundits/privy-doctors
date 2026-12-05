@@ -19,27 +19,18 @@
 	} = $props();
 
 	let confirmOpen = $state(false);
-	let confirmLabelText = $state('');
-	let pendingForm = $state<HTMLFormElement | null>(null);
-	let confirmedForm: HTMLFormElement | null = null;
+	let removing = $state(false);
+	let pendingItem = $state<{ kind: string; id: number; label: string } | null>(null);
+	let removeForm = $state<HTMLFormElement | null>(null);
 
-	function handleRemoveSubmit(event: SubmitEvent & { currentTarget: HTMLFormElement }, label: string) {
-		if (confirmedForm === event.currentTarget) {
-			confirmedForm = null;
-			return;
-		}
-		event.preventDefault();
-		pendingForm = event.currentTarget;
-		confirmLabelText = label;
+	function askRemove(item: { kind: string; id: number; label: string }) {
+		pendingItem = item;
 		confirmOpen = true;
 	}
 
 	function confirmRemove() {
-		const target = pendingForm;
-		confirmOpen = false;
-		if (!target) return;
-		confirmedForm = target;
-		target.requestSubmit();
+		if (!pendingItem) return;
+		removeForm?.requestSubmit();
 	}
 </script>
 
@@ -76,11 +67,12 @@
 							{#each event.files as file (file.href)}
 								<li>
 									{#if file.image}
-										<a href={file.href}>
-											<img class="h-28 max-w-xs rounded-lg border border-line object-contain" src={file.href} alt={file.name} loading="lazy" decoding="async" />
+										<a class="inline-block" href={file.href} aria-label="View attached image">
+											<img class="h-28 max-w-xs rounded-lg border border-line object-contain" src={file.href} alt="" loading="lazy" decoding="async" />
 										</a>
+									{:else}
+										<a class="btn-sm" href="{file.href}?download">{file.name}</a>
 									{/if}
-									<a class="btn-sm" href="{file.href}?download">{file.name}</a>
 								</li>
 							{/each}
 						</ul>
@@ -102,19 +94,15 @@
 							<a class="btn-sm" href={event.href}>{event.link}</a>
 							{#if removeAction && event.removable}
 								{@const item = event.removable}
-								<form
-									method="POST"
-									action={removeAction}
-									use:enhance
-									onsubmit={(e) => handleRemoveSubmit(e, item.label)}
+								<button
+									class="btn-icon-danger"
+									type="button"
+									aria-label="Remove from chart"
+									title="Remove from chart"
+									onclick={() => askRemove(item)}
 								>
-									<input type="hidden" name="kind" value={item.kind} />
-									<input type="hidden" name="id" value={item.id} />
-									<button class="btn-sm-danger" type="submit">
-										<Icon name="delete_outline" class="text-[15px]" />
-										Remove from chart
-									</button>
-								</form>
+									<Icon name="delete_outline" class="text-[18px]" />
+								</button>
 							{/if}
 						</div>
 					{:else if (event.href && event.link) || (removeAction && event.removable)}
@@ -134,20 +122,15 @@
 							{/if}
 							{#if removeAction && event.removable}
 								{@const item = event.removable}
-								<form
-									class="pointer-events-auto relative z-raised"
-									method="POST"
-									action={removeAction}
-									use:enhance
-									onsubmit={(e) => handleRemoveSubmit(e, item.label)}
+								<button
+									class="btn-icon-danger pointer-events-auto relative z-raised"
+									type="button"
+									aria-label="Remove from chart"
+									title="Remove from chart"
+									onclick={() => askRemove(item)}
 								>
-									<input type="hidden" name="kind" value={item.kind} />
-									<input type="hidden" name="id" value={item.id} />
-									<button class="btn-sm-danger" type="submit">
-										<Icon name="delete_outline" class="text-[15px]" />
-										Remove from chart
-									</button>
-								</form>
+									<Icon name="delete_outline" class="text-[18px]" />
+								</button>
 							{/if}
 						</div>
 					{/if}
@@ -165,13 +148,38 @@
 	</div>
 {/if}
 
+{#if removeAction}
+	<form
+		bind:this={removeForm}
+		class="hidden"
+		method="POST"
+		action={removeAction}
+		use:enhance={() => {
+			removing = true;
+			return async ({ update }) => {
+				try {
+					await update();
+				} finally {
+					removing = false;
+					confirmOpen = false;
+					pendingItem = null;
+				}
+			};
+		}}
+	>
+		<input type="hidden" name="kind" value={pendingItem?.kind ?? ''} />
+		<input type="hidden" name="id" value={pendingItem?.id ?? ''} />
+	</form>
+{/if}
+
 <ConfirmDialog
 	bind:open={confirmOpen}
 	title="Remove record from chart?"
-	description='Remove "{confirmLabelText}" from your chart?'
-	confirmLabel="Remove"
+	description={pendingItem ? `Remove "${pendingItem.label}" from your chart?` : 'Remove this record from your chart?'}
+	confirmLabel="Remove from chart"
 	cancelLabel="Keep"
 	tone="danger"
+	busy={removing}
 	onconfirm={confirmRemove}
-	oncancel={() => (pendingForm = null)}
+	oncancel={() => (pendingItem = null)}
 />

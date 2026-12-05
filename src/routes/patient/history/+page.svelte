@@ -74,7 +74,7 @@
 	</p>
 </header>
 
-<nav class="mt-4 flex gap-2 overflow-x-auto px-4 lg:px-0" aria-label="History categories">
+<nav class="no-scrollbar mt-4 flex gap-2 overflow-x-auto px-4 lg:px-0" aria-label="History categories">
 	{#each views as [id, label] (id)}
 		<a
 			class={[

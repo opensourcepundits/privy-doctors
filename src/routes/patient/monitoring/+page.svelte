@@ -226,12 +226,13 @@
 									{/if}
 									{#if plan.source === 'self'}
 										<button
-											class="btn-sm-danger"
+											class="btn-icon-danger"
 											type="button"
+											aria-label="Remove from chart"
+											title="Remove from chart"
 											onclick={() => askDelete({ id: plan.id, title: plan.title })}
 										>
-											<Icon name="delete_outline" class="text-[15px]" />
-											Remove from chart
+											<Icon name="delete_outline" class="text-[18px]" />
 										</button>
 									{/if}
 								</div>

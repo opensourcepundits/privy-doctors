@@ -350,7 +350,7 @@
 		</p>
 	{/if}
 
-	<nav class="flex gap-1.5 overflow-x-auto pb-0.5" aria-label="Jump to order section">
+	<nav class="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5" aria-label="Jump to order section">
 		{#each sectionLinks as item (item.id)}
 			<a
 				class="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink-secondary transition-colors hover:border-brand hover:bg-brand-wash hover:text-brand pointer-coarse:min-h-11"

@@ -100,7 +100,7 @@
 		{:else}
 			<div class="space-y-4">
 				<h2 class="display text-lg font-semibold text-ink">Health and medical history</h2>
-				<nav class="flex gap-2 overflow-x-auto pb-1" aria-label="History filters">
+				<nav class="no-scrollbar flex gap-2 overflow-x-auto pb-1" aria-label="History filters">
 					{#each views as [id, label] (id)}
 						<a
 							class={[

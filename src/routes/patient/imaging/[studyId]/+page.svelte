@@ -28,9 +28,14 @@
 	{#if data.study.facility}<p class="text-sm text-muted">{data.study.facility}</p>{/if}
 	{#if data.study.added_by && !data.preview}
 		<div class="mt-3">
-			<button class="btn-sm-danger" type="button" onclick={() => (removeOpen = true)}>
-				<Icon name="delete_outline" class="text-[15px]" />
-				Remove from chart
+			<button
+				class="btn-icon-danger"
+				type="button"
+				aria-label="Remove from chart"
+				title="Remove from chart"
+				onclick={() => (removeOpen = true)}
+			>
+				<Icon name="delete_outline" class="text-[18px]" />
 			</button>
 		</div>
 		<form
