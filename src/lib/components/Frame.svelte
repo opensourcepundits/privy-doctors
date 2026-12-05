@@ -3,6 +3,8 @@
 	import { page } from '$app/state';
 	import type { Snippet } from 'svelte';
 	import Bell from '#lib/components/Bell.svelte';
+	import OfflineBanner from '#lib/components/OfflineBanner.svelte';
+	import PwaInstallBanner from '#lib/components/PwaInstallBanner.svelte';
 
 	let {
 		path,
@@ -161,6 +163,8 @@
 					</div>
 				</header>
 				<div class="lg:mx-auto lg:max-w-6xl lg:px-8 lg:pt-2">
+					<OfflineBanner {scheme} />
+					<PwaInstallBanner />
 					{@render children()}
 				</div>
 			</div>

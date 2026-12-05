@@ -1,6 +1,8 @@
 <script lang="ts">
 	import InviteColleague from '#lib/components/InviteColleague.svelte';
+	import OfflineStatusCard from '#lib/components/OfflineStatusCard.svelte';
 	import Select from '#lib/components/Select.svelte';
+	import { pwa } from '#lib/pwa.svelte';
 	import { WEEKDAYS, formatClock, groupByWeekday } from '#lib/schedule';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import type { PageProps } from './$types';
@@ -76,7 +78,7 @@
 		<h1 class="display text-2xl font-bold">{data.doctor.name}</h1>
 		<p class="text-sm text-[#64748B]">{data.doctor.credentials} · {data.doctor.specialty}</p>
 	</div>
-	<form method="POST" action="/logout">
+	<form method="POST" action="/logout" onsubmit={() => void pwa.clearOfflineData()}>
 		<button class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700" type="submit">
 			<span class="material-symbols-outlined text-[16px]">logout</span>
 			Sign out
@@ -97,6 +99,7 @@
 {/if}
 
 <section class="grid gap-4 px-4 py-4 lg:grid-cols-2 lg:px-0">
+	<OfflineStatusCard scheme="doctor" />
 	<article class="card space-y-2 text-sm lg:col-span-2">
 		<p><span class="text-[#64748B]">Practice</span><br />{data.doctor.practice}</p>
 		<p><span class="text-[#64748B]">Location</span><br />{data.doctor.location}</p>
