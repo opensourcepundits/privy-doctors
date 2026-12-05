@@ -40,7 +40,7 @@
 		{/if}
 		<a class="btn-sm-line" href="/patient/monitoring">
 			<span class="material-symbols-outlined text-[16px]">stacked_line_chart</span>
-			Health trends
+			View data
 		</a>
 	</div>
 </header>

@@ -1,7 +1,22 @@
 import { eyesOn } from '#lib/eyes';
 import { isoDate } from '#lib/format';
 import { ensureChartCrypto, openPatientFile, presentChart, sealPatientFile, sealText } from './chart-crypto';
-import { addSelfReport, decideChartAccess, encountersFor, pendingChartRequests } from './clinic';
+import {
+	addSelfReport,
+	decideChartAccess,
+	encountersFor,
+	imagingFor,
+	labsFor,
+	monitoringEntriesForPatient,
+	monitoringPlansForPatient,
+	patientByPid,
+	pendingChartRequests,
+	prescriptionsFor,
+	selfReportsFor,
+	tasksForPatient,
+	vaccinationsForPatient,
+	vitalsFor
+} from './clinic';
 import { client } from './db';
 import { deleteCircleScan, deleteReportFile, readCircleScan, saveCircleScan, sniffDocument } from './uploads';
 
@@ -61,7 +76,7 @@ export async function circleLists(ownerId: number) {
 		SELECT id, trustee_patient_id, view_chart, accept_access, add_records
 		FROM patient_trustees
 		WHERE patient_id = ${ownerId}
-		ORDER BY id
+		ORDER BY created_at DESC, id DESC
 	`;
 	const shared = await client<
 		{ patient_id: number; view_chart: boolean; accept_access: boolean; add_records: boolean }[]
@@ -69,7 +84,7 @@ export async function circleLists(ownerId: number) {
 		SELECT patient_id, view_chart, accept_access, add_records
 		FROM patient_trustees
 		WHERE trustee_patient_id = ${ownerId}
-		ORDER BY id
+		ORDER BY created_at DESC, id DESC
 	`;
 	const trustees: CirclePerson[] = [];
 	for (const row of granted) {
@@ -132,11 +147,27 @@ export async function addTrustee(ownerId: number, query: string) {
 
 export async function setTrusteePower(ownerId: number, trusteeRowId: number, power: string, allow: boolean) {
 	if (!powers.includes(power as (typeof powers)[number])) return false;
-	const column = power;
-	const [row] = await client.unsafe<{ id: number }[]>(
-		`UPDATE patient_trustees SET ${column} = $1 WHERE id = $2 AND patient_id = $3 RETURNING id`,
-		[allow, trusteeRowId, ownerId]
-	);
+	const [row] =
+		power === 'view_chart'
+			? await client<{ id: number }[]>`
+				UPDATE patient_trustees
+				SET view_chart = ${allow}
+				WHERE id = ${trusteeRowId} AND patient_id = ${ownerId}
+				RETURNING id
+			`
+			: power === 'accept_access'
+				? await client<{ id: number }[]>`
+					UPDATE patient_trustees
+					SET accept_access = ${allow}
+					WHERE id = ${trusteeRowId} AND patient_id = ${ownerId}
+					RETURNING id
+				`
+				: await client<{ id: number }[]>`
+					UPDATE patient_trustees
+					SET add_records = ${allow}
+					WHERE id = ${trusteeRowId} AND patient_id = ${ownerId}
+					RETURNING id
+				`;
 	return Boolean(row);
 }
 
@@ -194,6 +225,76 @@ export async function trusteeVisits(actorId: number, pid: string) {
 		return { id: Number(row.id), label: [when, focus].filter(Boolean).join(' · ') };
 	});
 	return { access, visits };
+}
+
+export async function trusteeHistory(actorId: number, pid: string) {
+	const access = await trusteeFor(actorId, pid);
+	if (!access?.view_chart) return null;
+	const owner = await patientByPid(access.pid);
+	if (!owner) return null;
+	const [
+		encounters,
+		imaging,
+		labs,
+		reports,
+		vaccinations,
+		tasks,
+		monitoringPlans,
+		monitoringEntries,
+		vitals,
+		prescriptions
+	] = await Promise.all([
+		encountersFor(access.ownerId),
+		imagingFor(access.ownerId),
+		labsFor(access.ownerId),
+		selfReportsFor(access.ownerId),
+		vaccinationsForPatient(access.ownerId),
+		tasksForPatient(access.ownerId, { forDoctor: true }),
+		monitoringPlansForPatient(access.ownerId, { forDoctor: true }),
+		monitoringEntriesForPatient(access.ownerId),
+		vitalsFor(access.ownerId),
+		prescriptionsFor(access.ownerId)
+	]);
+	const visiblePlanIds = new Set(monitoringPlans.map((plan) => plan.id));
+	const surgeries = (owner.surgeries ?? []).filter(
+		(item: { eyes_only?: unknown }) => !eyesOn(item.eyes_only)
+	);
+	return {
+		access,
+		owner: {
+			first_name: owner.first_name,
+			last_name: owner.last_name,
+			pid: owner.pid,
+			dob: owner.dob,
+			blood_type: owner.blood_type,
+			conditions: owner.conditions ?? [],
+			allergies: owner.allergies ?? [],
+			surgeries,
+			shredded: Boolean(owner.shredded)
+		},
+		record: {
+			encounters: encounters.filter((row) => !eyesOn(row.eyes_only)),
+			imaging: imaging.filter((row) => !eyesOn(row.eyes_only)),
+			labs: labs.filter((row) => !eyesOn(row.eyes_only)),
+			reports: reports.filter((row) => !eyesOn(row.eyes_only)),
+			vaccinations: vaccinations.filter((row) => !eyesOn(row.eyes_only)),
+			tasks,
+			monitoringPlans,
+			monitoringEntries: monitoringEntries.filter((entry) => visiblePlanIds.has(entry.plan_id)),
+			vitals,
+			prescriptions: prescriptions.filter((row) => !eyesOn(row.eyes_only))
+		}
+	};
+}
+
+export async function canTrusteeViewChart(actorId: number, patientId: number) {
+	if (actorId === patientId) return true;
+	const [row] = await client<{ view_chart: boolean }[]>`
+		SELECT view_chart
+		FROM patient_trustees
+		WHERE patient_id = ${patientId} AND trustee_patient_id = ${actorId}
+	`;
+	return Boolean(row && flag(row.view_chart));
 }
 
 function onDate(value: string) {
@@ -280,11 +381,7 @@ export async function addTrusteeScan(
 }
 
 export async function canReadAddedScan(actorId: number, patientId: number) {
-	if (actorId === patientId) return true;
-	const [owner] = await client<{ pid: string }[]>`SELECT pid FROM patients WHERE id = ${patientId}`;
-	if (!owner) return false;
-	const access = await trusteeFor(actorId, owner.pid);
-	return Boolean(access?.view_chart);
+	return canTrusteeViewChart(actorId, patientId);
 }
 
 export async function readAddedScan(id: number) {

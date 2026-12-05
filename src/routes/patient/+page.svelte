@@ -198,11 +198,17 @@
 												<span class="nums font-semibold text-ink">{todayLogged}</span> logged today
 											{/if}
 										</p>
-										<div class="mt-1 flex flex-wrap gap-3 text-sm font-semibold text-brand">
+										<div class="mt-2 flex flex-wrap items-center gap-2">
 											{#if !done}
-												<a href="/patient/tasks">{isMedicine ? 'Log dose' : 'Log reading'}</a>
+												<a class="btn-sm" href="/patient/tasks">
+													<span class="material-symbols-outlined text-[16px]">{isMedicine ? 'medication' : 'add'}</span>
+													{isMedicine ? 'Log dose' : 'Log reading'}
+												</a>
 											{/if}
-											<a href="/patient/monitoring?plan={plan.id}">Health trends</a>
+											<a class="btn-sm-line" href="/patient/monitoring?plan={plan.id}">
+												<span class="material-symbols-outlined text-[16px]">stacked_line_chart</span>
+												View data
+											</a>
 										</div>
 									{:else if isVaccine}
 										{#if done}

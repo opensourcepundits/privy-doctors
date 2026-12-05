@@ -227,7 +227,7 @@
 											{#if monitorBaseHref}
 												<a class="btn-sm" href="{monitorBaseHref}?plan={plan.id}">
 													<span class="material-symbols-outlined text-[16px]">stacked_line_chart</span>
-													View health trends
+													View data
 												</a>
 											{/if}
 											<button

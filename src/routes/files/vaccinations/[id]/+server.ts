@@ -1,5 +1,7 @@
 import { error } from '@sveltejs/kit';
+import { eyesOn } from '#lib/eyes';
 import { openPatientFile } from '#lib/server/chart-crypto';
+import { canTrusteeViewChart } from '#lib/server/circle';
 import { accessStatus, doctorForUser, patientForUser, vaccinationProof } from '#lib/server/clinic';
 
 function downloadName(name: string) {
@@ -13,7 +15,11 @@ export async function GET({ params, locals, url }) {
 	if (!file) error(404, 'Vaccination photo not found');
 	if (locals.user.role === 'patient') {
 		const patient = await patientForUser(locals.user.id);
-		if (!patient || patient.id !== file.patient_id) error(403, 'That photo is not on your card');
+		if (!patient) error(403, 'That photo is not on your card');
+		if (patient.id !== file.patient_id) {
+			const trusteeAllowed = !eyesOn(file.eyes_only) && (await canTrusteeViewChart(patient.id, file.patient_id));
+			if (!trusteeAllowed) error(403, 'That photo is not on your card');
+		}
 	} else {
 		const doctor = await doctorForUser(locals.user.id);
 		if (!doctor) error(403, 'Sign in required');
