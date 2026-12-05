@@ -457,7 +457,7 @@
 					{/each}
 				</div>
 
-				<div class="grid grid-cols-2 rounded-md border border-line-strong bg-white p-0.5 text-xs font-semibold sm:flex" role="group" aria-label="Visual mode">
+				<div class="grid grid-cols-2 gap-0.5 rounded-md border border-line-strong bg-white p-0.5 text-xs font-semibold sm:flex sm:w-fit" role="group" aria-label="Visual mode">
 					<button
 						class="inline-flex items-center justify-center gap-1 rounded px-2.5 py-1.5 {viewMode === 'trend' ? 'bg-ink text-white' : 'text-muted'}"
 						type="button"
