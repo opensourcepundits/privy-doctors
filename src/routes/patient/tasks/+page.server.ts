@@ -23,37 +23,20 @@ import {
 import { optionalImage, saveTaskPdf } from '#lib/server/uploads';
 
 export function load({ locals }: { locals: App.Locals }) {
+	const patientPromise = locals.user ? actingPatient(locals.user) : Promise.resolve(null);
 	return {
 		today: liveDay(),
-		tasks: tasksFor(locals),
-		visits: visitsFor(locals),
-		monitoring: monitoringFor(locals)
+		tasks: patientPromise.then((patient) => (patient ? tasksForPatient(patient.id) : [])),
+		visits: patientPromise.then((patient) => (patient ? taskVisits(patient.id) : [])),
+		monitoring: patientPromise.then(async (patient) => {
+			if (!patient) return { plans: [], entries: [] };
+			const [plans, entries] = await Promise.all([
+				monitoringPlansForPatient(patient.id),
+				monitoringEntriesForPatient(patient.id)
+			]);
+			return { plans, entries };
+		})
 	};
-}
-
-async function visitsFor(locals: App.Locals) {
-	if (!locals.user) return [];
-	const patient = await actingPatient(locals.user);
-	if (!patient) return [];
-	return taskVisits(patient.id);
-}
-
-async function tasksFor(locals: App.Locals) {
-	if (!locals.user) return [];
-	const patient = await actingPatient(locals.user);
-	if (!patient) return [];
-	return tasksForPatient(patient.id);
-}
-
-async function monitoringFor(locals: App.Locals) {
-	if (!locals.user) return { plans: [], entries: [] };
-	const patient = await actingPatient(locals.user);
-	if (!patient) return { plans: [], entries: [] };
-	const [plans, entries] = await Promise.all([
-		monitoringPlansForPatient(patient.id),
-		monitoringEntriesForPatient(patient.id)
-	]);
-	return { plans, entries };
 }
 
 export const actions = {

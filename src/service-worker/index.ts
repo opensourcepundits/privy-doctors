@@ -119,32 +119,30 @@ async function syncUserData(manifest: OfflineManifest): Promise<OfflineMeta | nu
 	let cachedRoutes = 0;
 	let cachedFiles = 0;
 
-	await runPool(manifest.routes, 4, async (route) => {
+	// Keep background offline sync polite (max 2 in-flight requests) so live user navigation stays instant.
+	await runPool(manifest.routes, 2, async (route) => {
 		const routeUrl = canonicalUrl(route);
 		const dataUrl = canonicalUrl(toDataPathname(route));
-
-		const [htmlRes, dataRes] = await Promise.all([
-			fetch(routeUrl, {
-				credentials: 'same-origin',
-				headers: { Accept: 'text/html' }
-			}).catch(() => null),
-			fetch(dataUrl, {
-				credentials: 'same-origin',
-				headers: { Accept: 'application/json' }
-			}).catch(() => null)
-		]);
-
 		let stored = false;
+
+		const htmlRes = await fetch(routeUrl, {
+			credentials: 'same-origin',
+			headers: { Accept: 'text/html' }
+		}).catch(() => null);
 		if (
 			htmlRes &&
 			htmlRes.ok &&
 			!htmlRes.redirected &&
 			htmlRes.headers.get('content-type')?.includes('text/html')
 		) {
-			await cache.put(routeUrl, htmlRes.clone());
+			await cache.put(routeUrl, htmlRes);
 			stored = true;
 		}
 
+		const dataRes = await fetch(dataUrl, {
+			credentials: 'same-origin',
+			headers: { Accept: 'application/json' }
+		}).catch(() => null);
 		if (
 			dataRes &&
 			dataRes.ok &&
@@ -153,7 +151,7 @@ async function syncUserData(manifest: OfflineManifest): Promise<OfflineMeta | nu
 		) {
 			const body = await dataRes.clone().text();
 			if (!body.trimStart().startsWith('{"type":"redirect"')) {
-				await cache.put(dataUrl, dataRes.clone());
+				await cache.put(dataUrl, dataRes);
 				stored = true;
 			}
 		}
@@ -161,7 +159,7 @@ async function syncUserData(manifest: OfflineManifest): Promise<OfflineMeta | nu
 		if (stored) cachedRoutes += 1;
 	});
 
-	await runPool(manifest.files, 3, async (filePath) => {
+	await runPool(manifest.files, 2, async (filePath) => {
 		const fileUrl = canonicalUrl(filePath);
 		const res = await fetch(fileUrl, { credentials: 'same-origin' }).catch(() => null);
 		if (!res || !res.ok || res.redirected) return;
@@ -414,15 +412,22 @@ self.addEventListener('fetch', (event) => {
 						!response.redirected &&
 						response.headers.get('content-type')?.includes('application/json')
 					) {
-						const body = await response.clone().text();
-						if (!body.trimStart().startsWith('{"type":"redirect"')) {
-							if (isFullDataRequest(url)) {
-								void cache.put(clean.href, response.clone());
-							} else {
-								// Keep exact partial match separately without overwriting full canonical snapshot
-								void cache.put(request.url, response.clone());
-							}
-						}
+						// Clone synchronously and cache in background so chunked SvelteKit streaming reaches the client immediately.
+						const cacheCopy = response.clone();
+						const inspectCopy = response.clone();
+						const targetKey = isFullDataRequest(url) ? clean.href : request.url;
+						event.waitUntil(
+							inspectCopy
+								.text()
+								.then((body) => {
+									if (!body.trimStart().startsWith('{"type":"redirect"')) {
+										return cache.put(targetKey, cacheCopy);
+									}
+								})
+								.catch(() => {
+									// Ignore aborted or partial stream caching failures
+								})
+						);
 					}
 					return response;
 				} catch {

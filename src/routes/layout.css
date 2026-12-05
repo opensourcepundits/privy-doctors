@@ -255,6 +255,11 @@
 		text-underline-offset: 2px;
 	}
 
+	a,
+	button {
+		touch-action: manipulation;
+	}
+
 	:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
 		outline: 2px solid var(--color-ring);
 		outline-offset: 2px;
@@ -835,6 +840,47 @@
 	.skip-link:focus {
 		transform: translateY(0);
 	}
+
+	/* Top navigation progress bar (delayed reveal so instant switches stay calm) */
+	.nav-progress {
+		position: absolute;
+		right: 0;
+		bottom: -1px;
+		left: 0;
+		height: 2px;
+		overflow: hidden;
+		pointer-events: none;
+		background: color-mix(in srgb, var(--color-brand) 16%, transparent);
+		animation: nav-progress-fade 120ms ease-out both;
+	}
+
+	.nav-progress::after {
+		content: '';
+		position: absolute;
+		inset-block: 0;
+		left: -40%;
+		width: 40%;
+		background: var(--color-brand);
+		animation: nav-progress-sweep 900ms var(--ease-clinical) infinite;
+	}
+}
+
+@keyframes nav-progress-fade {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes nav-progress-sweep {
+	0% {
+		transform: translateX(0);
+	}
+	100% {
+		transform: translateX(360%);
+	}
 }
 
 @layer utilities {
@@ -864,7 +910,9 @@
 	}
 
 	.picker-menu,
-	.dialog-panel {
+	.dialog-panel,
+	.nav-progress,
+	.nav-progress::after {
 		animation: none;
 	}
 }
