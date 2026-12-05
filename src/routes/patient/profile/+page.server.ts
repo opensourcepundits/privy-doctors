@@ -17,9 +17,12 @@ import {
 	updatePatientField
 } from '#lib/server/clinic';
 
-export function load({ parent }: { parent: () => Promise<{ patient: { id: number; primary_doctor_id: number | null; user_id: number | null; shredded?: boolean }; preview: boolean }> }) {
+export function load({ locals }: { locals: App.Locals }) {
+	const preview = locals.user?.role === 'doctor';
+	const patientPromise = locals.user ? actingPatient(locals.user) : Promise.resolve(null);
 	return {
-		pass: parent().then(async ({ patient, preview }) => {
+		pass: patientPromise.then(async (patient) => {
+			if (!patient) return { clinician: null, email: '', qr: '', code: null };
 			const [clinician, email] = await Promise.all([
 				doctorById(patient.primary_doctor_id),
 				accountEmail(patient.user_id)
@@ -38,8 +41,8 @@ export function load({ parent }: { parent: () => Promise<{ patient: { id: number
 				code: preview ? null : await activeAccessCode(patient.id)
 			};
 		}),
-		consultations: parent().then(async ({ patient }) => {
-			if (patient.shredded) return [];
+		consultations: patientPromise.then(async (patient) => {
+			if (!patient || patient.shredded) return [];
 			const rows = await encountersFor(patient.id);
 			return rows.map((row: Record<string, unknown>) => {
 				const focus = typeof row.focus === 'string' && row.focus.trim() ? row.focus.trim() : 'Consultation';
@@ -51,8 +54,8 @@ export function load({ parent }: { parent: () => Promise<{ patient: { id: number
 				};
 			});
 		}),
-		graphs: parent().then(async ({ patient }) => {
-			if (patient.shredded) return [];
+		graphs: patientPromise.then(async (patient) => {
+			if (!patient || patient.shredded) return [];
 			const [plans, entries] = await Promise.all([
 				monitoringPlansForPatient(patient.id),
 				monitoringEntriesForPatient(patient.id)

@@ -1,8 +1,10 @@
 import { error, redirect } from '@sveltejs/kit';
 import { actingPatient, invoicesFor, payInvoice } from '#lib/server/clinic';
 
-export async function load({ parent }) {
-	const { patient } = await parent();
+export async function load({ locals }) {
+	if (!locals.user) redirect(303, '/login');
+	const patient = await actingPatient(locals.user);
+	if (!patient) redirect(303, '/login');
 	const invoices = await invoicesFor(patient.id);
 	const outstanding = invoices.filter((invoice) => invoice.status !== 'paid').reduce((sum, invoice) => sum + Number(invoice.patient_due), 0);
 	return { invoices, outstanding };

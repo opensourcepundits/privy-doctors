@@ -13,8 +13,15 @@ const USER_CACHE = 'careos-user-data-v1';
 const META_PATH = '/__careos_offline_meta__';
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 
+// Mutation-aware stale-while-revalidate for instant mobile PWA screen switches.
+const CACHED_AT_HEADER = 'X-CareOS-Cached-At';
+const FULL_SNAPSHOT_HEADER = 'X-CareOS-Full';
+const SWR_MAX_AGE_MS = 3 * 60 * 1000;
+const SWR_MIN_REVALIDATE_MS = 15_000;
+
 // Background sync is best-effort: it yields to the user and stops after a fixed budget.
 const SYNC_QUIET_MS = 2500;
+const WARM_QUIET_MS = 900;
 const SYNC_BUDGET_MS = 4 * 60 * 1000;
 const ROUTE_FRESH_MS = 30 * 60 * 1000;
 const MAX_SYNC_ROUTES = 30;
@@ -22,6 +29,8 @@ const MAX_SYNC_FILES = 20;
 
 // Any fetch event is page activity (the worker's own fetches never reach this handler).
 let lastActivityAt = 0;
+// Any POST/PUT/PATCH/DELETE bumps this so post-mutation navigations always fetch fresh data.
+let lastMutationAt = 0;
 
 function toPathname(path: string): string {
 	return path.startsWith('/') ? path : `/${path}`;
@@ -52,9 +61,60 @@ function stripSvelteKitParams(url: URL) {
 	return clean;
 }
 
+function normalizedDataUrl(url: URL) {
+	const normalized = new URL(url.href);
+	normalized.searchParams.delete('notice');
+	return normalized;
+}
+
+function warmDataUrl(route: string) {
+	const parsed = new URL(route, self.location.origin);
+	parsed.pathname = toDataPathname(parsed.pathname);
+	parsed.searchParams.delete('notice');
+	parsed.searchParams.set('x-sveltekit-invalidated', '001');
+	return parsed.href;
+}
+
 function isFullDataRequest(url: URL) {
 	const inv = url.searchParams.get('x-sveltekit-invalidated');
 	return !inv || !inv.includes('0');
+}
+
+// Only normal leaf navigations inside an already-loaded portal (e.g. 001) use SWR.
+// Full invalidations (011/111), layout-only invalidations (010), and post-action ?notice= redirects always hit network.
+function isSwrEligible(url: URL) {
+	if (url.searchParams.has('notice')) return false;
+	const inv = url.searchParams.get('x-sveltekit-invalidated');
+	if (!inv) return false;
+	return inv.startsWith('00') && inv.endsWith('1');
+}
+
+async function storeDataResponse(cache: Cache, key: string, response: Response, full: boolean): Promise<string | null> {
+	const body = await response.text();
+	if (body.trimStart().startsWith('{"type":"redirect"')) return null;
+	const headers = new Headers(response.headers);
+	headers.set(CACHED_AT_HEADER, String(Date.now()));
+	headers.set(FULL_SNAPSHOT_HEADER, full ? '1' : '0');
+	await cache.put(
+		key,
+		new Response(body, {
+			status: response.status,
+			statusText: response.statusText,
+			headers
+		})
+	);
+	return body;
+}
+
+function cachedTimestamp(response: Response | undefined) {
+	if (!response) return 0;
+	const parsed = Number(response.headers.get(CACHED_AT_HEADER) ?? 0);
+	return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function isFreshForSwr(response: Response | undefined) {
+	const at = cachedTimestamp(response);
+	return at > lastMutationAt && Date.now() - at < SWR_MAX_AGE_MS;
 }
 
 function isCacheablePortalPath(pathname: string) {
@@ -106,13 +166,50 @@ function sleep(ms: number) {
 	return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
 
-// Resolves true once the page has been quiet for SYNC_QUIET_MS, false if the deadline passes first.
-async function waitForQuiet(deadline: number) {
-	while (Date.now() - lastActivityAt < SYNC_QUIET_MS) {
+// Resolves true once the page has been quiet for quietMs, false if the deadline passes first.
+async function waitForQuiet(deadline: number, quietMs = SYNC_QUIET_MS) {
+	while (Date.now() - lastActivityAt < quietMs) {
 		if (Date.now() > deadline) return false;
-		await sleep(500);
+		await sleep(300);
 	}
 	return Date.now() <= deadline;
+}
+
+let activeWarm: Promise<void> | null = null;
+
+async function warmPortalRoutes(routes: string[]) {
+	const cache = await caches.open(USER_CACHE);
+	const deadline = Date.now() + 20_000;
+	const unique = [...new Set(routes)].filter((route) => {
+		try {
+			const parsed = new URL(route, self.location.origin);
+			return parsed.origin === self.location.origin && isCacheablePortalPath(parsed.pathname);
+		} catch {
+			return false;
+		}
+	});
+
+	for (const route of unique.slice(0, 6)) {
+		if (Date.now() > deadline) return;
+		const target = warmDataUrl(route);
+		const clean = stripSvelteKitParams(new URL(target)).href;
+		const existing = (await cache.match(target)) ?? (await cache.match(clean));
+		if (isFreshForSwr(existing)) continue;
+
+		if (!(await waitForQuiet(deadline, WARM_QUIET_MS))) return;
+		const res = await fetch(target, {
+			credentials: 'same-origin',
+			headers: { Accept: 'application/json' }
+		}).catch(() => null);
+		if (
+			res &&
+			res.ok &&
+			!res.redirected &&
+			res.headers.get('content-type')?.includes('application/json')
+		) {
+			await storeDataResponse(cache, target, res, false).catch(() => null);
+		}
+	}
 }
 
 async function runPool<T>(items: T[], limit: number, worker: (item: T) => Promise<void>) {
@@ -187,11 +284,8 @@ async function syncUserData(manifest: OfflineManifest): Promise<OfflineMeta | nu
 			!dataRes.redirected &&
 			dataRes.headers.get('content-type')?.includes('application/json')
 		) {
-			const body = await dataRes.clone().text();
-			if (!body.trimStart().startsWith('{"type":"redirect"')) {
-				await cache.put(dataUrl, dataRes);
-				stored = true;
-			}
+			const saved = await storeDataResponse(cache, dataUrl, dataRes, true).catch(() => null);
+			if (saved !== null) stored = true;
 		}
 
 		if (stored) {
@@ -322,6 +416,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
 	const data = event.data as
 		| { type: 'SYNC_USER_DATA'; manifest: OfflineManifest }
+		| { type: 'WARM_ROUTES'; routes: string[] }
 		| { type: 'CLEAR_USER_CACHE' }
 		| { type: 'GET_OFFLINE_META' }
 		| { type: 'SKIP_WAITING' }
@@ -358,6 +453,20 @@ self.addEventListener('message', (event) => {
 		return;
 	}
 
+	if (data.type === 'WARM_ROUTES' && Array.isArray(data.routes)) {
+		event.waitUntil(
+			(async () => {
+				if (!activeWarm) {
+					activeWarm = warmPortalRoutes(data.routes).finally(() => {
+						activeWarm = null;
+					});
+				}
+				await activeWarm;
+			})()
+		);
+		return;
+	}
+
 	if (data.type === 'SYNC_USER_DATA' && data.manifest) {
 		event.waitUntil(
 			(async () => {
@@ -378,14 +487,17 @@ self.addEventListener('fetch', (event) => {
 	const url = new URL(request.url);
 	if (url.origin === self.location.origin) lastActivityAt = Date.now();
 
-	// Purge offline user data immediately on sign-out or medical record shred
-	if (request.method === 'POST') {
-		if (
-			url.origin === self.location.origin &&
-			(url.pathname === '/logout' ||
-				(url.pathname === '/patient/profile' && url.search.includes('/shred')))
-		) {
-			event.waitUntil(clearUserCacheAndNotify());
+	// Track mutations so SWR never serves stale data after any write, and purge cache on sign-out/shred
+	if (request.method !== 'GET' && request.method !== 'HEAD') {
+		if (url.origin === self.location.origin) {
+			lastMutationAt = Date.now();
+			if (
+				request.method === 'POST' &&
+				(url.pathname === '/logout' ||
+					(url.pathname === '/patient/profile' && url.search.includes('/shred')))
+			) {
+				event.waitUntil(clearUserCacheAndNotify());
+			}
 		}
 		return;
 	}
@@ -411,15 +523,18 @@ self.addEventListener('fetch', (event) => {
 		event.respondWith(
 			(async () => {
 				const cache = await caches.open(FONTS_CACHE);
-				try {
-					const response = await fetch(request);
-					if (response.ok) void cache.put(request, response.clone());
-					return response;
-				} catch {
-					const cached = await cache.match(request);
-					if (cached) return cached;
-					return new Response('', { status: 504 });
+				const cached = await cache.match(request);
+				const network = fetch(request)
+					.then((response) => {
+						if (response.ok) void cache.put(request, response.clone());
+						return response;
+					})
+					.catch(() => null);
+				if (cached) {
+					event.waitUntil(network);
+					return cached;
 				}
+				return (await network) ?? new Response('', { status: 504 });
 			})()
 		);
 		return;
@@ -445,14 +560,58 @@ self.addEventListener('fetch', (event) => {
 		return;
 	}
 
-	// SvelteKit client navigation data endpoints (__data.json): network-first, canonical cache fallback
+	// SvelteKit client navigation data endpoints (__data.json):
+	// Mutation-aware stale-while-revalidate for normal intra-portal screen switches; network-first otherwise.
 	if (url.pathname.endsWith('/__data.json')) {
 		event.respondWith(
 			(async () => {
 				const cache = await caches.open(USER_CACHE);
 				const clean = stripSvelteKitParams(url);
+				const normalized = normalizedDataUrl(url);
 				const baseRoutePath = url.pathname.replace(/\/__data\.json$/, '') || '/';
 				const allowCache = isCacheablePortalPath(baseRoutePath);
+				const fullReq = isFullDataRequest(url);
+				const targetKey = fullReq ? clean.href : normalized.href;
+
+				if (allowCache && isSwrEligible(url)) {
+					const exact = await cache.match(normalized.href);
+					const fullMatch = !exact ? await cache.match(clean.href) : undefined;
+					const candidate =
+						exact ??
+						(fullMatch && fullMatch.headers.get(FULL_SNAPSHOT_HEADER) === '1'
+							? fullMatch
+							: undefined);
+
+					if (candidate && isFreshForSwr(candidate)) {
+						const age = Date.now() - cachedTimestamp(candidate);
+						if (age >= SWR_MIN_REVALIDATE_MS) {
+							const oldCopy = candidate.clone();
+							event.waitUntil(
+								(async () => {
+									try {
+										const fresh = await fetch(request);
+										if (
+											fresh.ok &&
+											!fresh.redirected &&
+											fresh.headers.get('content-type')?.includes('application/json')
+										) {
+											const [oldText, newText] = await Promise.all([
+												oldCopy.text(),
+												storeDataResponse(cache, targetKey, fresh, fullReq)
+											]);
+											if (newText !== null && newText !== oldText) {
+												await broadcast({ type: 'DATA_UPDATED', pathname: baseRoutePath });
+											}
+										}
+									} catch {
+										// Offline or transient failure: keep serving cached copy cleanly
+									}
+								})()
+							);
+						}
+						return candidate;
+					}
+				}
 
 				try {
 					const response = await fetch(request);
@@ -464,25 +623,17 @@ self.addEventListener('fetch', (event) => {
 					) {
 						// Clone synchronously and cache in background so chunked SvelteKit streaming reaches the client immediately.
 						const cacheCopy = response.clone();
-						const inspectCopy = response.clone();
-						const targetKey = isFullDataRequest(url) ? clean.href : request.url;
 						event.waitUntil(
-							inspectCopy
-								.text()
-								.then((body) => {
-									if (!body.trimStart().startsWith('{"type":"redirect"')) {
-										return cache.put(targetKey, cacheCopy);
-									}
-								})
-								.catch(() => {
-									// Ignore aborted or partial stream caching failures
-								})
+							storeDataResponse(cache, targetKey, cacheCopy, fullReq).catch(() => {
+								// Ignore aborted or partial stream caching failures
+							})
 						);
 					}
 					return response;
 				} catch {
 					// Canonical full snapshot satisfies any x-sveltekit-invalidated mask
 					const canonicalMatch =
+						(await cache.match(normalized.href)) ??
 						(await cache.match(clean.href)) ??
 						(await cache.match(canonicalUrl(url.pathname))) ??
 						(await cache.match(request.url));

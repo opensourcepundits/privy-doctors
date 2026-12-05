@@ -1,8 +1,10 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { actingPatient, deleteSelfVital, labsFor, logVital, patientForUser, vitalsFor } from '#lib/server/clinic';
 
-export async function load({ parent }) {
-	const { patient } = await parent();
+export async function load({ locals }) {
+	if (!locals.user) redirect(303, '/login');
+	const patient = await actingPatient(locals.user);
+	if (!patient) redirect(303, '/login');
 	const [vitals, labs] = await Promise.all([vitalsFor(patient.id), labsFor(patient.id)]);
 	return { vitals, labs };
 }

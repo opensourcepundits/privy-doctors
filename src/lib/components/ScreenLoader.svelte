@@ -1,17 +1,18 @@
 <script lang="ts">
 	import { navigating } from '$app/state';
+	import { pwa } from '#lib/pwa.svelte';
 
 	let visible = $state(false);
 	let shownAt = 0;
 
-	const isNavigating = $derived(Boolean(navigating.to));
+	const isNavigating = $derived(Boolean(navigating.to) && !pwa.silentRefreshing);
 
 	$effect(() => {
 		if (isNavigating) {
 			const showTimer = setTimeout(() => {
 				shownAt = Date.now();
 				visible = true;
-			}, 110);
+			}, 180);
 			return () => clearTimeout(showTimer);
 		}
 

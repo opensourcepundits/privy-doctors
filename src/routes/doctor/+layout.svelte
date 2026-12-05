@@ -18,10 +18,12 @@
 	let confirmedCancelForm: HTMLFormElement | null = null;
 
 	onMount(() => {
+		pwa.warmTabs(nav.map((item) => item.href));
 		pwa.scheduleSync();
 	});
 
 	afterNavigate((navigation) => {
+		pwa.warmTabs(nav.map((item) => item.href));
 		pwa.scheduleSync();
 		if (navigation.type === 'enter' || !navigator.onLine) return;
 		// Only refresh open consults when leaving a consultation flow (ordinary tab switches don't alter open sessions).
