@@ -1,7 +1,10 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { liveDay } from '#lib/format';
 import { removeAddedScan } from '#lib/server/circle';
 import {
 	actingPatient,
+	allDoseLogsFor,
+	certificatesForPatient,
 	deleteSelfMonitoringPlan,
 	deleteSelfPrescriptionItem,
 	deleteSelfReport,
@@ -12,6 +15,7 @@ import {
 	labsFor,
 	monitoringEntriesForPatient,
 	monitoringPlansForPatient,
+	patientAppointments,
 	patientForUser,
 	prescriptionsFor,
 	selfReportsFor,
@@ -21,27 +25,57 @@ import {
 } from '#lib/server/clinic';
 
 export function load({ locals }: { locals: App.Locals }) {
-	return { record: historyFor(locals) };
+	return { today: liveDay(), record: historyFor(locals) };
 }
 
 async function historyFor(locals: App.Locals) {
 	if (!locals.user) return null;
 	const patient = await actingPatient(locals.user);
 	if (!patient) return null;
-	const [encounters, imaging, labs, reports, vaccinations, tasks, monitoringPlans, monitoringEntries, vitals, prescriptions] =
-		await Promise.all([
-			encountersFor(patient.id),
-			imagingFor(patient.id),
-			labsFor(patient.id),
-			selfReportsFor(patient.id),
-			vaccinationsForPatient(patient.id),
-			tasksForPatient(patient.id),
-			monitoringPlansForPatient(patient.id),
-			monitoringEntriesForPatient(patient.id),
-			vitalsFor(patient.id),
-			prescriptionsFor(patient.id)
-		]);
-	return { encounters, imaging, labs, reports, vaccinations, tasks, monitoringPlans, monitoringEntries, vitals, prescriptions };
+	const [
+		encounters,
+		imaging,
+		labs,
+		reports,
+		vaccinations,
+		tasks,
+		monitoringPlans,
+		monitoringEntries,
+		vitals,
+		prescriptions,
+		appointments,
+		certificates,
+		doseLogs
+	] = await Promise.all([
+		encountersFor(patient.id),
+		imagingFor(patient.id),
+		labsFor(patient.id),
+		selfReportsFor(patient.id),
+		vaccinationsForPatient(patient.id),
+		tasksForPatient(patient.id),
+		monitoringPlansForPatient(patient.id),
+		monitoringEntriesForPatient(patient.id),
+		vitalsFor(patient.id),
+		prescriptionsFor(patient.id),
+		patientAppointments(patient.id),
+		certificatesForPatient(patient.id),
+		allDoseLogsFor(patient.id)
+	]);
+	return {
+		encounters,
+		imaging,
+		labs,
+		reports,
+		vaccinations,
+		tasks,
+		monitoringPlans,
+		monitoringEntries,
+		vitals,
+		prescriptions,
+		appointments: [...appointments.today, ...appointments.upcoming],
+		certificates,
+		doseLogs
+	};
 }
 
 export const actions = {

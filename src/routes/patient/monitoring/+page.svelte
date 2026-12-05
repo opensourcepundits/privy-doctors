@@ -2,6 +2,7 @@
 	import { browser } from '$app/environment';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
+	import CareCalendar from '#lib/components/CareCalendar.svelte';
 	import EyesOnly from '#lib/components/EyesOnly.svelte';
 	import MedGraphs from '#lib/components/MedGraphs.svelte';
 	import Mention from '#lib/components/Mention.svelte';
@@ -16,7 +17,7 @@
 	let builderOverride = $state<boolean | null>(null);
 	let pickedCheckInPlanId = $state<number | null>(null);
 	let editingPlanId = $state<number | null>(null);
-	let tabOverride = $state<'tracking' | 'meds' | null>(null);
+	let tabOverride = $state<'tracking' | 'meds' | 'calendar' | null>(null);
 
 	const activeTab = $derived(tabOverride ?? data.initialView);
 	const activeToday = $derived(browser ? liveDay() : data.today);
@@ -50,6 +51,15 @@
 			<span class="material-symbols-outlined text-[16px]">medication</span>
 			Med graphs
 		</button>
+		<button
+			class={activeTab === 'calendar' ? 'btn-sm' : 'btn-sm-line'}
+			type="button"
+			aria-pressed={activeTab === 'calendar'}
+			onclick={() => (tabOverride = activeTab === 'calendar' ? 'tracking' : 'calendar')}
+		>
+			<span class="material-symbols-outlined text-[16px]">calendar_month</span>
+			Calendar
+		</button>
 		{#if !data.preview}
 			<button class="btn-sm shrink-0" type="button" onclick={() => (builderOverride = !builderOpen)}>
 				<span class="material-symbols-outlined text-[16px]">{builderOpen ? 'close' : 'add_task'}</span>
@@ -77,6 +87,13 @@
 			series={data.medGraphs.series}
 			points={data.medGraphs.points}
 			today={activeToday}
+		/>
+	{:else if activeTab === 'calendar'}
+		<CareCalendar
+			events={data.calendarEvents}
+			today={activeToday}
+			title="Care calendar"
+			subtitle="All medicines, treatments, tracking plans, visits, labs, scans, vaccinations, and certificates."
 		/>
 	{:else}
 

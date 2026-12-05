@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Badge from '#lib/components/Badge.svelte';
+	import CareCalendar from '#lib/components/CareCalendar.svelte';
 	import EyesOnly from '#lib/components/EyesOnly.svelte';
 	import DayPlan from '#lib/components/DayPlan.svelte';
 	import DoseMarks from '#lib/components/DoseMarks.svelte';
@@ -10,7 +11,7 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	let rxView = $state<'today' | 'orders'>('today');
+	let rxView = $state<'today' | 'orders' | 'calendar'>('today');
 	const active = $derived(data.prescriptions.filter((item) => item.status === 'active'));
 	const activeMeds = $derived(active.flatMap((order) => order.items));
 	const past = $derived(data.prescriptions.filter((item) => item.status !== 'active'));
@@ -97,11 +98,21 @@
 				<div class="flex rounded-full border border-[#CBD5E1] bg-[#F8FAFC] p-0.5 text-xs font-semibold">
 					<button class="rounded-full px-3 py-1 {rxView === 'today' ? 'bg-[#0F172A] text-white' : 'text-[#334155]'}" type="button" aria-pressed={rxView === 'today'} onclick={() => (rxView = 'today')}>Today</button>
 					<button class="rounded-full px-3 py-1 {rxView === 'orders' ? 'bg-[#0F172A] text-white' : 'text-[#334155]'}" type="button" aria-pressed={rxView === 'orders'} onclick={() => (rxView = 'orders')}>Orders</button>
+					<button class="rounded-full px-3 py-1 {rxView === 'calendar' ? 'bg-[#0F172A] text-white' : 'text-[#334155]'}" type="button" aria-pressed={rxView === 'calendar'} onclick={() => (rxView = 'calendar')}>Calendar</button>
 				</div>
 				<p class="text-sm text-[#64748B]">{active.length}</p>
 			</div>
 		</div>
-		{#if rxView === 'today'}
+		{#if rxView === 'calendar'}
+			<div class="border-t border-[#E2E8F0] bg-[#F8FAFC] p-3">
+				<CareCalendar
+					events={data.calendarEvents}
+					today={data.today}
+					title="Prescriptions & treatments calendar"
+					subtitle="Prescription courses, logged doses, and self-reported medicines by date."
+				/>
+			</div>
+		{:else if rxView === 'today'}
 			{#each active as order (order.id)}
 				<div class="flex items-center justify-between gap-3 border-t border-[#E2E8F0] px-4 py-2">
 					<p class="min-w-0 truncate text-sm font-semibold">{order.items.length ? order.items.map((item) => item.name).join(', ') : order.code}</p>
