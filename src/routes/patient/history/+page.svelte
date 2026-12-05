@@ -1,12 +1,15 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import CareCalendar from '#lib/components/CareCalendar.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import Timeline from '#lib/components/Timeline.svelte';
+	import { buildFullCalendarEvents } from '#lib/care-calendar';
 	import { ageLabel } from '#lib/format';
 	import { historyEvents, type HistorySlice } from '#lib/history';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	let displayMode = $state<'timeline' | 'calendar'>('timeline');
 	const view = $derived(page.url.searchParams.get('view') ?? 'all');
 	const views = [
 		['all', 'All history'],
@@ -21,24 +24,72 @@
 	] as const;
 </script>
 
-<header class="px-4 pt-5 lg:px-0">
-	<h1 class="display text-2xl font-bold">Health and medical history</h1>
-	<p class="text-sm">{[`${data.patient.first_name} ${data.patient.last_name}`, ageLabel(data.patient.dob, 'yrs'), data.patient.pid].filter(Boolean).join(' · ')}</p>
-	<p class="mt-3 max-w-3xl text-sm text-[#64748B]">
-		Conditions: {data.patient.conditions.join(' · ') || 'None filed'}. Allergies: {data.patient.allergies.join(' · ') || 'None filed'}. Blood type {data.patient.blood_type}.
-	</p>
+<header class="flex flex-col gap-3 px-4 pt-5 lg:flex-row lg:items-end lg:justify-between lg:px-0">
+	<div>
+		<h1 class="display text-2xl font-bold">Health and medical history</h1>
+		<p class="text-sm">{[`${data.patient.first_name} ${data.patient.last_name}`, ageLabel(data.patient.dob, 'yrs'), data.patient.pid].filter(Boolean).join(' · ')}</p>
+		<p class="mt-3 max-w-3xl text-sm text-[#64748B]">
+			Conditions: {data.patient.conditions.join(' · ') || 'None filed'}. Allergies: {data.patient.allergies.join(' · ') || 'None filed'}. Blood type {data.patient.blood_type}.
+		</p>
+	</div>
+	<div class="inline-flex shrink-0 rounded-md border border-line-strong bg-white p-0.5 text-xs font-semibold" role="group" aria-label="History view mode">
+		<button
+			class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 {displayMode === 'timeline' ? 'bg-ink text-white' : 'text-muted'}"
+			type="button"
+			aria-pressed={displayMode === 'timeline'}
+			onclick={() => (displayMode = 'timeline')}
+		>
+			<span class="material-symbols-outlined text-[16px]">view_timeline</span>
+			Timeline
+		</button>
+		<button
+			class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 {displayMode === 'calendar' ? 'bg-ink text-white' : 'text-muted'}"
+			type="button"
+			aria-pressed={displayMode === 'calendar'}
+			onclick={() => (displayMode = 'calendar')}
+		>
+			<span class="material-symbols-outlined text-[16px]">calendar_month</span>
+			Calendar
+		</button>
+	</div>
 </header>
 
-<nav class="mt-4 flex gap-2 overflow-x-auto px-4 lg:px-0">
-	{#each views as [id, label] (id)}
-		<a class="shrink-0 rounded-full px-3 py-2 text-sm font-semibold {view === id ? 'bg-brand text-white' : 'bg-white text-[#64748B]'}" href="?view={id}">{label}</a>
-	{/each}
-</nav>
+{#if displayMode === 'timeline'}
+	<nav class="mt-4 flex gap-2 overflow-x-auto px-4 lg:px-0">
+		{#each views as [id, label] (id)}
+			<a class="shrink-0 rounded-full px-3 py-2 text-sm font-semibold {view === id ? 'bg-brand text-white' : 'bg-white text-[#64748B]'}" href="?view={id}">{label}</a>
+		{/each}
+	</nav>
+{/if}
 
 <section class="px-3 py-6 sm:px-4 lg:px-0">
 	{#await data.record}
 		<Skeleton count={4} />
 	{:then record}
+		{#if displayMode === 'calendar'}
+			{@const calendarEvents = record
+				? buildFullCalendarEvents({
+						prescriptions: record.prescriptions,
+						doseLogs: record.doseLogs,
+						monitoringPlans: record.monitoringPlans,
+						monitoringEntries: record.monitoringEntries,
+						selfReports: record.reports,
+						appointments: record.appointments,
+						encounters: record.encounters,
+						labs: record.labs,
+						imaging: record.imaging,
+						vaccinations: record.vaccinations,
+						certificates: record.certificates,
+						today: data.today
+					})
+				: []}
+			<CareCalendar
+				events={calendarEvents}
+				today={data.today}
+				title="Medical history calendar"
+				subtitle="All medicines, treatments, tracking plans, visits, labs, scans, vaccinations, and certificates."
+			/>
+		{:else}
 		{@const events = !record || view === 'hospital'
 			? []
 			: historyEvents(
@@ -79,6 +130,7 @@
 			emptyHref={view !== 'all' ? '?view=all' : ''}
 			removeAction={!data.preview ? '?/remove' : ''}
 		/>
+		{/if}
 	{:catch}
 		<p class="text-sm text-[#64748B]">The history could not be loaded.</p>
 	{/await}

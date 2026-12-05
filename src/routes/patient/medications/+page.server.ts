@@ -1,10 +1,47 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { actingPatient, addOtc, addPrescriptionItemNote, deleteSelfPrescriptionItem, doseLogsFor, prescriptionsFor, removePrescriptionItemNote, takeDose } from '#lib/server/clinic';
+import { calendarEventsFromMedGraph } from '#lib/care-calendar';
+import { liveDay } from '#lib/format';
+import { buildMedGraphData } from '#lib/med-graphs';
+import {
+	actingPatient,
+	addOtc,
+	addPrescriptionItemNote,
+	allDoseLogsFor,
+	deleteSelfPrescriptionItem,
+	doseLogsFor,
+	monitoringEntriesForPatient,
+	monitoringPlansForPatient,
+	prescriptionsFor,
+	removePrescriptionItemNote,
+	selfReportsFor,
+	takeDose
+} from '#lib/server/clinic';
 
 export async function load({ parent }) {
 	const { patient } = await parent();
-	const [prescriptions, doses] = await Promise.all([prescriptionsFor(patient.id), doseLogsFor(patient.id)]);
-	return { prescriptions, doses };
+	const today = liveDay();
+	const [prescriptions, doses, allDoseLogs, monitoringPlans, monitoringEntries, selfReports] = await Promise.all([
+		prescriptionsFor(patient.id),
+		doseLogsFor(patient.id),
+		allDoseLogsFor(patient.id),
+		monitoringPlansForPatient(patient.id),
+		monitoringEntriesForPatient(patient.id),
+		selfReportsFor(patient.id)
+	]);
+	const medData = buildMedGraphData({
+		prescriptions,
+		doseLogs: allDoseLogs,
+		monitoringPlans,
+		monitoringEntries,
+		selfReports,
+		today
+	});
+	return {
+		today,
+		prescriptions,
+		doses,
+		calendarEvents: calendarEventsFromMedGraph(medData.series, medData.points, today)
+	};
 }
 
 export const actions = {

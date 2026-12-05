@@ -1,4 +1,6 @@
 <script lang="ts">
+	import CareCalendar from '#lib/components/CareCalendar.svelte';
+	import { calendarEventsFromMedGraph } from '#lib/care-calendar';
 	import { formatDate } from '#lib/format';
 	import type { MedPoint, MedSeries } from '#lib/med-graphs';
 
@@ -14,10 +16,13 @@
 
 	type RangeOption = '14d' | '30d' | '90d' | 'all';
 
+	let mode = $state<'timeseries' | 'calendar'>('timeseries');
 	let range = $state<RangeOption>('all');
 	let filterSeriesId = $state<string>('all');
 	let selectedPointId = $state<string | null>(null);
 	let containerWidth = $state(640);
+
+	const calendarEvents = $derived(calendarEventsFromMedGraph(series, points, today));
 
 	const isMobile = $derived(containerWidth < 520);
 	const svgW = $derived(isMobile ? Math.max(300, containerWidth - 2) : Math.max(540, Math.min(720, containerWidth)));
@@ -145,6 +150,35 @@
 			</p>
 		</article>
 	{:else}
+		<div class="flex rounded-md border border-line-strong bg-white p-0.5 text-xs font-semibold sm:w-fit" role="group" aria-label="Medicine graph view">
+			<button
+				class="inline-flex flex-1 items-center justify-center gap-1.5 rounded px-3 py-1.5 sm:flex-none {mode === 'timeseries' ? 'bg-ink text-white' : 'text-muted'}"
+				type="button"
+				aria-pressed={mode === 'timeseries'}
+				onclick={() => (mode = 'timeseries')}
+			>
+				<span class="material-symbols-outlined text-[15px]">timeline</span>
+				Timeseries
+			</button>
+			<button
+				class="inline-flex flex-1 items-center justify-center gap-1.5 rounded px-3 py-1.5 sm:flex-none {mode === 'calendar' ? 'bg-ink text-white' : 'text-muted'}"
+				type="button"
+				aria-pressed={mode === 'calendar'}
+				onclick={() => (mode = 'calendar')}
+			>
+				<span class="material-symbols-outlined text-[15px]">calendar_month</span>
+				Calendar
+			</button>
+		</div>
+
+		{#if mode === 'calendar'}
+			<CareCalendar
+				events={calendarEvents}
+				{today}
+				title="Medicines & treatments calendar"
+				subtitle="Active courses, logged doses, and self-reported medicines by date."
+			/>
+		{:else}
 		<!-- Controls -->
 		<div class="card space-y-3">
 			<div class="flex flex-wrap items-center justify-between gap-2">
@@ -489,5 +523,6 @@
 				{/each}
 			</ul>
 		</div>
+		{/if}
 	{/if}
 </div>

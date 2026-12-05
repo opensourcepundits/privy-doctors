@@ -1,35 +1,80 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { buildFullCalendarEvents } from '#lib/care-calendar';
 import { liveDay } from '#lib/format';
 import { buildMedGraphData } from '#lib/med-graphs';
 import { readMonitoringPlanForm } from '#lib/monitoring';
 import {
 	actingPatient,
 	allDoseLogsFor,
+	certificatesForPatient,
 	createSelfMonitoringPlan,
 	deleteMonitoringEntry,
 	deleteSelfMonitoringPlan,
+	encountersFor,
+	imagingFor,
+	labsFor,
 	logMonitoringEntry,
 	monitoringEntriesForPatient,
 	monitoringPlansForPatient,
+	patientAppointments,
 	patientForUser,
 	prescriptionsFor,
 	selfReportsFor,
 	setMonitoringPlanStatus,
-	updateMonitoringPlan
+	updateMonitoringPlan,
+	vaccinationsForPatient
 } from '#lib/server/clinic';
 
 export async function load({ locals, url }) {
 	const today = liveDay();
 	const emptyMeds = { series: [], points: [] };
-	if (!locals.user) return { today, plans: [], entries: [], initialPlanIds: [], medGraphs: emptyMeds, initialView: 'tracking' as const };
+	if (!locals.user) {
+		return {
+			today,
+			plans: [],
+			entries: [],
+			initialPlanIds: [],
+			medGraphs: emptyMeds,
+			calendarEvents: [],
+			initialView: 'tracking' as const
+		};
+	}
 	const patient = await actingPatient(locals.user);
-	if (!patient) return { today, plans: [], entries: [], initialPlanIds: [], medGraphs: emptyMeds, initialView: 'tracking' as const };
-	const [plans, entries, prescriptions, doseLogs, selfReports] = await Promise.all([
+	if (!patient) {
+		return {
+			today,
+			plans: [],
+			entries: [],
+			initialPlanIds: [],
+			medGraphs: emptyMeds,
+			calendarEvents: [],
+			initialView: 'tracking' as const
+		};
+	}
+	const [
+		plans,
+		entries,
+		prescriptions,
+		doseLogs,
+		selfReports,
+		appointments,
+		encounters,
+		labs,
+		imaging,
+		vaccinations,
+		certificates
+	] = await Promise.all([
 		monitoringPlansForPatient(patient.id),
 		monitoringEntriesForPatient(patient.id),
 		prescriptionsFor(patient.id),
 		allDoseLogsFor(patient.id),
-		selfReportsFor(patient.id)
+		selfReportsFor(patient.id),
+		patientAppointments(patient.id),
+		encountersFor(patient.id),
+		labsFor(patient.id),
+		imagingFor(patient.id),
+		vaccinationsForPatient(patient.id),
+		certificatesForPatient(patient.id)
 	]);
 	const requested = Number(url.searchParams.get('plan'));
 	const initialPlanIds =
@@ -37,14 +82,33 @@ export async function load({ locals, url }) {
 			? [requested]
 			: plans.filter((p) => p.status === 'active').slice(0, 2).map((p) => p.id);
 
-	const medGraphs = buildMedGraphData({
+	const medInput = {
 		prescriptions,
 		doseLogs,
 		monitoringPlans: plans,
 		monitoringEntries: entries,
 		selfReports,
 		today
+	};
+
+	const medGraphs = buildMedGraphData(medInput);
+	const calendarEvents = buildFullCalendarEvents({
+		...medInput,
+		appointments: [...appointments.today, ...appointments.upcoming],
+		encounters,
+		labs,
+		imaging,
+		vaccinations,
+		certificates
 	});
+
+	const viewParam = url.searchParams.get('view');
+	const initialView =
+		viewParam === 'meds'
+			? ('meds' as const)
+			: viewParam === 'calendar'
+				? ('calendar' as const)
+				: ('tracking' as const);
 
 	return {
 		today,
@@ -52,7 +116,8 @@ export async function load({ locals, url }) {
 		entries,
 		initialPlanIds: initialPlanIds.length ? initialPlanIds : plans.slice(0, 1).map((p) => p.id),
 		medGraphs,
-		initialView: url.searchParams.get('view') === 'meds' ? ('meds' as const) : ('tracking' as const)
+		calendarEvents,
+		initialView
 	};
 }
 

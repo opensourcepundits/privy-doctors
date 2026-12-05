@@ -1,8 +1,10 @@
+import { calendarEventsFromMedGraph } from '#lib/care-calendar';
 import { eyesOn } from '#lib/eyes';
 import { certificateActive, isoDate, liveDay } from '#lib/format';
+import { buildMedGraphData } from '#lib/med-graphs';
 import { describeMonitoringPlan, formatDateRange, formatMedicineSchedule, isMedicinePlan, monitoringPlanActiveOn, type MonitoringPlanRecord } from '#lib/monitoring';
 import { parseMeds } from '#lib/report-form';
-import { actingPatient, careOrdersFor, certificatesForPatient, latestVital, monitoringEntriesForPatient, monitoringPlansForPatient, patientAppointments, pendingChartRequests, prescriptionsFor, selfReportsFor, tasksForPatient, taskVisits } from '#lib/server/clinic';
+import { actingPatient, allDoseLogsFor, careOrdersFor, certificatesForPatient, latestVital, monitoringEntriesForPatient, monitoringPlansForPatient, patientAppointments, pendingChartRequests, prescriptionsFor, selfReportsFor, tasksForPatient, taskVisits } from '#lib/server/clinic';
 import { answerChartRequest } from '#lib/server/answers';
 
 export function load({ locals }: { locals: App.Locals }) {
@@ -10,11 +12,11 @@ export function load({ locals }: { locals: App.Locals }) {
 }
 
 async function homeFor(locals: App.Locals) {
-	const empty = { today: [], upcoming: [], active: [], reported: [], trackedMedsToday: [], trackedMedsAll: [], orders: [], vital: null, tasks: [], requests: [], visitTasks: [], certificates: [], monitoringPlans: [], monitoringEntries: [] };
+	const empty = { today: [], upcoming: [], active: [], reported: [], trackedMedsToday: [], trackedMedsAll: [], medCalendarEvents: [], orders: [], vital: null, tasks: [], requests: [], visitTasks: [], certificates: [], monitoringPlans: [], monitoringEntries: [] };
 	if (!locals.user) return empty;
 	const patient = await actingPatient(locals.user);
 	if (!patient) return empty;
-	const [visits, prescriptions, reports, orders, vital, tasks, requests, visitTasks, certificates, monitoringPlans, monitoringEntries] = await Promise.all([
+	const [visits, prescriptions, reports, orders, vital, tasks, requests, visitTasks, certificates, monitoringPlans, monitoringEntries, doseLogs] = await Promise.all([
 		patientAppointments(patient.id),
 		prescriptionsFor(patient.id),
 		selfReportsFor(patient.id),
@@ -25,11 +27,20 @@ async function homeFor(locals: App.Locals) {
 		taskVisits(patient.id),
 		certificatesForPatient(patient.id),
 		monitoringPlansForPatient(patient.id),
-		monitoringEntriesForPatient(patient.id)
+		monitoringEntriesForPatient(patient.id),
+		allDoseLogsFor(patient.id)
 	]);
 	const today = liveDay();
 	const active = prescriptions.filter((item) => item.status === 'active');
 	const tracked = trackedMedicineDoses(monitoringPlans, today);
+	const medData = buildMedGraphData({
+		prescriptions,
+		doseLogs,
+		monitoringPlans,
+		monitoringEntries,
+		selfReports: reports,
+		today
+	});
 	return {
 		today: visits.today,
 		upcoming: visits.upcoming,
@@ -37,6 +48,7 @@ async function homeFor(locals: App.Locals) {
 		reported: reportedDoses(reports),
 		trackedMedsToday: tracked.today,
 		trackedMedsAll: tracked.all,
+		medCalendarEvents: calendarEventsFromMedGraph(medData.series, medData.points, today),
 		orders,
 		vital,
 		tasks,

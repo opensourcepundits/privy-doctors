@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CareCalendar from '#lib/components/CareCalendar.svelte';
 	import DayPlan from '#lib/components/DayPlan.svelte';
 	import DoseMarks from '#lib/components/DoseMarks.svelte';
 	import MedicineNotes from '#lib/components/MedicineNotes.svelte';
@@ -7,7 +8,7 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	let rxView = $state<'today' | 'list'>('today');
+	let rxView = $state<'today' | 'list' | 'calendar'>('today');
 	const current = $derived(data.prescriptions.filter((order) => order.status === 'active').flatMap((order) => order.items.map((item) => ({ ...item, prescriber: order.prescriber, code: order.code, prescription_completes: order.completes_on, isSelf: order.code === 'OTC-SELF' || order.prescriber === 'Self-reported' }))));
 	const past = $derived(data.prescriptions.filter((order) => order.status !== 'active').flatMap((order) => order.items.map((item) => ({ ...item, prescriber: order.prescriber, status: order.status, isSelf: order.code === 'OTC-SELF' || order.prescriber === 'Self-reported' }))));
 
@@ -26,10 +27,18 @@
 
 <section class="space-y-3 px-4 py-4">
 	<div class="flex rounded-full border border-[#CBD5E1] bg-white p-0.5 text-xs font-semibold">
-		<button class="flex-1 rounded-full px-3 py-1 {rxView === 'today' ? 'bg-[#0F172A] text-white' : 'text-[#334155]'}" type="button" aria-pressed={rxView === 'today'} onclick={() => (rxView = 'today')}>Today</button>
-		<button class="flex-1 rounded-full px-3 py-1 {rxView === 'list' ? 'bg-[#0F172A] text-white' : 'text-[#334155]'}" type="button" aria-pressed={rxView === 'list'} onclick={() => (rxView = 'list')}>List</button>
+		<button class="flex-1 rounded-full px-3 py-1.5 {rxView === 'today' ? 'bg-[#0F172A] text-white' : 'text-[#334155]'}" type="button" aria-pressed={rxView === 'today'} onclick={() => (rxView = 'today')}>Today</button>
+		<button class="flex-1 rounded-full px-3 py-1.5 {rxView === 'list' ? 'bg-[#0F172A] text-white' : 'text-[#334155]'}" type="button" aria-pressed={rxView === 'list'} onclick={() => (rxView = 'list')}>List</button>
+		<button class="flex-1 rounded-full px-3 py-1.5 {rxView === 'calendar' ? 'bg-[#0F172A] text-white' : 'text-[#334155]'}" type="button" aria-pressed={rxView === 'calendar'} onclick={() => (rxView = 'calendar')}>Calendar</button>
 	</div>
-	{#if rxView === 'today'}
+	{#if rxView === 'calendar'}
+		<CareCalendar
+			events={data.calendarEvents}
+			today={data.today}
+			title="Medicine calendar"
+			subtitle="Active medications, courses, logged doses, and self-reported treatments."
+		/>
+	{:else if rxView === 'today'}
 		<p class="text-xs text-[#334155]">Each dose is listed in the order you take it today.</p>
 		<DayPlan items={current} />
 		{#if current.length}
