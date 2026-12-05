@@ -306,7 +306,13 @@
 									{#if med.date_range}<p class="nums mt-0.5 text-xs text-brand">{med.date_range}</p>{/if}
 									<DoseMarks item={med} />
 								</div>
-								<p class="text-sm text-ink-secondary">{med.schedule_detail}</p>
+								{#if 'report_id' in med && med.report_id}
+									<div class="sm:justify-self-end">
+										<a class="btn-sm-line" href="/patient/reports/{med.report_id}">View full event</a>
+									</div>
+								{:else}
+									<p class="text-sm text-ink-secondary">{med.schedule_detail}</p>
+								{/if}
 							</div>
 						{:else}
 							<p class="px-4 py-3 text-sm text-muted">No medicines on file.</p>
