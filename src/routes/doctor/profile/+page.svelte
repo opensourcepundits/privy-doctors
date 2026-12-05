@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import InviteColleague from '#lib/components/InviteColleague.svelte';
 	import OfflineStatusCard from '#lib/components/OfflineStatusCard.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -33,6 +37,37 @@
 	let homeStarts = $state(['', '', '']);
 	let homeEnds = $state(['', '', '']);
 	let editing = $state(false);
+	let savingDetails = $state(false);
+	let savingClinic = $state(false);
+	let savingHome = $state(false);
+
+	let removeDialogOpen = $state(false);
+	let removeDescription = $state('');
+	let pendingRemoveForm = $state<HTMLFormElement | null>(null);
+	let confirmedRemoveForm: HTMLFormElement | null = null;
+
+	function confirmRemoveRange(
+		event: SubmitEvent & { currentTarget: HTMLFormElement },
+		label: string
+	) {
+		if (confirmedRemoveForm === event.currentTarget) {
+			confirmedRemoveForm = null;
+			return;
+		}
+		event.preventDefault();
+		pendingRemoveForm = event.currentTarget;
+		removeDescription = `Remove ${label}? Patients will no longer be able to book during this time range.`;
+		removeDialogOpen = true;
+	}
+
+	function executeRemoveRange() {
+		const target = pendingRemoveForm;
+		removeDialogOpen = false;
+		pendingRemoveForm = null;
+		if (!target) return;
+		confirmedRemoveForm = target;
+		target.requestSubmit();
+	}
 
 	$effect(() => {
 		if (form?.details) editing = true;
@@ -75,12 +110,12 @@
 <header class="flex items-start justify-between gap-3 px-4 pt-6 lg:px-0">
 	<div class="min-w-0">
 		<p class="kicker">Clinician</p>
-		<h1 class="display text-2xl font-bold">{data.doctor.name}</h1>
-		<p class="text-sm text-[#64748B]">{data.doctor.credentials} · {data.doctor.specialty}</p>
+		<h1 class="display text-2xl font-bold text-ink">{data.doctor.name}</h1>
+		<p class="text-sm text-muted">{data.doctor.credentials} · {data.doctor.specialty}</p>
 	</div>
 	<form method="POST" action="/logout" onsubmit={() => void pwa.clearOfflineData()}>
-		<button class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700" type="submit">
-			<span class="material-symbols-outlined text-[16px]">logout</span>
+		<button class="btn-sm-line shrink-0" type="submit">
+			<Icon name="logout" class="text-[16px]" />
 			Sign out
 		</button>
 	</form>
@@ -89,53 +124,64 @@
 <div class="flex flex-col gap-2 px-4 pt-4 sm:flex-row sm:flex-wrap sm:items-center lg:px-0">
 	<InviteColleague name={data.doctor.name} />
 	<a class="btn-line" href="/demo?from=/doctor/profile">
-		<span class="material-symbols-outlined text-lg">play_circle</span>
+		<Icon name="play_circle" class="text-lg" />
 		Feature walkthrough
 	</a>
 </div>
 
 {#if form?.message}
-	<p class="mx-4 mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 lg:mx-0">{form.message}</p>
+	<p class="mx-4 mt-4 rounded-xl border border-danger-border bg-danger-soft px-4 py-3 text-sm text-danger-fg lg:mx-0" role="alert">{form.message}</p>
 {/if}
 
 <section class="grid gap-4 px-4 py-4 lg:grid-cols-2 lg:px-0">
 	<OfflineStatusCard scheme="doctor" />
 	<article class="card space-y-2 text-sm lg:col-span-2">
-		<p><span class="text-[#64748B]">Practice</span><br />{data.doctor.practice}</p>
-		<p><span class="text-[#64748B]">Location</span><br />{data.doctor.location}</p>
-		<p><span class="text-[#64748B]">Concierge line</span><br />{data.doctor.phone || '—'}</p>
+		<p><span class="text-muted">Practice</span><br />{data.doctor.practice}</p>
+		<p><span class="text-muted">Location</span><br />{data.doctor.location}</p>
+		<p><span class="text-muted">Concierge line</span><br />{data.doctor.phone || '—'}</p>
 		{#if !editing}
 			<button class="btn mt-3" type="button" onclick={() => (editing = true)}>Edit details</button>
 		{:else}
-			<form class="mt-3 grid gap-3 border-t border-[#E2E8F0] pt-3" method="POST" action="?/save">
+			<form
+				class="mt-3 grid gap-3 border-t border-line pt-3"
+				method="POST"
+				action="?/save"
+				use:enhance={() => {
+					savingDetails = true;
+					return async ({ update }) => {
+						savingDetails = false;
+						await update();
+					};
+				}}
+			>
 				<div class="grid gap-3 sm:grid-cols-2">
-					<label class="block font-semibold" for="profile-name">
+					<label class="block font-semibold text-ink" for="profile-name">
 						Name
 						<input class="field mt-1" id="profile-name" name="name" required value={form?.name ?? data.doctor.name} />
 					</label>
-					<label class="block font-semibold" for="profile-credentials">
+					<label class="block font-semibold text-ink" for="profile-credentials">
 						Credentials
 						<input class="field mt-1" id="profile-credentials" name="credentials" required value={form?.credentials ?? data.doctor.credentials} />
 					</label>
 				</div>
-				<label class="block font-semibold" for="profile-specialty">
+				<label class="block font-semibold text-ink" for="profile-specialty">
 					Specialty
 					<input class="field mt-1" id="profile-specialty" name="specialty" required value={form?.specialty ?? data.doctor.specialty} />
 				</label>
-				<label class="block font-semibold" for="profile-practice">
+				<label class="block font-semibold text-ink" for="profile-practice">
 					Practice
 					<input class="field mt-1" id="profile-practice" name="practice" required value={form?.practice ?? data.doctor.practice} />
 				</label>
-				<label class="block font-semibold" for="profile-location">
+				<label class="block font-semibold text-ink" for="profile-location">
 					Location
 					<input class="field mt-1" id="profile-location" name="location" required value={form?.location ?? data.doctor.location} />
 				</label>
-				<label class="block font-semibold" for="profile-phone">
+				<label class="block font-semibold text-ink" for="profile-phone">
 					Phone number
 					<input class="field mt-1" id="profile-phone" name="phone" type="tel" autocomplete="tel" value={form?.phone ?? data.doctor.phone ?? ''} />
 				</label>
 				<div class="flex flex-col gap-3 sm:flex-row">
-					<button class="btn" type="submit">Save details</button>
+					<button class="btn" type="submit" disabled={savingDetails}>{savingDetails ? 'Saving…' : 'Save details'}</button>
 					<button class="btn-line" type="button" onclick={() => (editing = false)}>Cancel</button>
 				</div>
 			</form>
@@ -143,122 +189,166 @@
 	</article>
 
 	{#if hoursFailed}
-		<p class="text-sm text-[#64748B] lg:col-span-2">The hours could not be loaded.</p>
+		<div class="card flex flex-wrap items-center justify-between gap-3 text-sm text-muted lg:col-span-2" role="alert">
+			<p>The hours could not be loaded.</p>
+			<button class="btn-sm-line" type="button" onclick={() => void invalidateAll()}>Try again</button>
+		</div>
 	{:else if !hours}
 		<div class="lg:col-span-2"><Skeleton count={2} /></div>
 	{:else}
-	<article class="card">
-		<p class="kicker">Clinic consultation hours</p>
-		<p class="mt-1 text-sm text-[#64748B]">Patients book office visits inside these hours. A day can have one, two, or three separate ranges, such as 8:00–12:00, 2:00–5:00, and 8:00–9:00. Each visit is 30 minutes.</p>
-		<ul class="mt-3 space-y-2 text-sm">
-			{#each clinicDays as day}
-				<li class="rounded-xl bg-[#F8FAFC] px-3 py-2">
-					<p class="font-semibold">{WEEKDAYS[day.weekday]}</p>
-					<ul class="mt-1 space-y-1">
-						{#each day.rows as row}
-							<li class="flex items-center justify-between gap-3">
-								<span>{formatClock(row.start_time)} to {formatClock(row.end_time)}</span>
-								<form method="POST" action="?/remove">
-									<input type="hidden" name="id" value={row.id} />
-									<button class="btn-sm-danger" type="submit">Remove</button>
-								</form>
-							</li>
-						{/each}
-					</ul>
-				</li>
-			{:else}
-				<li class="text-[#64748B]">No clinic hours yet.</li>
-			{/each}
-		</ul>
-		<form class="mt-4 grid gap-3" method="POST" action="?/add">
-			<input type="hidden" name="kind" value="clinic" />
-			<label class="block text-sm font-semibold" for="clinic-day">
-				Day
-				<Select class="mt-1" id="clinic-day" name="weekday" bind:value={clinicDay} options={WEEKDAYS.map((day, index) => ({ value: index, label: day }))} />
-			</label>
-			{#each [0, 1, 2] as index}
-				{#if index < clinicShown}
-					<fieldset class="grid grid-cols-2 gap-2">
-						<legend class="col-span-2 text-sm font-semibold">Range {index + 1}</legend>
-						<label class="block text-sm font-semibold" for="clinic-start-{index}">
-							From
-							<input class="field mt-1" id="clinic-start-{index}" name="start" type="time" required bind:value={clinicStarts[index]} />
-						</label>
-						<label class="block text-sm font-semibold" for="clinic-end-{index}">
-							To
-							<input class="field mt-1" id="clinic-end-{index}" name="end" type="time" required bind:value={clinicEnds[index]} />
-						</label>
-					</fieldset>
-				{/if}
-			{/each}
-			<div class="flex flex-wrap gap-3 text-sm font-semibold">
-				{#if clinicShown < 3}
-					<button class="btn-sm" type="button" onclick={() => (clinicShown += 1)}>Add another range</button>
-				{/if}
-				{#if clinicShown > 1}
-					<button class="btn-sm-line" type="button" onclick={() => (clinicShown -= 1)}>Remove last range</button>
-				{/if}
-			</div>
-			<p class="text-xs text-[#64748B]">Saving replaces the ranges already stored for this day.</p>
-			<button class="btn btn-block" type="submit">Save clinic hours</button>
-		</form>
-	</article>
+		<article class="card">
+			<p class="kicker">Clinic consultation hours</p>
+			<p class="mt-1 text-sm text-muted">Patients book office visits inside these hours. A day can have one, two, or three separate ranges, such as 8:00–12:00, 2:00–5:00, and 8:00–9:00. Each visit is 30 minutes.</p>
+			<ul class="mt-3 space-y-2 text-sm">
+				{#each clinicDays as day (day.weekday)}
+					<li class="rounded-xl border border-line bg-surface-subtle px-3 py-2">
+						<p class="font-semibold text-ink">{WEEKDAYS[day.weekday]}</p>
+						<ul class="mt-1 space-y-1.5">
+							{#each day.rows as row (row.id)}
+								<li class="flex items-center justify-between gap-3">
+									<span class="nums text-ink-secondary">{formatClock(row.start_time)} to {formatClock(row.end_time)}</span>
+									<form
+										method="POST"
+										action="?/remove"
+										onsubmit={(event) => confirmRemoveRange(event, `${WEEKDAYS[day.weekday]} clinic hours (${formatClock(row.start_time)} to ${formatClock(row.end_time)})`)}
+									>
+										<input type="hidden" name="id" value={row.id} />
+										<button class="btn-sm-danger" type="submit">Remove</button>
+									</form>
+								</li>
+							{/each}
+						</ul>
+					</li>
+				{:else}
+					<li class="text-muted">No clinic hours yet.</li>
+				{/each}
+			</ul>
+			<form
+				class="mt-4 grid gap-3"
+				method="POST"
+				action="?/add"
+				use:enhance={() => {
+					savingClinic = true;
+					return async ({ update }) => {
+						savingClinic = false;
+						await update();
+					};
+				}}
+			>
+				<input type="hidden" name="kind" value="clinic" />
+				<label class="block text-sm font-semibold text-ink" for="clinic-day">
+					Day
+					<Select class="mt-1" id="clinic-day" name="weekday" bind:value={clinicDay} options={WEEKDAYS.map((day, index) => ({ value: index, label: day }))} />
+				</label>
+				{#each [0, 1, 2] as index (index)}
+					{#if index < clinicShown}
+						<fieldset class="grid grid-cols-2 gap-2">
+							<legend class="col-span-2 text-sm font-semibold text-ink">Range {index + 1}</legend>
+							<label class="block text-sm font-semibold text-ink" for="clinic-start-{index}">
+								From
+								<input class="field mt-1" id="clinic-start-{index}" name="start" type="time" required bind:value={clinicStarts[index]} />
+							</label>
+							<label class="block text-sm font-semibold text-ink" for="clinic-end-{index}">
+								To
+								<input class="field mt-1" id="clinic-end-{index}" name="end" type="time" required bind:value={clinicEnds[index]} />
+							</label>
+						</fieldset>
+					{/if}
+				{/each}
+				<div class="flex flex-wrap gap-3 text-sm font-semibold">
+					{#if clinicShown < 3}
+						<button class="btn-sm" type="button" onclick={() => (clinicShown += 1)}>Add another range</button>
+					{/if}
+					{#if clinicShown > 1}
+						<button class="btn-sm-line" type="button" onclick={() => (clinicShown -= 1)}>Remove last range</button>
+					{/if}
+				</div>
+				<p class="text-xs text-muted">Saving replaces the ranges already stored for this day.</p>
+				<button class="btn btn-block" type="submit" disabled={savingClinic}>{savingClinic ? 'Saving…' : 'Save clinic hours'}</button>
+			</form>
+		</article>
 
-	<article class="card">
-		<p class="kicker">At-home visitation</p>
-		<p class="mt-1 text-sm text-[#64748B]">A day can have one, two, or three separate ranges for home visits.</p>
-		<ul class="mt-3 space-y-2 text-sm">
-			{#each homeDays as day}
-				<li class="rounded-xl bg-[#F8FAFC] px-3 py-2">
-					<p class="font-semibold">{WEEKDAYS[day.weekday]}</p>
-					<ul class="mt-1 space-y-1">
-						{#each day.rows as row}
-							<li class="flex items-center justify-between gap-3">
-								<span>{formatClock(row.start_time)} to {formatClock(row.end_time)}</span>
-								<form method="POST" action="?/remove">
-									<input type="hidden" name="id" value={row.id} />
-									<button class="btn-sm-danger" type="submit">Remove</button>
-								</form>
-							</li>
-						{/each}
-					</ul>
-				</li>
-			{:else}
-				<li class="text-[#64748B]">No at-home days yet.</li>
-			{/each}
-		</ul>
-		<form class="mt-4 grid gap-3" method="POST" action="?/add">
-			<input type="hidden" name="kind" value="home" />
-			<label class="block text-sm font-semibold" for="home-day">
-				Day
-				<Select class="mt-1" id="home-day" name="weekday" bind:value={homeDay} options={WEEKDAYS.map((day, index) => ({ value: index, label: day }))} />
-			</label>
-			{#each [0, 1, 2] as index}
-				{#if index < homeShown}
-					<fieldset class="grid grid-cols-2 gap-2">
-						<legend class="col-span-2 text-sm font-semibold">Range {index + 1}</legend>
-						<label class="block text-sm font-semibold" for="home-start-{index}">
-							From
-							<input class="field mt-1" id="home-start-{index}" name="start" type="time" required bind:value={homeStarts[index]} />
-						</label>
-						<label class="block text-sm font-semibold" for="home-end-{index}">
-							To
-							<input class="field mt-1" id="home-end-{index}" name="end" type="time" required bind:value={homeEnds[index]} />
-						</label>
-					</fieldset>
-				{/if}
-			{/each}
-			<div class="flex flex-wrap gap-3 text-sm font-semibold">
-				{#if homeShown < 3}
-					<button class="btn-sm" type="button" onclick={() => (homeShown += 1)}>Add another range</button>
-				{/if}
-				{#if homeShown > 1}
-					<button class="btn-sm-line" type="button" onclick={() => (homeShown -= 1)}>Remove last range</button>
-				{/if}
-			</div>
-			<p class="text-xs text-[#64748B]">Saving replaces the ranges already stored for this day.</p>
-			<button class="btn btn-block" type="submit">Save visitation hours</button>
-		</form>
-	</article>
+		<article class="card">
+			<p class="kicker">At-home visitation</p>
+			<p class="mt-1 text-sm text-muted">A day can have one, two, or three separate ranges for home visits.</p>
+			<ul class="mt-3 space-y-2 text-sm">
+				{#each homeDays as day (day.weekday)}
+					<li class="rounded-xl border border-line bg-surface-subtle px-3 py-2">
+						<p class="font-semibold text-ink">{WEEKDAYS[day.weekday]}</p>
+						<ul class="mt-1 space-y-1.5">
+							{#each day.rows as row (row.id)}
+								<li class="flex items-center justify-between gap-3">
+									<span class="nums text-ink-secondary">{formatClock(row.start_time)} to {formatClock(row.end_time)}</span>
+									<form
+										method="POST"
+										action="?/remove"
+										onsubmit={(event) => confirmRemoveRange(event, `${WEEKDAYS[day.weekday]} at-home hours (${formatClock(row.start_time)} to ${formatClock(row.end_time)})`)}
+									>
+										<input type="hidden" name="id" value={row.id} />
+										<button class="btn-sm-danger" type="submit">Remove</button>
+									</form>
+								</li>
+							{/each}
+						</ul>
+					</li>
+				{:else}
+					<li class="text-muted">No at-home days yet.</li>
+				{/each}
+			</ul>
+			<form
+				class="mt-4 grid gap-3"
+				method="POST"
+				action="?/add"
+				use:enhance={() => {
+					savingHome = true;
+					return async ({ update }) => {
+						savingHome = false;
+						await update();
+					};
+				}}
+			>
+				<input type="hidden" name="kind" value="home" />
+				<label class="block text-sm font-semibold text-ink" for="home-day">
+					Day
+					<Select class="mt-1" id="home-day" name="weekday" bind:value={homeDay} options={WEEKDAYS.map((day, index) => ({ value: index, label: day }))} />
+				</label>
+				{#each [0, 1, 2] as index (index)}
+					{#if index < homeShown}
+						<fieldset class="grid grid-cols-2 gap-2">
+							<legend class="col-span-2 text-sm font-semibold text-ink">Range {index + 1}</legend>
+							<label class="block text-sm font-semibold text-ink" for="home-start-{index}">
+								From
+								<input class="field mt-1" id="home-start-{index}" name="start" type="time" required bind:value={homeStarts[index]} />
+							</label>
+							<label class="block text-sm font-semibold text-ink" for="home-end-{index}">
+								To
+								<input class="field mt-1" id="home-end-{index}" name="end" type="time" required bind:value={homeEnds[index]} />
+							</label>
+						</fieldset>
+					{/if}
+				{/each}
+				<div class="flex flex-wrap gap-3 text-sm font-semibold">
+					{#if homeShown < 3}
+						<button class="btn-sm" type="button" onclick={() => (homeShown += 1)}>Add another range</button>
+					{/if}
+					{#if homeShown > 1}
+						<button class="btn-sm-line" type="button" onclick={() => (homeShown -= 1)}>Remove last range</button>
+					{/if}
+				</div>
+				<p class="text-xs text-muted">Saving replaces the ranges already stored for this day.</p>
+				<button class="btn btn-block" type="submit" disabled={savingHome}>{savingHome ? 'Saving…' : 'Save visitation hours'}</button>
+			</form>
+		</article>
 	{/if}
 </section>
+
+<ConfirmDialog
+	bind:open={removeDialogOpen}
+	title="Remove scheduled hours?"
+	description={removeDescription}
+	confirmLabel="Remove hours"
+	cancelLabel="Keep hours"
+	tone="danger"
+	onconfirm={executeRemoveRange}
+	oncancel={() => (pendingRemoveForm = null)}
+/>

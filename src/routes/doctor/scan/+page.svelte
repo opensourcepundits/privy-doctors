@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { onMount, tick } from 'svelte';
 	import jsQR from 'jsqr';
+	import Icon from '#lib/components/Icon.svelte';
 	import type { PageProps } from './$types';
 
 	let { form }: PageProps = $props();
@@ -10,6 +12,7 @@
 	let scanning = $state(false);
 	let shown = $state(false);
 	let opening = $state(false);
+	let submittingCode = $state(false);
 	let cameraError = $state('');
 	let payload = $state('');
 	let stream: MediaStream | null = null;
@@ -158,20 +161,20 @@
 
 <header class="px-4 pt-6 lg:px-0">
 	<p class="kicker">Record access</p>
-	<h1 class="display text-2xl font-bold lg:text-3xl">Scan a patient code</h1>
-	<p class="mt-1 max-w-2xl text-sm text-[#64748B]">Point the camera at the QR code on the patient's profile. The chart opens as soon as the code is read. An access code works when the camera cannot.</p>
+	<h1 class="display text-2xl font-bold text-ink lg:text-3xl">Scan a patient code</h1>
+	<p class="mt-1 max-w-2xl text-sm text-muted">Point the camera at the QR code on the patient's profile. The chart opens as soon as the code is read. An access code works when the camera cannot.</p>
 </header>
 
 <section class="mx-4 max-w-xl py-4 lg:mx-0">
 	{#if form?.message}
-		<p class="mb-3 text-sm text-red-600">{form.message}</p>
+		<p class="mb-3 rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger-fg" role="alert">{form.message}</p>
 	{/if}
 	{#if cameraError}
-		<p class="mb-3 text-sm text-[#64748B]">{cameraError}</p>
+		<p class="mb-3 rounded-lg border border-warning-border bg-warning-soft px-3 py-2 text-sm text-warning-fg" role="alert">{cameraError}</p>
 	{/if}
 
-	<div bind:this={stage} class="scan-stage" class:scan-idle={!shown}>
-		<video bind:this={video} class="aspect-[3/4] w-full rounded-2xl bg-black object-cover sm:aspect-video" autoplay muted playsinline></video>
+	<div bind:this={stage} class={['scan-stage', !shown && 'scan-idle']}>
+		<video bind:this={video} class="aspect-[3/4] w-full rounded-2xl bg-ink object-cover sm:aspect-video" autoplay muted playsinline></video>
 		{#if scanning}
 			<div class="scan-shade" aria-hidden="true"></div>
 			<p class="scan-status">Hold the code in the frame</p>
@@ -179,22 +182,33 @@
 	</div>
 
 	{#if opening}
-		<p class="mt-3 text-sm font-semibold text-brand">Opening the record…</p>
+		<p class="mt-3 text-sm font-semibold text-brand" role="status">Opening the record…</p>
 	{:else if scanning}
 		<button class="btn-line mt-3" type="button" onclick={stopCamera}>Stop camera</button>
 	{:else}
 		<button class="btn" type="button" onclick={openCamera}>
-			<span class="material-symbols-outlined text-lg">qr_code_scanner</span>
+			<Icon name="qr_code_scanner" class="text-lg" />
 			Start scanning
 		</button>
 	{/if}
 
-	<form class="card mt-4 space-y-3" method="POST" action="?/code">
-		<label class="block text-sm font-semibold" for="access-code">
+	<form
+		class="card mt-4 space-y-3"
+		method="POST"
+		action="?/code"
+		use:enhance={() => {
+			submittingCode = true;
+			return async ({ update }) => {
+				submittingCode = false;
+				await update();
+			};
+		}}
+	>
+		<label class="block text-sm font-semibold text-ink" for="access-code">
 			Access code
 			<input class="field mt-1 text-center font-mono text-lg tracking-widest uppercase" id="access-code" name="code" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX" />
 		</label>
-		<button class="btn" type="submit">Open the record</button>
+		<button class="btn" type="submit" disabled={submittingCode}>{submittingCode ? 'Opening…' : 'Open the record'}</button>
 	</form>
 
 	<form bind:this={formEl} method="POST" action="?/scan">
@@ -220,9 +234,9 @@
 	.scan-shade {
 		position: absolute;
 		inset: 14%;
-		border: 2px solid white;
+		border: 2px solid var(--color-surface);
 		border-radius: 1rem;
-		box-shadow: 0 0 0 999px rgba(15, 23, 42, 0.35);
+		box-shadow: 0 0 0 999px rgb(15 31 38 / 0.35);
 	}
 
 	.scan-status {
@@ -231,9 +245,9 @@
 		bottom: 0.75rem;
 		left: 0.75rem;
 		border-radius: 999px;
-		background: rgba(15, 23, 42, 0.72);
+		background: rgb(15 31 38 / 0.78);
 		padding: 0.4rem 0.75rem;
-		color: white;
+		color: var(--color-surface);
 		font-size: 0.8rem;
 		font-weight: 650;
 		text-align: center;

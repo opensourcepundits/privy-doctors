@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import Icon from '#lib/components/Icon.svelte';
 	import Mention from '#lib/components/Mention.svelte';
 	import MonitoringChartStack from '#lib/components/MonitoringChartStack.svelte';
 	import MonitoringPlanBuilder from '#lib/components/MonitoringPlanBuilder.svelte';
@@ -45,13 +46,13 @@
 </script>
 
 <header class="px-4 pt-5 lg:px-0">
-	<a class="inline-flex items-center gap-1 text-sm font-semibold text-brand" href="/doctor/patients/{data.patient.pid}?tab=tasks">
-		<span class="material-symbols-outlined text-base">arrow_back</span> Back to tasks
+	<a class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand pointer-coarse:min-h-11" href="/doctor/patients/{data.patient.pid}?tab=tasks">
+		<Icon name="arrow_back" class="text-base" /> Back to tasks
 	</a>
 	<div class="mt-2 flex flex-wrap items-end justify-between gap-3">
 		<div>
 			<p class="kicker">Clinical monitoring · {data.patient.pid}</p>
-			<h1 class="display text-2xl font-bold">{data.patient.first_name} {data.patient.last_name}</h1>
+			<h1 class="display text-2xl font-bold text-ink">{data.patient.first_name} {data.patient.last_name}</h1>
 			<p class="mt-0.5 text-sm text-muted">
 				Compare tracking data across ordered and shared self-tracking plans.
 			</p>
@@ -64,7 +65,7 @@
 				else openLinkFor();
 			}}
 		>
-			<span class="material-symbols-outlined text-[16px]">{linkOpen ? 'close' : 'link'}</span>
+			<Icon name={linkOpen ? 'close' : 'link'} class="text-[16px]" />
 			{linkOpen ? 'Close link form' : 'Link to consultation'}
 		</button>
 	</div>
@@ -72,7 +73,7 @@
 
 <section class="space-y-4 px-4 py-4 pb-8 lg:px-0">
 	{#if form && 'linked' in form && form.linked}
-		<p class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900" role="status">
+		<p class="rounded-lg border border-success-border bg-success-soft px-3 py-2 text-sm font-medium text-success-fg" role="status">
 			Linked to your completed consultation. It now appears on that visit record.
 		</p>
 	{/if}
@@ -81,19 +82,19 @@
 		<article class="card space-y-3">
 			<div>
 				<h2 class="display text-base font-semibold text-ink">Link self-reported task or medicine to a completed consultation</h2>
-				<p class="mt-0.5 text-xs text-[#64748B]">
+				<p class="mt-0.5 text-xs text-muted">
 					Attach a patient’s self-reported monitoring task or medicine/treatment to one of your finalized consultations.
 				</p>
 			</div>
 
 			{#if form && 'linkError' in form && form.linkError}
-				<p class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{form.linkError}</p>
+				<p class="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger-fg" role="alert">{form.linkError}</p>
 			{/if}
 
 			{#if !data.completedConsults.length}
-				<p class="text-sm text-[#64748B]">You do not have any completed consultations on file for this patient yet.</p>
+				<p class="text-sm text-muted">You do not have any completed consultations on file for this patient yet.</p>
 			{:else if !linkOptions.length}
-				<p class="text-sm text-[#64748B]">This patient has no unlinked self-reported monitoring tasks or medicines available to link.</p>
+				<p class="text-sm text-muted">This patient has no unlinked self-reported monitoring tasks or medicines available to link.</p>
 			{:else}
 				<form
 					class="space-y-3"
@@ -111,7 +112,7 @@
 						};
 					}}
 				>
-					<label class="block text-sm font-semibold" for="link-target">
+					<label class="block text-sm font-semibold text-ink" for="link-target">
 						Self-reported task or medicine
 						<Select
 							class="mt-1"
@@ -124,7 +125,7 @@
 						/>
 					</label>
 
-					<label class="block text-sm font-semibold" for="link-consult">
+					<label class="block text-sm font-semibold text-ink" for="link-consult">
 						Your completed consultation
 						<Select
 							class="mt-1"
@@ -139,7 +140,7 @@
 
 					<div class="flex flex-wrap gap-2">
 						<button class="btn-sm" type="submit" disabled={linking || !chosenTarget || !chosenConsultId}>
-							<span class="material-symbols-outlined text-[16px]">link</span>
+							<Icon name="link" class="text-[16px]" />
 							{linking ? 'Linking…' : 'Link to consultation'}
 						</button>
 						<button class="btn-sm-line" type="button" onclick={() => (linkOpen = false)}>Cancel</button>
@@ -155,7 +156,7 @@
 				{@const count = data.entries.filter((entry) => entry.plan_id === plan.id).length}
 				<article class="card space-y-2 {editingPlanId === plan.id ? 'sm:col-span-2 lg:col-span-3' : ''}">
 					<div class="flex items-start justify-between gap-2">
-						<p class="text-xs font-semibold text-[#64748B]">
+						<p class="text-xs font-semibold text-muted">
 							{#if plan.source === 'ordered'}
 								Ordered plan
 							{:else if plan.consultation_id != null}
@@ -171,7 +172,7 @@
 									type="button"
 									onclick={() => openLinkFor(`plan:${plan.id}`)}
 								>
-									<span class="material-symbols-outlined text-[14px]">link</span>
+									<Icon name="link" class="text-[14px]" />
 									Link
 								</button>
 							{/if}
@@ -180,15 +181,18 @@
 								type="button"
 								onclick={() => (editingPlanId = editingPlanId === plan.id ? null : plan.id)}
 							>
-								<span class="material-symbols-outlined text-[14px]">{editingPlanId === plan.id ? 'close' : 'edit'}</span>
+								<Icon name={editingPlanId === plan.id ? 'close' : 'edit'} class="text-[14px]" />
 								{editingPlanId === plan.id ? 'Close' : 'Edit'}
 							</button>
 							<span
-								class="rounded-full border px-2 py-0.5 text-[10px] font-semibold {plan.status === 'completed'
-									? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-									: plan.status === 'paused'
-										? 'border-slate-200 bg-slate-100 text-slate-700'
-										: 'border-brand-tint bg-brand-soft text-brand'}"
+								class={[
+									'rounded-full border px-2 py-0.5 text-[10px] font-semibold',
+									plan.status === 'completed'
+										? 'border-success-border bg-success-soft text-success-fg'
+										: plan.status === 'paused'
+											? 'border-line bg-surface-muted text-ink-secondary'
+											: 'border-brand-tint bg-brand-soft text-brand'
+								]}
 							>
 								{plan.status}
 							</span>
@@ -234,7 +238,7 @@
 			<p>No monitoring plans are on file for this patient yet.</p>
 			{#if linkOptions.length && data.completedConsults.length}
 				<button class="btn-sm" type="button" onclick={() => openLinkFor()}>
-					<span class="material-symbols-outlined text-[16px]">link</span>
+					<Icon name="link" class="text-[16px]" />
 					Link self-reported medicine to a consultation
 				</button>
 			{/if}

@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import AccessRequests from '#lib/components/AccessRequests.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import Timeline from '#lib/components/Timeline.svelte';
 	import { ageLabel } from '#lib/format';
 	import { historyEvents, type HistorySlice } from '#lib/history';
@@ -9,6 +10,8 @@
 
 	let { data, form }: PageProps = $props();
 	let treatmentOngoing = $state(false);
+	let addingTreatment = $state(false);
+	let addingScan = $state(false);
 	const view = $derived(page.url.searchParams.get('view') ?? 'all');
 	const views = [
 		['all', 'All history'],
@@ -50,9 +53,12 @@
 </script>
 
 <header class="px-4 pt-6 lg:px-0">
-	<a class="text-sm font-semibold text-brand" href="/patient/circle">My circle</a>
-	<h1 class="display mt-2 text-2xl font-bold lg:text-3xl">{data.access.name}</h1>
-	<p class="mt-1 text-sm text-[#64748B]">
+	<a class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand hover:underline pointer-coarse:min-h-11" href="/patient/circle">
+		<Icon name="arrow_back" class="text-[18px]" />
+		My circle
+	</a>
+	<h1 class="display mt-1 text-2xl font-bold text-ink lg:text-3xl">{data.access.name}</h1>
+	<p class="nums mt-1 text-sm text-muted">
 		{[
 			data.owner?.dob ? ageLabel(data.owner.dob, 'yrs') : '',
 			data.access.pid,
@@ -62,7 +68,7 @@
 			.join(' · ')}
 	</p>
 	{#if data.access.view_chart && data.owner && !data.owner.shredded}
-		<p class="mt-2 max-w-3xl text-sm text-[#64748B]">
+		<p class="mt-2 max-w-3xl text-sm text-muted">
 			Conditions: {data.owner.conditions.join(' · ') || 'None filed'}. Allergies: {data.owner.allergies.join(' · ') || 'None filed'}.{#if data.owner.blood_type} Blood type {data.owner.blood_type}.{/if}
 		</p>
 	{/if}
@@ -70,7 +76,9 @@
 
 <section class="space-y-4 px-4 py-4 lg:px-0">
 	{#if form?.message}
-		<p class="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{form.message}</p>
+		<p class="rounded-lg border border-danger-border bg-danger-soft px-4 py-3 text-sm text-danger-fg" role="alert">
+			{form.message}
+		</p>
 	{/if}
 
 	{#if data.access.accept_access}
@@ -79,22 +87,28 @@
 				<AccessRequests requests={data.requests} />
 			</div>
 		{:else}
-			<p class="text-sm text-[#64748B]">No doctor requests are waiting.</p>
+			<p class="text-sm text-muted">No doctor requests are waiting.</p>
 		{/if}
 	{/if}
 
 	{#if data.access.view_chart}
 		{#if data.owner?.shredded}
-			<p class="rounded-xl bg-[#0F172A] px-3 py-2 text-sm text-white">
+			<p class="rounded-lg bg-ink px-4 py-3 text-sm text-surface">
 				This medical record was deleted. Clinical notes, results, and files can no longer be opened.
 			</p>
 		{:else}
 			<div class="space-y-4">
-				<h2 class="display text-lg font-semibold">Health and medical history</h2>
+				<h2 class="display text-lg font-semibold text-ink">Health and medical history</h2>
 				<nav class="flex gap-2 overflow-x-auto pb-1" aria-label="History filters">
 					{#each views as [id, label] (id)}
 						<a
-							class="shrink-0 rounded-full px-3 py-2 text-sm font-semibold {view === id ? 'bg-brand text-white' : 'bg-white text-[#64748B]'}"
+							class={[
+								'inline-flex min-h-9 shrink-0 items-center rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+								view === id
+									? 'border-brand bg-brand text-surface'
+									: 'border-line bg-surface text-muted hover:border-brand hover:text-ink'
+							]}
+							aria-current={view === id ? 'page' : undefined}
 							href="?view={id}"
 						>
 							{label}
@@ -107,40 +121,95 @@
 	{/if}
 
 	{#if data.access.add_records}
-		<form class="card space-y-2" method="POST" action="?/treatment" use:enhance>
-			<p class="font-semibold">Add a treatment</p>
-			<p class="text-xs text-[#64748B]">It is tagged as added by you. {data.access.name} can remove it later.</p>
-			<input class="field" name="title" required maxlength="120" placeholder="Treatment" />
-			<label class="block text-sm font-semibold">
-				Started
-				<input class="field mt-1" name="occurred_on" type="date" required max={data.today} value={data.today} />
+		<form
+			class="card space-y-3"
+			method="POST"
+			action="?/treatment"
+			use:enhance={() => {
+				addingTreatment = true;
+				return async ({ update }) => {
+					try {
+						await update();
+					} finally {
+						addingTreatment = false;
+					}
+				};
+			}}
+		>
+			<div>
+				<h3 class="display text-base font-semibold text-ink">Add a treatment</h3>
+				<p class="mt-0.5 text-xs text-muted">It is tagged as added by you. {data.access.name} can remove it later.</p>
+			</div>
+			<label class="block text-sm font-semibold text-ink" for="circle-treatment-title">
+				Treatment
+				<input id="circle-treatment-title" class="field mt-1" name="title" required maxlength="120" placeholder="Treatment" />
 			</label>
-			<label class="flex items-center gap-2 text-sm font-semibold">
+			<label class="block text-sm font-semibold text-ink" for="circle-treatment-started">
+				Started
+				<input id="circle-treatment-started" class="field mt-1" name="occurred_on" type="date" required max={data.today} value={data.today} />
+			</label>
+			<label class="flex min-h-9 items-center gap-2 text-sm font-semibold text-ink pointer-coarse:min-h-11">
 				<input type="checkbox" name="ongoing" value="yes" bind:checked={treatmentOngoing} />
 				It is still going on
 			</label>
 			{#if !treatmentOngoing}
-				<label class="block text-sm font-semibold">
+				<label class="block text-sm font-semibold text-ink" for="circle-treatment-ended">
 					Ended
-					<input class="field mt-1" name="ended_on" type="date" required max={data.today} />
+					<input id="circle-treatment-ended" class="field mt-1" name="ended_on" type="date" required max={data.today} />
 				</label>
 			{/if}
-			<label class="block text-sm font-semibold">
-				Notes
-				<textarea class="field mt-1" name="detail" maxlength="1000" placeholder="Anything a clinician should know"></textarea>
+			<label class="block text-sm font-semibold text-ink" for="circle-treatment-notes">
+				Notes <span class="font-normal text-muted">(optional)</span>
+				<textarea id="circle-treatment-notes" class="field mt-1" name="detail" maxlength="1000" placeholder="Anything a clinician should know"></textarea>
 			</label>
-			<button class="btn" type="submit">Add treatment</button>
+			<button class="btn" type="submit" disabled={addingTreatment}>
+				{addingTreatment ? 'Adding treatment…' : 'Add treatment'}
+			</button>
 		</form>
-		<form class="card space-y-2" method="POST" action="?/scan" enctype="multipart/form-data" use:enhance>
-			<p class="font-semibold">Add a scan</p>
-			<input class="field" name="title" required maxlength="120" placeholder="Scan name" />
-			<input class="field" name="performed_on" type="date" required max={data.today} value={data.today} />
-			<input name="file" type="file" required accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,.pdf" />
-			<button class="btn" type="submit">Add scan</button>
+
+		<form
+			class="card space-y-3"
+			method="POST"
+			action="?/scan"
+			enctype="multipart/form-data"
+			use:enhance={() => {
+				addingScan = true;
+				return async ({ update }) => {
+					try {
+						await update();
+					} finally {
+						addingScan = false;
+					}
+				};
+			}}
+		>
+			<h3 class="display text-base font-semibold text-ink">Add a scan</h3>
+			<label class="block text-sm font-semibold text-ink" for="circle-scan-title">
+				Scan name
+				<input id="circle-scan-title" class="field mt-1" name="title" required maxlength="120" placeholder="Scan name" />
+			</label>
+			<label class="block text-sm font-semibold text-ink" for="circle-scan-date">
+				Date performed
+				<input id="circle-scan-date" class="field mt-1" name="performed_on" type="date" required max={data.today} value={data.today} />
+			</label>
+			<label class="block text-sm font-semibold text-ink" for="circle-scan-file">
+				Scan file (image or PDF)
+				<input
+					id="circle-scan-file"
+					class="mt-1 block w-full text-sm text-ink-secondary file:mr-3 file:rounded-md file:border file:border-field-border file:bg-surface file:px-3 file:py-2 file:text-xs file:font-semibold file:text-ink hover:file:border-brand"
+					name="file"
+					type="file"
+					required
+					accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,.pdf"
+				/>
+			</label>
+			<button class="btn" type="submit" disabled={addingScan}>
+				{addingScan ? 'Adding scan…' : 'Add scan'}
+			</button>
 		</form>
 	{/if}
 
 	{#if !data.access.view_chart && !data.access.accept_access && !data.access.add_records}
-		<p class="text-sm text-[#64748B]">No permissions are turned on for this chart.</p>
+		<p class="text-sm text-muted">No permissions are turned on for this chart.</p>
 	{/if}
 </section>

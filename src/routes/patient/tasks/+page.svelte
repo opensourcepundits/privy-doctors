@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
+	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import BookingActions from '#lib/components/BookingActions.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import Mention from '#lib/components/Mention.svelte';
 	import MonitoringPlanBuilder from '#lib/components/MonitoringPlanBuilder.svelte';
 	import TaskChecklist from '#lib/components/TaskChecklist.svelte';
@@ -22,8 +24,8 @@
 <header class="flex flex-col gap-3 px-4 pt-5 lg:flex-row lg:items-end lg:justify-between lg:px-0">
 	<div>
 		<p class="kicker">From your consultations &amp; care routines</p>
-		<h1 class="display text-2xl font-bold">To do</h1>
-		<p class="mt-1 max-w-2xl text-sm text-[#64748B]">
+		<h1 class="display text-2xl font-bold text-ink">To do</h1>
+		<p class="mt-1 max-w-2xl text-sm text-muted">
 			Upcoming visits, diagnostic tests, vaccinations, and daily tracking plans live here. Log check-ins by situation and open My tracking to review progress.
 		</p>
 	</div>
@@ -34,12 +36,12 @@
 				type="button"
 				onclick={() => (builderOverride = !builderOpen)}
 			>
-				<span class="material-symbols-outlined text-[16px]">{builderOpen ? 'close' : 'add_task'}</span>
+				<Icon name={builderOpen ? 'close' : 'add_task'} class="text-[16px]" />
 				{builderOpen ? 'Close builder' : 'Add tracking plan'}
 			</button>
 		{/if}
 		<a class="btn-sm-line" href="/patient/monitoring">
-			<span class="material-symbols-outlined text-[16px]">stacked_line_chart</span>
+			<Icon name="stacked_line_chart" class="text-[16px]" />
 			View data
 		</a>
 	</div>
@@ -60,29 +62,34 @@
 {/if}
 
 <section id="visits" class="px-4 pt-4 lg:px-0">
-	<h2 class="display text-lg font-semibold">Upcoming consultations</h2>
+	<h2 class="display text-lg font-semibold text-ink">Upcoming consultations</h2>
 	{#await data.visits}
 		<div class="pt-3"><Skeleton count={2} /></div>
 	{:then visits}
 		{#if form?.message && !('monitoringBuilder' in form)}
-			<p class="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{form.message}</p>
+			<p class="mt-3 rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger-fg" role="alert">
+				{form.message}
+			</p>
 		{/if}
 		<div class="mt-3 grid gap-3 lg:grid-cols-2">
 			{#each visits as visit (visit.id)}
 				<article class="card">
 					<p class="kicker">{dayRelation(visit.starts_at)} · {visit.title}</p>
-					<p class="mt-1 font-semibold">{formatLongDate(visit.starts_at)} · {formatTime(visit.starts_at)}</p>
-					<p class="text-sm">{visit.duration_min} min · <Mention text={visit.doctor_name} />{#if visit.credentials}, {visit.credentials}{/if}</p>
-					{#if visit.location}<p class="text-sm text-[#64748B]">{visit.location}</p>{/if}
-					{#if visit.reason}<p class="mt-1 text-sm">{visit.reason}</p>{/if}
+					<p class="mt-1 font-semibold text-ink">{formatLongDate(visit.starts_at)} · {formatTime(visit.starts_at)}</p>
+					<p class="text-sm text-ink-secondary">{visit.duration_min} min · <Mention text={visit.doctor_name} />{#if visit.credentials}, {visit.credentials}{/if}</p>
+					{#if visit.location}<p class="text-sm text-muted">{visit.location}</p>{/if}
+					{#if visit.reason}<p class="mt-1 text-sm text-ink-secondary">{visit.reason}</p>{/if}
 					<BookingActions id={visit.id} status={visit.status} note={visit.response_note} slots={visit.slots} mode="patient" />
 				</article>
 			{:else}
-				<p class="text-sm text-[#64748B]">No upcoming consultations.</p>
+				<p class="text-sm text-muted">No upcoming consultations.</p>
 			{/each}
 		</div>
 	{:catch}
-		<p class="pt-3 text-sm text-[#64748B]">Visits could not be loaded.</p>
+		<article class="card mt-3 flex flex-wrap items-center justify-between gap-3">
+			<p class="text-sm text-muted">Visits could not be loaded.</p>
+			<button class="btn-sm-line" type="button" onclick={() => void invalidateAll()}>Try again</button>
+		</article>
 	{/await}
 </section>
 
@@ -90,7 +97,7 @@
 	<div class="px-4 py-4 lg:px-0"><Skeleton count={3} /></div>
 {:then [tasks, monitoring]}
 	{@const done = tasks.filter((task) => (task.order_kind === 'vaccine' || task.order_kind === 'monitoring' ? task.status === 'received' : Boolean(task.stored_name))).length}
-	<p class="px-4 pt-4 text-sm font-semibold lg:px-0">{done} of {tasks.length} complete</p>
+	<p class="nums px-4 pt-4 text-sm font-semibold text-ink lg:px-0">{done} of {tasks.length} complete</p>
 	<section class="px-4 py-4 lg:px-0">
 		<TaskChecklist
 			{tasks}
@@ -107,5 +114,10 @@
 		/>
 	</section>
 {:catch}
-	<p class="px-4 py-4 text-sm text-[#64748B] lg:px-0">The checklist could not be loaded.</p>
+	<div class="px-4 py-4 lg:px-0">
+		<article class="card flex flex-wrap items-center justify-between gap-3">
+			<p class="text-sm text-muted">The checklist could not be loaded.</p>
+			<button class="btn-sm-line" type="button" onclick={() => void invalidateAll()}>Try again</button>
+		</article>
+	</div>
 {/await}

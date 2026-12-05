@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import ConsultTimer from '#lib/components/ConsultTimer.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import MonitoringPlanBuilder from '#lib/components/MonitoringPlanBuilder.svelte';
 	import PrescriptionPhotoField from '#lib/components/PrescriptionPhotoField.svelte';
 	import DoseMarks from '#lib/components/DoseMarks.svelte';
@@ -14,17 +16,79 @@
 	let { data, form }: PageProps = $props();
 	let open = $state<'medication' | 'referral' | 'test' | 'give' | 'order' | 'monitoring' | null>(null);
 	let sentFrom = $state('');
+	let busyKey = $state('');
+
+	let confirmOpen = $state(false);
+	let confirmTitle = $state('');
+	let confirmDescription = $state('');
+	let confirmLabel = $state('Remove');
+	let confirmCancelLabel = $state('Cancel');
+	let pendingConfirmForm = $state<HTMLFormElement | null>(null);
+	let confirmedForm: HTMLFormElement | null = null;
+
+	function requestFormConfirm(
+		formEl: HTMLFormElement,
+		options: { title: string; description: string; confirmLabel?: string; cancelLabel?: string }
+	) {
+		pendingConfirmForm = formEl;
+		confirmTitle = options.title;
+		confirmDescription = options.description;
+		confirmLabel = options.confirmLabel ?? 'Remove';
+		confirmCancelLabel = options.cancelLabel ?? 'Cancel';
+		confirmOpen = true;
+	}
+
+	function executeConfirmedForm() {
+		const target = pendingConfirmForm;
+		confirmOpen = false;
+		pendingConfirmForm = null;
+		if (!target) return;
+		confirmedForm = target;
+		target.requestSubmit();
+	}
+
+	function handleCancelSubmit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
+		if (confirmedForm === event.currentTarget) {
+			confirmedForm = null;
+			return;
+		}
+		event.preventDefault();
+		requestFormConfirm(event.currentTarget, {
+			title: 'Cancel consultation?',
+			description: `Cancel this consultation with ${data.patient.first_name} ${data.patient.last_name}? Notes and drafted orders from this session will be discarded.`,
+			confirmLabel: 'Cancel consultation',
+			cancelLabel: 'Keep session'
+		});
+	}
 
 	function saving(key: string, after?: () => void): SubmitFunction {
 		return () => {
 			sentFrom = key;
+			busyKey = key || 'remove';
 			return async ({ result, update }) => {
+				busyKey = '';
 				const failed = result.type === 'failure' || result.type === 'error' || (result.type === 'success' && Boolean(result.data?.message));
 				if (!failed) after?.();
 				await update({ reset: !failed });
 			};
 		};
 	}
+
+	function confirmingRemove(
+		options: { title: string; description: string; confirmLabel?: string },
+		key = ''
+	): SubmitFunction {
+		return (input) => {
+			if (confirmedForm !== input.formElement) {
+				input.cancel();
+				requestFormConfirm(input.formElement, options);
+				return;
+			}
+			confirmedForm = null;
+			return saving(key)(input);
+		};
+	}
+
 	let proofName = $state('');
 	let certOpen = $state(false);
 	let certReason = $state('');
@@ -187,6 +251,9 @@
 		billReady = true;
 		itemized = form.billMode === 'items';
 		billTotal = typeof form.billTotal === 'string' ? form.billTotal : '';
+		if ('consultTitle' in form && typeof form.consultTitle === 'string') {
+			consultTitle = form.consultTitle;
+		}
 		if (!Array.isArray(form.items)) return;
 		const next = form.items.flatMap((item) => {
 			if (!item || typeof item !== 'object') return [];
@@ -209,7 +276,28 @@
 	const tests = $derived(data.consult.orders.filter((order) => order.kind === 'test'));
 	const vaccines = $derived(data.consult.orders.filter((order) => order.kind === 'vaccine'));
 	const monitoringOrders = $derived(data.consult.orders.filter((order) => order.kind === 'monitoring'));
-	const ready = $derived(Number(meds.length > 0) + Number(referrals.length > 0) + Number(tests.length > 0) + Number(monitoringOrders.length > 0));
+
+	const sectionLinks = $derived([
+		{ id: 'section-rx', label: 'Rx', count: meds.length + data.photos.length },
+		{ id: 'section-referrals', label: 'Referrals', count: referrals.length },
+		{ id: 'section-diagnostics', label: 'Diagnostics', count: tests.length },
+		{ id: 'section-vaccines', label: 'Vaccines', count: vaccines.length },
+		{ id: 'section-monitoring', label: 'Monitoring', count: monitoringOrders.length },
+		{ id: 'section-billing', label: 'Bill & Cert', count: data.certificate ? 1 : 0 },
+		{ id: 'section-finalize', label: 'Finalize', count: 0 }
+	]);
+
+	const dispositionSummary = $derived.by(() => {
+		const parts: string[] = [];
+		if (meds.length) parts.push(`${meds.length} ${meds.length === 1 ? 'med' : 'meds'}`);
+		if (data.photos.length) parts.push(`${data.photos.length} Rx ${data.photos.length === 1 ? 'photo' : 'photos'}`);
+		if (referrals.length) parts.push(`${referrals.length} ${referrals.length === 1 ? 'referral' : 'referrals'}`);
+		if (tests.length) parts.push(`${tests.length} ${tests.length === 1 ? 'diagnostic' : 'diagnostics'}`);
+		if (vaccines.length) parts.push(`${vaccines.length} ${vaccines.length === 1 ? 'vaccine' : 'vaccines'}`);
+		if (monitoringOrders.length) parts.push(`${monitoringOrders.length} monitoring`);
+		if (data.certificate) parts.push('medical cert');
+		return parts.length ? parts.join(' · ') : 'No orders drafted yet';
+	});
 
 	function rememberCompletion() {
 		const body = new FormData();
@@ -218,47 +306,83 @@
 	}
 </script>
 
-<header class="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-canvas/95 px-4 py-3 backdrop-blur lg:bg-shell-desk/95 lg:px-0">
-	<div class="flex min-w-0 items-center gap-2">
-		<a class="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-white" href="/doctor/patients/{data.patient.pid}/consult" aria-label="Back to notes">
-			<span class="material-symbols-outlined">arrow_back</span>
-		</a>
-		<div>
-			<p class="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-emerald-600 uppercase">
-				<span class="h-2 w-2 rounded-full bg-emerald-500"></span>
-				In session
-			</p>
-			<h1 class="display text-base font-bold lg:text-xl">Orders and disposition</h1>
-			<p class="text-xs text-[#64748B]">{data.patient.first_name} {data.patient.last_name} · {data.patient.pid}</p>
+<header class="sticky top-14 z-20 space-y-2 border-b border-line bg-canvas px-4 py-3 lg:top-16 lg:bg-shell-desk lg:px-0">
+	<div class="flex flex-wrap items-center justify-between gap-3">
+		<div class="flex min-w-0 items-center gap-2">
+			<a
+				class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink hover:bg-surface pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+				href="/doctor/patients/{data.patient.pid}/consult"
+				aria-label="Back to notes"
+			>
+				<Icon name="arrow_back" />
+			</a>
+			<div class="min-w-0">
+				<p class="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-success-fg uppercase">
+					<span class="h-2 w-2 rounded-full bg-success" aria-hidden="true"></span>
+					In session
+				</p>
+				<h1 class="display truncate text-base font-bold text-ink lg:text-xl">Orders and disposition</h1>
+				<p class="truncate text-xs text-muted">{data.patient.first_name} {data.patient.last_name} · {data.patient.pid}</p>
+			</div>
+		</div>
+		<div class="flex items-center gap-2">
+			<form method="POST" action="/doctor/session?/cancel" onsubmit={handleCancelSubmit}>
+				<input type="hidden" name="id" value={data.consult.id} />
+				<input type="hidden" name="return" value="/doctor/patients/{data.patient.pid}" />
+				<button class="btn-sm-danger" type="submit">Cancel consultation</button>
+			</form>
+			<ConsultTimer startedAt={data.consult.started_at} />
 		</div>
 	</div>
-	<div class="flex items-center gap-2">
-		<form method="POST" action="/doctor/session?/cancel" onsubmit={(event) => { if (!confirm(`Cancel this consultation with ${data.patient.first_name} ${data.patient.last_name}? Notes from this session will be discarded.`)) event.preventDefault(); }}>
-			<input type="hidden" name="id" value={data.consult.id} />
-			<input type="hidden" name="return" value="/doctor/patients/{data.patient.pid}" />
-			<button class="btn-sm-danger" type="submit">Cancel consultation</button>
-		</form>
-		<ConsultTimer startedAt={data.consult.started_at} />
-	</div>
+
+	{#if data.patient.allergies.length}
+		<div class="flex items-center gap-2 rounded-lg border border-danger-border bg-danger-soft px-3 py-1.5 text-xs font-semibold text-danger-fg" role="status">
+			<Icon name="warning" class="shrink-0 text-[16px]" />
+			<p class="min-w-0 truncate sm:whitespace-normal">
+				Allergies: <span class="font-normal">{data.patient.allergies.join(', ')}</span>
+			</p>
+		</div>
+	{:else}
+		<p class="flex items-center gap-1.5 rounded-lg border border-line bg-surface-subtle px-3 py-1.5 text-xs font-medium text-ink-secondary">
+			<Icon name="verified_user" class="shrink-0 text-[15px] text-muted" />
+			No known allergies on file
+		</p>
+	{/if}
+
+	<nav class="flex gap-1.5 overflow-x-auto pb-0.5" aria-label="Jump to order section">
+		{#each sectionLinks as item (item.id)}
+			<a
+				class="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink-secondary transition-colors hover:border-brand hover:bg-brand-wash hover:text-brand pointer-coarse:min-h-11"
+				href="#{item.id}"
+			>
+				<span>{item.label}</span>
+				{#if item.count > 0}
+					<span class="nums rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] leading-none font-bold text-brand-strong">{item.count}</span>
+				{/if}
+			</a>
+		{/each}
+	</nav>
 </header>
 
 {#snippet problem(key: string)}
-	{#if form?.message && sentFrom === key}<p class="text-sm text-red-600">{form.message}</p>{/if}
+	{#if form?.message && sentFrom === key}
+		<p class="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger-fg" role="alert">{form.message}</p>
+	{/if}
 {/snippet}
 
-<section class="space-y-4 px-4 py-4 lg:px-0">
+<section class="space-y-5 px-4 py-4 lg:px-0">
 	{@render problem('')}
 
-	<section class="space-y-2">
+	<section id="section-rx" class="scroll-mt-52 space-y-2 lg:scroll-mt-56">
 		<div class="flex items-center justify-between gap-2">
-			<h2 class="display flex items-center gap-2 text-sm font-bold">
+			<h2 class="display flex items-center gap-2 text-sm font-bold text-ink">
 				<span class="grid h-7 w-7 place-items-center rounded-lg border border-brand-tint bg-brand-soft text-brand">
-					<span class="material-symbols-outlined text-[18px]">prescriptions</span>
+					<Icon name="prescriptions" class="text-[18px]" />
 				</span>
 				e-Prescription orders
 			</h2>
 			<button
-				class="inline-flex h-8 items-center gap-1 rounded-lg bg-brand px-2.5 text-xs font-semibold text-white"
+				class="btn-sm"
 				type="button"
 				onclick={() => {
 					if (open === 'medication' && editingId == null) {
@@ -269,40 +393,57 @@
 					open = 'medication';
 				}}
 			>
-				<span class="material-symbols-outlined text-base">add</span>
+				<Icon name="add" class="text-base" />
 				Add medication
 			</button>
 		</div>
-		<div class="card space-y-2">
+		<div class="card space-y-2.5">
 			{#each meds as order (order.id)}
-				<div class="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
+				<div class="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface-subtle p-2.5">
 					<div class="min-w-0">
-						<p class="text-sm font-bold">{order.title}</p>
+						<p class="text-sm font-bold text-ink">{order.title}</p>
 						{#if order.tags}
 							{@const marks = tagsFrom(order.tags)}
 							<div class="mt-1"><DoseMarks item={{ name: order.title, frequency: marks.frequency, schedule_detail: marks.meal }} /></div>
 						{/if}
-						{#if order.note}<p class="mt-1 text-xs text-[#334155]">{order.note}</p>{/if}
-						{#if order.completes_on}<p class="text-[11px] text-[#64748B]">Completes {formatDate(order.completes_on)}</p>{/if}
+						{#if order.note}<p class="mt-1 text-xs text-ink-secondary">{order.note}</p>{/if}
+						{#if order.completes_on}<p class="text-[11px] text-muted">Completes {formatDate(order.completes_on)}</p>{/if}
 					</div>
 					<div class="flex shrink-0 items-center gap-1">
-						<button class="grid h-8 w-8 place-items-center rounded-lg text-[#64748B] hover:bg-[#E2E8F0]" type="button" aria-label="Edit medication" onclick={() => editMedication(order)}>
-							<span class="material-symbols-outlined text-[18px]">edit</span>
+						<button
+							class="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-surface-muted hover:text-ink pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+							type="button"
+							aria-label="Edit {order.title}"
+							onclick={() => editMedication(order)}
+						>
+							<Icon name="edit" class="text-[18px]" />
 						</button>
-						<form method="POST" action="?/remove" use:enhance={saving('')}>
+						<form
+							method="POST"
+							action="?/remove"
+							use:enhance={confirmingRemove({
+								title: 'Remove medication?',
+								description: `Remove ${order.title} from this consultation’s prescription?`,
+								confirmLabel: 'Remove medication'
+							})}
+						>
 							<input type="hidden" name="id" value={order.id} />
-							<button class="grid h-8 w-8 place-items-center rounded-lg text-[#64748B] hover:bg-red-50 hover:text-red-600" type="submit" aria-label="Remove medication">
-								<span class="material-symbols-outlined text-[18px]">delete_outline</span>
+							<button
+								class="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-danger-soft hover:text-danger-fg pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+								type="submit"
+								aria-label="Remove {order.title}"
+							>
+								<Icon name="delete_outline" class="text-[18px]" />
 							</button>
 						</form>
 					</div>
 				</div>
 			{:else}
-				<p class="text-sm text-[#64748B]">No medications typed yet. Type them in, or upload a photo of the written prescription.</p>
+				<p class="text-sm text-muted">No medications typed yet. Type them in, or upload a photo of the written prescription.</p>
 			{/each}
 			{#if open === 'medication'}
 				<form
-					class="space-y-3 rounded-xl border border-dashed border-[#CBD5E1] p-3"
+					class="space-y-3 rounded-xl border border-dashed border-line-strong p-3"
 					method="POST"
 					action="?/medication"
 					use:enhance={saving('medication', () => {
@@ -313,10 +454,14 @@
 					{@render problem('medication')}
 					{#if editingId}<input type="hidden" name="id" value={editingId} />{/if}
 					<div class="relative">
+						<label class="block text-sm font-semibold text-ink" for="med-title">
+							Medication <span class="text-danger-fg" aria-hidden="true">*</span>
+						</label>
 						<input
-							class="field"
+							class="field mt-1"
+							id="med-title"
 							name="title"
-							placeholder="Medication"
+							placeholder="e.g. Amoxicillin 500 mg capsules"
 							required
 							autocomplete="off"
 							role="combobox"
@@ -340,30 +485,40 @@
 											onmousedown={(event) => event.preventDefault()}
 											onclick={() => chooseMedicine(med)}
 										>
-											<span class="block text-sm font-semibold">{med.name}</span>
-											{#if med.description}<span class="block text-xs text-[#64748B]">{med.description}</span>{/if}
+											<span class="block text-sm font-semibold text-ink">{med.name}</span>
+											{#if med.description}<span class="block text-xs text-muted">{med.description}</span>{/if}
 											{#if timesFor(med)}
 												<span class="block text-xs text-brand">Prescribed by you {timesFor(med) === 1 ? '1 time' : `${timesFor(med)} times`}</span>
 											{/if}
 										</button>
 									</li>
 								{:else}
-									<li class="px-3 py-2 text-sm text-[#64748B]">No saved medicine matches. This name will be added when you save.</li>
+									<li class="px-3 py-2 text-sm text-muted">No saved medicine matches. This name will be added when you save.</li>
 								{/each}
 							</ul>
 						{/if}
 					</div>
 					<fieldset>
-						<legend class="text-sm font-semibold">How often</legend>
-						<div class="mt-1 grid gap-1 sm:grid-cols-2">
+						<legend class="text-sm font-semibold text-ink">How often</legend>
+						<div class="mt-1.5 grid gap-1.5 sm:grid-cols-2">
+							<label class="flex min-h-8 cursor-pointer items-center gap-2 text-sm text-ink pointer-coarse:min-h-11">
+								<input
+									name="frequency"
+									type="radio"
+									value=""
+									checked={frequency === ''}
+									onchange={() => (frequency = '')}
+								/>
+								Custom / None
+							</label>
 							{#each frequencyTags as tag (tag)}
-								<label class="flex items-center gap-2 text-sm">
+								<label class="flex min-h-8 cursor-pointer items-center gap-2 text-sm text-ink pointer-coarse:min-h-11">
 									<input
 										name="frequency"
-										type="checkbox"
+										type="radio"
 										value={tag}
 										checked={frequency === tag}
-										onchange={(event) => (frequency = event.currentTarget.checked ? tag : '')}
+										onchange={() => (frequency = tag)}
 									/>
 									{tag}
 								</label>
@@ -371,18 +526,18 @@
 						</div>
 					</fieldset>
 					<fieldset>
-						<legend class="text-sm font-semibold">With meals</legend>
-						<div class="mt-1 grid gap-1 sm:grid-cols-2">
+						<legend class="text-sm font-semibold text-ink">With meals</legend>
+						<div class="mt-1.5 grid gap-1.5 sm:grid-cols-2">
 							{#each mealTags as tag (tag)}
-								<label class="flex items-center gap-2 text-sm">
+								<label class="flex min-h-8 cursor-pointer items-center gap-2 text-sm text-ink pointer-coarse:min-h-11">
 									<input
 										name="meal"
 										type="checkbox"
 										value={tag}
 										checked={meals.includes(tag)}
 										onchange={(event) => {
-											const picked = event.currentTarget.checked;
-											meals = picked ? [...meals, tag] : meals.filter((item) => item !== tag);
+											const pickedMeal = event.currentTarget.checked;
+											meals = pickedMeal ? [...meals, tag] : meals.filter((item) => item !== tag);
 										}}
 									/>
 									{tag}
@@ -390,11 +545,12 @@
 							{/each}
 						</div>
 					</fieldset>
-					<label class="block text-sm font-semibold">
+					<label class="block text-sm font-semibold text-ink" for="med-instruction">
 						Instruction
-						<span class="font-normal text-[#64748B]">optional</span>
+						<span class="font-normal text-muted">optional</span>
 						<input
 							class="field mt-1"
+							id="med-instruction"
 							name="note"
 							maxlength="300"
 							autocomplete="off"
@@ -402,39 +558,53 @@
 							placeholder="e.g. 1 tab 30 minutes before food, finish full course"
 						/>
 					</label>
-					<label class="block text-sm font-semibold">
+					<label class="block text-sm font-semibold text-ink" for="med-complete">
 						Completion date
-						<span class="font-normal text-[#64748B]">optional</span>
-						<input class="field mt-1" name="completes_on" type="date" bind:value={medicineCompletes} />
+						<span class="font-normal text-muted">optional</span>
+						<input class="field mt-1" id="med-complete" name="completes_on" type="date" bind:value={medicineCompletes} />
 					</label>
 					<div class="flex flex-wrap gap-2 [&>button]:w-auto">
-						<button class="btn" type="submit">Save medication</button>
+						<button class="btn" type="submit" disabled={busyKey === 'medication'}>
+							{busyKey === 'medication' ? 'Saving…' : 'Save medication'}
+						</button>
 						<button class="btn-line" type="button" onclick={() => { blankMedication(); open = null; }}>Cancel</button>
 					</div>
 				</form>
 			{/if}
-			<div class="space-y-2 border-t border-[#E2E8F0] pt-3">
-				<p class="text-sm font-semibold">Photograph of the written prescription</p>
-				<p class="text-xs text-[#64748B]">Upload a photo instead of typing each medicine.</p>
+			<div class="space-y-2 border-t border-line pt-3">
+				<p class="text-sm font-semibold text-ink">Photograph of the written prescription</p>
+				<p class="text-xs text-muted">Upload a photo instead of typing each medicine.</p>
 				{#each data.photos as photo (photo.id)}
-					<div class="flex items-start justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
+					<div class="flex items-start justify-between gap-2 rounded-xl border border-line bg-surface-subtle p-2.5">
 						<a href="/files/prescriptions/{photo.id}" target="_blank" rel="noreferrer">
-							<img class="max-h-48 rounded-lg border border-[#E2E8F0] bg-white object-contain" src="/files/prescriptions/{photo.id}" alt={photo.file_name} />
-							<span class="mt-1 block text-xs text-[#64748B]">{photo.file_name}</span>
+							<img class="max-h-48 rounded-lg border border-line bg-surface object-contain" src="/files/prescriptions/{photo.id}" alt={photo.file_name} />
+							<span class="mt-1 block text-xs text-muted">{photo.file_name}</span>
 						</a>
-						<form method="POST" action="?/removePhoto" use:enhance={saving('')}>
+						<form
+							method="POST"
+							action="?/removePhoto"
+							use:enhance={confirmingRemove({
+								title: 'Remove prescription photo?',
+								description: `Remove "${photo.file_name}" from this consultation?`,
+								confirmLabel: 'Remove photo'
+							})}
+						>
 							<input type="hidden" name="id" value={photo.id} />
-							<button class="grid h-8 w-8 place-items-center rounded-lg text-[#64748B] hover:bg-red-50 hover:text-red-600" type="submit" aria-label="Remove prescription photo">
-								<span class="material-symbols-outlined text-[18px]">delete_outline</span>
+							<button
+								class="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-danger-soft hover:text-danger-fg pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+								type="submit"
+								aria-label="Remove prescription photo {photo.file_name}"
+							>
+								<Icon name="delete_outline" class="text-[18px]" />
 							</button>
 						</form>
 					</div>
 				{/each}
 				<PrescriptionPhotoField onsend={() => (sentFrom = 'photo')} />
 			</div>
-			<label class="block text-sm font-semibold" for="rx-complete">
+			<label class="block text-sm font-semibold text-ink" for="rx-complete">
 				Prescription completion date
-				<span class="font-normal text-[#64748B]">optional</span>
+				<span class="font-normal text-muted">optional</span>
 				<input
 					class="field mt-1"
 					id="rx-complete"
@@ -449,48 +619,56 @@
 	</section>
 
 	<div class="grid items-start gap-4 lg:grid-cols-2">
-		<section class="space-y-2">
+		<section id="section-referrals" class="scroll-mt-52 space-y-2 lg:scroll-mt-56">
 			<div class="flex items-center justify-between gap-2">
-				<h2 class="display flex items-center gap-2 text-sm font-bold">
+				<h2 class="display flex items-center gap-2 text-sm font-bold text-ink">
 					<span class="grid h-7 w-7 place-items-center rounded-lg border border-brand-tint bg-brand-soft text-brand">
-						<span class="material-symbols-outlined text-[18px]">diversity_1</span>
+						<Icon name="diversity_1" class="text-[18px]" />
 					</span>
 					Referrals
 				</h2>
-				<button class="inline-flex h-8 items-center gap-1 rounded-lg bg-brand-tint px-2.5 text-xs font-semibold" type="button" onclick={() => (open = open === 'referral' ? null : 'referral')}>
-					<span class="material-symbols-outlined text-base">add</span>
-					Add
+				<button class="btn-sm-line" type="button" onclick={() => (open = open === 'referral' ? null : 'referral')}>
+					<Icon name={open === 'referral' ? 'close' : 'add'} class="text-base" />
+					{open === 'referral' ? 'Close' : 'Add'}
 				</button>
 			</div>
 			{#each referrals as order (order.id)}
 				<article class="card">
 					<div class="flex items-start justify-between gap-2">
-						<div>
-							<h3 class="text-sm font-bold"><Mention text={order.title} /></h3>
-							{#if order.detail}<p class="text-[11px] text-[#64748B]">{order.detail}</p>{/if}
+						<div class="min-w-0">
+							<h3 class="text-sm font-bold text-ink"><Mention text={order.title} /></h3>
+							{#if order.detail}<p class="text-[11px] text-muted">{order.detail}</p>{/if}
 						</div>
-						<form method="POST" action="?/remove" use:enhance={saving('')}>
+						<form
+							method="POST"
+							action="?/remove"
+							use:enhance={confirmingRemove({
+								title: 'Remove referral?',
+								description: `Remove the referral to ${order.title}?`,
+								confirmLabel: 'Remove referral'
+							})}
+						>
 							<input type="hidden" name="id" value={order.id} />
 							<button class="btn-sm-line" type="submit">Remove</button>
 						</form>
 					</div>
 					{#if order.note}
-						<p class="mt-2 rounded-xl border border-[#E2E8F0] bg-brand-wash p-2.5 text-[11px] text-[#0F172A] italic">“{order.note}”</p>
+						<p class="mt-2 rounded-xl border border-line bg-brand-wash p-2.5 text-xs text-ink italic">“{order.note}”</p>
 					{/if}
 				</article>
 			{:else}
-				<p class="text-sm text-[#64748B]">No referrals yet.</p>
+				<p class="text-sm text-muted">No referrals yet.</p>
 			{/each}
 			{#if open === 'referral'}
 				<form
-					class="card space-y-2"
+					class="card space-y-2.5"
 					method="POST"
 					action="?/referral"
 					use:enhance={saving('referral', closeReferral)}
 				>
 					{@render problem('referral')}
-					<label class="block text-sm font-semibold" for="specialist-search">
-						Specialist
+					<label class="block text-sm font-semibold text-ink" for="specialist-search">
+						Specialist <span class="text-danger-fg" aria-hidden="true">*</span>
 						<input
 							class="field mt-1"
 							id="specialist-search"
@@ -503,66 +681,72 @@
 						/>
 					</label>
 					{#if !chosen}
-						<ul class="overflow-hidden rounded-xl border border-[#E2E8F0]">
+						<ul class="overflow-hidden rounded-xl border border-line">
 							{#each specialistMatches as doctor (doctor.id)}
-								<li class="border-t border-[#E2E8F0] first:border-t-0">
+								<li class="border-t border-line first:border-t-0">
 									<button
-										class="block w-full px-3 py-2 text-left hover:bg-brand-wash"
+										class="block min-h-11 w-full px-3 py-2 text-left hover:bg-brand-wash"
 										type="button"
 										onclick={() => {
 											picked = doctor.id;
 											specialist = doctor.name;
 										}}
 									>
-										<span class="block text-sm font-semibold">{doctor.name}</span>
-										<span class="block text-xs text-[#64748B]">{doctor.credentials} · {doctor.specialty} · {doctor.practice}</span>
+										<span class="block text-sm font-semibold text-ink">{doctor.name}</span>
+										<span class="block text-xs text-muted">{doctor.credentials} · {doctor.specialty} · {doctor.practice}</span>
 									</button>
 								</li>
 							{:else}
-								<li class="px-3 py-2 text-sm text-[#64748B]">No clinician matches that search.</li>
+								<li class="px-3 py-2 text-sm text-muted">No clinician matches that search.</li>
 							{/each}
 						</ul>
 					{:else}
 						<div class="rounded-xl border border-brand-tint bg-brand-wash px-3 py-2">
-							<p class="text-sm font-semibold">{chosen.name}</p>
-							<p class="text-xs text-[#64748B]">{chosen.specialty} · {chosen.location}</p>
+							<p class="text-sm font-semibold text-ink">{chosen.name}</p>
+							<p class="text-xs text-muted">{chosen.specialty} · {chosen.location}</p>
 							{#if !chosen.has_login}
-								<p class="mt-1 text-xs text-[#64748B]">No clinic login is on file, so this referral is saved on the order and no alert is sent.</p>
+								<p class="mt-1 text-xs text-muted">No clinic login is on file, so this referral is saved on the order and no alert is sent.</p>
 							{/if}
-							<button class="btn-sm mt-1" type="button" onclick={() => (picked = null)}>Choose someone else</button>
+							<button class="btn-sm mt-1.5" type="button" onclick={() => (picked = null)}>Choose someone else</button>
 						</div>
 					{/if}
 					<input type="hidden" name="doctor_id" value={picked ?? ''} />
-					<input class="field" name="note" placeholder="Referral note" />
+					<label class="block text-sm font-semibold text-ink" for="referral-note">
+						Referral note
+						<span class="font-normal text-muted">optional</span>
+						<input class="field mt-1" id="referral-note" name="note" placeholder="Reason for referral or clinical summary" />
+					</label>
 					<div class="grid grid-cols-2 gap-2">
-						<button class="btn" type="submit">Save referral</button>
+						<button class="btn" type="submit" disabled={busyKey === 'referral'}>
+							{busyKey === 'referral' ? 'Saving…' : 'Save referral'}
+						</button>
 						<button class="btn-line" type="button" onclick={closeReferral}>Cancel</button>
 					</div>
 				</form>
 			{/if}
 		</section>
 
-		<section class="space-y-2">
+		<section id="section-diagnostics" class="scroll-mt-52 space-y-2 lg:scroll-mt-56">
 			<div class="flex items-center justify-between gap-2">
-				<h2 class="display flex items-center gap-2 text-sm font-bold">
+				<h2 class="display flex items-center gap-2 text-sm font-bold text-ink">
 					<span class="grid h-7 w-7 place-items-center rounded-lg border border-brand-tint bg-brand-soft text-brand">
-						<span class="material-symbols-outlined text-[18px]">query_stats</span>
+						<Icon name="query_stats" class="text-[18px]" />
 					</span>
 					Diagnostic tests
 				</h2>
-				<button class="inline-flex h-8 items-center gap-1 rounded-lg bg-brand px-2.5 text-xs font-semibold text-white" type="button" onclick={() => (open = open === 'test' ? null : 'test')}>
-					<span class="material-symbols-outlined text-base">add</span>
-					Order diagnostic
+				<button class="btn-sm" type="button" onclick={() => (open = open === 'test' ? null : 'test')}>
+					<Icon name={open === 'test' ? 'close' : 'add'} class="text-base" />
+					{open === 'test' ? 'Close' : 'Order diagnostic'}
 				</button>
 			</div>
-			<p class="text-xs text-[#64748B]">Each test is added to this patient’s checklist and stays linked to this consultation. They upload the result PDF there.</p>
+			<p class="text-xs text-muted">Each test is added to this patient’s checklist and stays linked to this consultation. They upload the result PDF there.</p>
 			<div class="card space-y-2">
 				{#each tests as order (order.id)}
 					{@const task = data.consult.tasks.find((item) => item.order_id === order.id)}
-					<div class="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
+					<div class="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface-subtle p-2.5">
 						<div class="min-w-0">
-							<p class="text-sm font-bold">{order.title}</p>
-							{#if order.uid}<p class="text-[11px] text-[#64748B]">Order {order.uid}{#if data.consult.uid} · Consultation {data.consult.uid}{/if}</p>{/if}
+							<p class="text-sm font-bold text-ink">{order.title}</p>
+							{#if order.uid}<p class="nums text-[11px] text-muted">Order {order.uid}{#if data.consult.uid} · Consultation {data.consult.uid}{/if}</p>{/if}
 							{#if priorityOf(order.detail)}
 								<span class="mt-1 inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold {priorityClass(order.detail)}">{priorityOf(order.detail)}</span>
 							{:else if order.detail}
@@ -571,22 +755,34 @@
 							{#if task?.stored_name}
 								<a class="btn-sm mt-1" href="/files/tasks/{task.id}">Result PDF received</a>
 							{:else if task}
-								<p class="text-[11px] text-[#64748B]">On the patient checklist</p>
+								<p class="text-[11px] text-muted">On the patient checklist</p>
 							{/if}
 						</div>
-						<form method="POST" action="?/remove" use:enhance={saving('')}>
+						<form
+							method="POST"
+							action="?/remove"
+							use:enhance={confirmingRemove({
+								title: 'Remove diagnostic test?',
+								description: `Remove ${order.title} from this consultation’s orders?`,
+								confirmLabel: 'Remove test'
+							})}
+						>
 							<input type="hidden" name="id" value={order.id} />
-							<button class="grid h-7 w-7 place-items-center rounded-lg text-[#64748B] hover:text-red-600" type="submit" aria-label="Remove test">
-								<span class="material-symbols-outlined text-base">close</span>
+							<button
+								class="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-danger-soft hover:text-danger-fg pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+								type="submit"
+								aria-label="Remove {order.title}"
+							>
+								<Icon name="close" class="text-base" />
 							</button>
 						</form>
 					</div>
 				{:else}
-					<p class="text-sm text-[#64748B]">No diagnostics ordered yet.</p>
+					<p class="text-sm text-muted">No diagnostics ordered yet.</p>
 				{/each}
 				{#if open === 'test'}
 					<form
-						class="space-y-2"
+						class="space-y-2.5"
 						method="POST"
 						action="?/test"
 						use:enhance={saving('test', () => {
@@ -596,9 +792,12 @@
 						})}
 					>
 						{@render problem('test')}
-						<input class="field" name="title" placeholder="Test" required />
+						<label class="block text-sm font-semibold text-ink" for="test-title">
+							Test name <span class="text-danger-fg" aria-hidden="true">*</span>
+							<input class="field mt-1" id="test-title" name="title" placeholder="e.g. Lipid panel, Chest X-ray" required />
+						</label>
 						<div class="relative">
-							<p class="text-sm font-semibold" id="test-priority-label">Priority</p>
+							<p class="text-sm font-semibold text-ink" id="test-priority-label">Priority</p>
 							<div class="picker mt-1">
 								<button
 									class="picker-trigger"
@@ -609,18 +808,17 @@
 									onclick={() => (priorityOpen = !priorityOpen)}
 								>
 									<span class="picker-label flex items-center gap-2">
-										<span class="h-2.5 w-2.5 shrink-0 rounded-full {prioritySwatch(testPriority)}"></span>
+										<span class="h-2.5 w-2.5 shrink-0 rounded-full {prioritySwatch(testPriority)}" aria-hidden="true"></span>
 										{testPriority}
 									</span>
-									<span class="material-symbols-outlined picker-chevron" aria-hidden="true">{priorityOpen ? 'expand_less' : 'expand_more'}</span>
+									<Icon name={priorityOpen ? 'expand_less' : 'expand_more'} class="picker-chevron" />
 								</button>
 								{#if priorityOpen}
 									<ul class="picker-menu" role="listbox">
 										{#each priorities as priority (priority)}
 											<li>
 												<button
-													class="picker-option"
-													class:is-current={testPriority === priority}
+													class={['picker-option', testPriority === priority && 'is-current']}
 													type="button"
 													role="option"
 													aria-selected={testPriority === priority}
@@ -629,7 +827,7 @@
 														priorityOpen = false;
 													}}
 												>
-													<span class="mr-2 inline-block h-2.5 w-2.5 rounded-full {prioritySwatch(priority)}"></span>{priority}
+													<span class="mr-2 inline-block h-2.5 w-2.5 rounded-full {prioritySwatch(priority)}" aria-hidden="true"></span>{priority}
 												</button>
 											</li>
 										{/each}
@@ -638,75 +836,105 @@
 							</div>
 							<input type="hidden" name="detail" value={testPriority} />
 						</div>
-						<button class="btn" type="submit">Save diagnostic</button>
+						<button class="btn" type="submit" disabled={busyKey === 'test'}>
+							{busyKey === 'test' ? 'Saving…' : 'Save diagnostic'}
+						</button>
 					</form>
 				{/if}
 			</div>
 		</section>
 	</div>
 
-	<section class="space-y-2">
-		<h2 class="display flex items-center gap-2 text-sm font-bold">
+	<section id="section-vaccines" class="scroll-mt-52 space-y-2 lg:scroll-mt-56">
+		<h2 class="display flex items-center gap-2 text-sm font-bold text-ink">
 			<span class="grid h-7 w-7 place-items-center rounded-lg border border-brand-tint bg-brand-soft text-brand">
-				<span class="material-symbols-outlined text-[18px]">vaccines</span>
+				<Icon name="vaccines" class="text-[18px]" />
 			</span>
 			Vaccinations
 		</h2>
 		<div class="grid gap-2 sm:grid-cols-2">
 			<button
-				class="rounded-2xl border p-3 text-left {open === 'give' ? 'border-emerald-700 bg-emerald-600 text-white' : 'border-emerald-200 bg-emerald-50 text-emerald-950'}"
+				class={[
+					'rounded-2xl border p-3 text-left transition-colors',
+					open === 'give'
+						? 'border-success bg-success text-surface'
+						: 'border-success-border bg-success-soft text-success-fg hover:border-success'
+				]}
 				type="button"
+				aria-pressed={open === 'give'}
 				onclick={() => {
 					proofName = '';
 					open = open === 'give' ? null : 'give';
 				}}
 			>
-				<span class="material-symbols-outlined text-[22px]">vaccines</span>
+				<Icon name="vaccines" class="text-[22px]" />
 				<span class="mt-1 block text-sm font-bold">Record a dose given now</span>
-				<span class="mt-1 block text-xs {open === 'give' ? 'text-emerald-50' : 'text-emerald-800'}">The patient received it during this visit. It is written on the vaccination card today.</span>
+				<span class={['mt-1 block text-xs', open === 'give' ? 'text-surface/90' : 'text-success-fg']}>
+					The patient received it during this visit. It is written on the vaccination card today.
+				</span>
 			</button>
 			<button
-				class="rounded-2xl border p-3 text-left {open === 'order' ? 'border-amber-700 bg-amber-500 text-amber-950' : 'border-amber-200 bg-amber-50 text-amber-950'}"
+				class={[
+					'rounded-2xl border p-3 text-left transition-colors',
+					open === 'order'
+						? 'border-warning-fg bg-warning-fg text-surface'
+						: 'border-warning-border bg-warning-soft text-warning-fg hover:border-warning-fg'
+				]}
 				type="button"
+				aria-pressed={open === 'order'}
 				onclick={() => (open = open === 'order' ? null : 'order')}
 			>
-				<span class="material-symbols-outlined text-[22px]">assignment</span>
+				<Icon name="assignment" class="text-[22px]" />
 				<span class="mt-1 block text-sm font-bold">Order a dose for later</span>
-				<span class="mt-1 block text-xs {open === 'order' ? 'text-amber-900' : 'text-amber-800'}">The patient still needs this vaccination. It goes on their to-do list until they record it.</span>
+				<span class={['mt-1 block text-xs', open === 'order' ? 'text-surface/90' : 'text-warning-fg']}>
+					The patient still needs this vaccination. It goes on their to-do list until they record it.
+				</span>
 			</button>
 		</div>
 		<div class="card space-y-2">
 			{#each vaccines as order (order.id)}
 				{@const task = data.consult.tasks.find((item) => item.order_id === order.id)}
 				{@const shot = data.vaccines.find((item) => item.order_id === order.id)}
-				<div class="flex items-start justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
+				<div class="flex items-start justify-between gap-2 rounded-xl border border-line bg-surface-subtle p-2.5">
 					<div class="min-w-0">
-						<p class="text-sm font-bold">{order.title}</p>
-						{#if order.note}<p class="text-[11px] text-[#64748B]">{order.note}</p>{/if}
+						<p class="text-sm font-bold text-ink">{order.title}</p>
+						{#if order.note}<p class="text-[11px] text-muted">{order.note}</p>{/if}
 						{#if task && task.status !== 'received'}
-							<p class="mt-1 inline-block rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Ordered for later</p>
+							<p class="mt-1 inline-block rounded-full border border-warning-border bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning-fg">Ordered for later</p>
 						{:else}
-							<p class="mt-1 inline-block rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">Dose given in this visit</p>
+							<p class="mt-1 inline-block rounded-full border border-success-border bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success-fg">Dose given in this visit</p>
 						{/if}
 						{#if shot?.proof_name}
-							<a class="mt-2 block overflow-hidden rounded-lg border border-[#E2E8F0]" href="/files/vaccinations/{shot.id}" target="_blank" rel="noreferrer">
-								<img class="max-h-40 w-full bg-white object-contain" src="/files/vaccinations/{shot.id}" alt="Proof for {order.title}" />
+							<a class="mt-2 block overflow-hidden rounded-lg border border-line" href="/files/vaccinations/{shot.id}" target="_blank" rel="noreferrer">
+								<img class="max-h-40 w-full bg-surface object-contain" src="/files/vaccinations/{shot.id}" alt="Proof for {order.title}" />
 							</a>
 						{/if}
 					</div>
-					<form method="POST" action="?/remove" use:enhance={saving('')}>
+					<form
+						method="POST"
+						action="?/remove"
+						use:enhance={confirmingRemove({
+							title: 'Remove vaccination?',
+							description: `Remove ${order.title} from this consultation?`,
+							confirmLabel: 'Remove vaccination'
+						})}
+					>
 						<input type="hidden" name="id" value={order.id} />
-						<button class="grid h-7 w-7 place-items-center rounded-lg text-[#64748B] hover:text-red-600" type="submit" aria-label="Remove vaccination">
-							<span class="material-symbols-outlined text-base">close</span>
+						<button
+							class="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-danger-soft hover:text-danger-fg pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+							type="submit"
+							aria-label="Remove {order.title}"
+						>
+							<Icon name="close" class="text-base" />
 						</button>
 					</form>
 				</div>
 			{:else}
-				<p class="text-sm text-[#64748B]">No vaccinations given or ordered yet.</p>
+				<p class="text-sm text-muted">No vaccinations given or ordered yet.</p>
 			{/each}
 			{#if open === 'give'}
 				<form
-					class="space-y-2"
+					class="space-y-2.5"
 					method="POST"
 					action="?/give"
 					enctype="multipart/form-data"
@@ -716,88 +944,128 @@
 					})}
 				>
 					{@render problem('give')}
-					<input class="field" name="name" placeholder="Vaccination" required maxlength="120" />
-					<label class="block text-sm font-semibold" for="vax-given">
-						Date given
+					<label class="block text-sm font-semibold text-ink" for="vax-give-name">
+						Vaccination <span class="text-danger-fg" aria-hidden="true">*</span>
+						<input class="field mt-1" id="vax-give-name" name="name" placeholder="e.g. Influenza quadrivalent" required maxlength="120" />
+					</label>
+					<label class="block text-sm font-semibold text-ink" for="vax-given">
+						Date given <span class="text-danger-fg" aria-hidden="true">*</span>
 						<input class="field mt-1" id="vax-given" name="given_on" type="date" required max={data.today} value={data.today} />
 					</label>
-					<input class="field" name="site" placeholder="Site, such as left deltoid" maxlength="80" />
-					<input class="field" name="lot" placeholder="Lot, optional" maxlength="40" />
-					<input class="field" name="note" placeholder="Note, optional" maxlength="500" />
+					<label class="block text-sm font-semibold text-ink" for="vax-site">
+						Administration site
+						<span class="font-normal text-muted">optional</span>
+						<input class="field mt-1" id="vax-site" name="site" placeholder="e.g. Left deltoid" maxlength="80" />
+					</label>
+					<label class="block text-sm font-semibold text-ink" for="vax-lot">
+						Lot number
+						<span class="font-normal text-muted">optional</span>
+						<input class="field mt-1" id="vax-lot" name="lot" placeholder="Batch or lot code" maxlength="40" />
+					</label>
+					<label class="block text-sm font-semibold text-ink" for="vax-note">
+						Note
+						<span class="font-normal text-muted">optional</span>
+						<input class="field mt-1" id="vax-note" name="note" placeholder="Additional note" maxlength="500" />
+					</label>
 					<div>
-						<p class="text-sm font-semibold">
+						<p class="text-sm font-semibold text-ink">
 							Photo of the record
-							<span class="font-normal text-[#64748B]">optional</span>
+							<span class="font-normal text-muted">optional</span>
 						</p>
-						<label class="btn mt-1" for="vax-proof">Choose file</label>
-						<input
-							class="sr-only"
-							id="vax-proof"
-							name="proof"
-							type="file"
-							accept="image/jpeg,image/png,image/gif,image/webp"
-							onchange={(event) => (proofName = event.currentTarget.files?.[0]?.name ?? '')}
-						/>
-						{#if proofName}<p class="mt-1 text-xs text-[#64748B]">{proofName}</p>{/if}
+						<label class="btn mt-1 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2" for="vax-proof">
+							Choose file
+							<input
+								class="sr-only"
+								id="vax-proof"
+								name="proof"
+								type="file"
+								accept="image/jpeg,image/png,image/gif,image/webp"
+								onchange={(event) => (proofName = event.currentTarget.files?.[0]?.name ?? '')}
+							/>
+						</label>
+						{#if proofName}<p class="mt-1 text-xs text-muted">{proofName}</p>{/if}
 					</div>
-					<button class="btn" type="submit">Save dose on the vaccination card</button>
+					<button class="btn" type="submit" disabled={busyKey === 'give'}>
+						{busyKey === 'give' ? 'Saving…' : 'Save dose on the vaccination card'}
+					</button>
 				</form>
 			{/if}
 			{#if open === 'order'}
-				<form class="space-y-2" method="POST" action="?/orderVaccine" use:enhance={saving('order', () => (open = null))}>
+				<form class="space-y-2.5" method="POST" action="?/orderVaccine" use:enhance={saving('order', () => (open = null))}>
 					{@render problem('order')}
-					<input class="field" name="name" placeholder="Vaccination" required maxlength="120" />
-					<input class="field" name="note" placeholder="What the patient should know" maxlength="500" />
-					<button class="btn" type="submit">Put on the patient to-do list</button>
+					<label class="block text-sm font-semibold text-ink" for="vax-order-name">
+						Vaccination <span class="text-danger-fg" aria-hidden="true">*</span>
+						<input class="field mt-1" id="vax-order-name" name="name" placeholder="e.g. Tdap booster" required maxlength="120" />
+					</label>
+					<label class="block text-sm font-semibold text-ink" for="vax-order-note">
+						Patient instructions
+						<span class="font-normal text-muted">optional</span>
+						<input class="field mt-1" id="vax-order-note" name="note" placeholder="What the patient should know" maxlength="500" />
+					</label>
+					<button class="btn" type="submit" disabled={busyKey === 'order'}>
+						{busyKey === 'order' ? 'Saving…' : 'Put on the patient to-do list'}
+					</button>
 				</form>
 			{/if}
 		</div>
 	</section>
 
-	<section class="space-y-2">
+	<section id="section-monitoring" class="scroll-mt-52 space-y-2 lg:scroll-mt-56">
 		<div class="flex items-center justify-between gap-2">
-			<h2 class="display flex items-center gap-2 text-sm font-bold">
+			<h2 class="display flex items-center gap-2 text-sm font-bold text-ink">
 				<span class="grid h-7 w-7 place-items-center rounded-lg border border-brand-tint bg-brand-soft text-brand">
-					<span class="material-symbols-outlined text-[18px]">monitoring</span>
+					<Icon name="monitoring" class="text-[18px]" />
 				</span>
 				Monitoring &amp; tracking tasks
 			</h2>
 			<button
-				class="inline-flex h-8 items-center gap-1 rounded-lg bg-brand px-2.5 text-xs font-semibold text-white"
+				class="btn-sm"
 				type="button"
 				onclick={() => (open = open === 'monitoring' ? null : 'monitoring')}
 			>
-				<span class="material-symbols-outlined text-base">{open === 'monitoring' ? 'close' : 'add'}</span>
+				<Icon name={open === 'monitoring' ? 'close' : 'add'} class="text-base" />
 				{open === 'monitoring' ? 'Close' : 'Order monitoring plan'}
 			</button>
 		</div>
-		<p class="text-xs text-[#64748B]">
+		<p class="text-xs text-muted">
 			Assign a structured monitoring routine (e.g. blood pressure &amp; heart rate 3× daily, glucose, temperature, or symptom tracking). It appears on the patient’s to-do checklist with live stackable graphs.
 		</p>
 		<div class="card space-y-2">
 			{#each monitoringOrders as order (order.id)}
 				{@const plan = data.monitoringPlans.find((item) => item.order_id === order.id)}
-				<div class="flex items-start justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
+				<div class="flex items-start justify-between gap-2 rounded-xl border border-line bg-surface-subtle p-2.5">
 					<div class="min-w-0">
-						<p class="text-sm font-bold">{order.title}</p>
+						<p class="text-sm font-bold text-ink">{order.title}</p>
 						{#if order.uid}
-							<p class="text-[11px] text-[#64748B]">Order {order.uid}{#if data.consult.uid} · Consultation {data.consult.uid}{/if}</p>
+							<p class="nums text-[11px] text-muted">Order {order.uid}{#if data.consult.uid} · Consultation {data.consult.uid}{/if}</p>
 						{/if}
 						<p class="mt-0.5 text-xs font-medium text-brand">
 							{plan ? describeMonitoringPlan(plan.formula, plan.starts_on, plan.ends_on) : (order.detail ?? '')}
 						</p>
-						{#if order.note}<p class="mt-0.5 text-[11px] text-[#64748B]">{order.note}</p>{/if}
+						{#if order.note}<p class="mt-0.5 text-[11px] text-muted">{order.note}</p>{/if}
 						<p class="mt-1 inline-block rounded-full border border-brand-tint bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand">On the patient to-do list</p>
 					</div>
-					<form method="POST" action="?/remove" use:enhance={saving('')}>
+					<form
+						method="POST"
+						action="?/remove"
+						use:enhance={confirmingRemove({
+							title: 'Remove monitoring plan?',
+							description: `Remove ${order.title} from this consultation’s orders?`,
+							confirmLabel: 'Remove plan'
+						})}
+					>
 						<input type="hidden" name="id" value={order.id} />
-						<button class="grid h-7 w-7 place-items-center rounded-lg text-[#64748B] hover:text-red-600" type="submit" aria-label="Remove monitoring plan">
-							<span class="material-symbols-outlined text-base">close</span>
+						<button
+							class="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-danger-soft hover:text-danger-fg pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+							type="submit"
+							aria-label="Remove {order.title}"
+						>
+							<Icon name="close" class="text-base" />
 						</button>
 					</form>
 				</div>
 			{:else}
-				<p class="text-sm text-[#64748B]">No monitoring plans ordered yet.</p>
+				<p class="text-sm text-muted">No monitoring plans ordered yet.</p>
 			{/each}
 
 			{#if open === 'monitoring'}
@@ -814,144 +1082,168 @@
 		</div>
 	</section>
 
-	<article class="card space-y-3">
-		<div>
-			<h2 class="display text-sm font-bold">Bill</h2>
-			<p class="mt-1 text-xs text-[#64748B]">Enter the total for this consultation. List each charge only when the patient should see a breakdown.</p>
-		</div>
-		<input type="hidden" form="finalize" name="bill_mode" value={itemized ? 'items' : 'total'} />
-		<label class="flex items-center gap-2 text-sm font-semibold">
-			<input type="checkbox" bind:checked={itemized} />
-			List each charge
-		</label>
-		{#if itemized}
-			<div class="space-y-2">
-				{#each billLines as line, index (index)}
-					<div class="grid grid-cols-[minmax(0,1fr)_7.5rem_auto] items-end gap-2">
-						<label class="block text-sm font-semibold">
-							{#if index === 0}Charge <span class="text-red-600" aria-hidden="true">*</span>{/if}
-							<input class="field mt-1" form="finalize" name="item_description" required maxlength="120" aria-label="Charge" bind:value={line.description} placeholder="Consultation fee" />
-						</label>
-						<label class="block text-sm font-semibold">
-							{#if index === 0}Amount <span class="text-red-600" aria-hidden="true">*</span>{/if}
-							<input class="field mt-1" form="finalize" name="item_amount" type="number" inputmode="decimal" min="0" max="1000000" step="0.01" required aria-label="Amount" bind:value={line.amount} placeholder="0.00" />
-						</label>
-						<button
-							class="grid h-10 w-10 place-items-center rounded-lg text-[#64748B] hover:bg-red-50 hover:text-red-600"
-							type="button"
-							aria-label="Remove charge"
-							onclick={() => {
-								billLines = billLines.filter((_, item) => item !== index);
-								if (!billLines.length) billLines = [{ description: '', amount: '' }];
-							}}
-						>
-							<span class="material-symbols-outlined text-[18px]">close</span>
-						</button>
-					</div>
-				{/each}
-			</div>
-			<div class="flex items-center justify-between gap-3">
-				<button class="btn-sm" type="button" onclick={() => (billLines = [...billLines, { description: '', amount: '' }])}>Add a charge</button>
-				<p class="text-sm font-semibold">Total <span class="nums">{money(itemSum)}</span></p>
-			</div>
-		{:else}
-			<label class="block text-sm font-semibold" for="bill-total">
-				Total <span class="text-red-600" aria-hidden="true">*</span>
-				<input class="field mt-1" id="bill-total" form="finalize" name="bill_total" type="number" inputmode="decimal" min="0" max="1000000" step="0.01" required bind:value={billTotal} placeholder="0.00" />
-			</label>
-		{/if}
-	</article>
-
-	<article class="card space-y-3">
-		<div class="flex items-start justify-between gap-3">
+	<div id="section-billing" class="scroll-mt-52 space-y-4 lg:scroll-mt-56">
+		<article class="card space-y-3">
 			<div>
-				<h2 class="display flex items-center gap-2 text-sm font-bold">
-					<span class="grid h-7 w-7 place-items-center rounded-lg border border-brand-tint bg-brand-soft text-brand">
-						<span class="material-symbols-outlined text-[18px]">article</span>
-					</span>
-					Medical certificate
-				</h2>
-				<p class="mt-1 text-xs text-[#64748B]">Optional. Certify the reason, the rest or sick-leave period, and the date before you end this consultation.</p>
+				<h2 class="display text-sm font-bold text-ink">Bill</h2>
+				<p class="mt-1 text-xs text-muted">Enter the total for this consultation. List each charge only when the patient should see a breakdown.</p>
 			</div>
-			{#if !data.certificate || certOpen}
-				<button
-					class="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-brand px-2.5 text-xs font-semibold text-white"
-					type="button"
-					onclick={() => (certOpen = !certOpen)}
-				>
-					<span class="material-symbols-outlined text-base">{certOpen ? 'close' : 'add'}</span>
-					{certOpen ? 'Close' : 'Issue certificate'}
-				</button>
+			<input type="hidden" form="finalize" name="bill_mode" value={itemized ? 'items' : 'total'} />
+			<label class="flex min-h-8 cursor-pointer items-center gap-2 text-sm font-semibold text-ink pointer-coarse:min-h-11">
+				<input type="checkbox" bind:checked={itemized} />
+				List each charge
+			</label>
+			{#if itemized}
+				<div class="space-y-2">
+					{#each billLines as line, index (index)}
+						<div class="grid grid-cols-[minmax(0,1fr)_7.5rem_auto] items-end gap-2">
+							<label class="block text-sm font-semibold text-ink" for="bill-desc-{index}">
+								<span class={index === 0 ? '' : 'sr-only'}>Charge {index + 1} <span class="text-danger-fg" aria-hidden="true">*</span></span>
+								<input
+									class="field mt-1"
+									id="bill-desc-{index}"
+									form="finalize"
+									name="item_description"
+									required
+									maxlength="120"
+									bind:value={line.description}
+									placeholder="Consultation fee"
+								/>
+							</label>
+							<label class="block text-sm font-semibold text-ink" for="bill-amt-{index}">
+								<span class={index === 0 ? '' : 'sr-only'}>Amount {index + 1} <span class="text-danger-fg" aria-hidden="true">*</span></span>
+								<input
+									class="field mt-1"
+									id="bill-amt-{index}"
+									form="finalize"
+									name="item_amount"
+									type="number"
+									inputmode="decimal"
+									min="0"
+									max="1000000"
+									step="0.01"
+									required
+									bind:value={line.amount}
+									placeholder="0.00"
+								/>
+							</label>
+							<button
+								class="grid h-10 w-10 place-items-center rounded-lg text-muted hover:bg-danger-soft hover:text-danger-fg pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+								type="button"
+								aria-label="Remove charge {index + 1}"
+								onclick={() => {
+									billLines = billLines.filter((_, item) => item !== index);
+									if (!billLines.length) billLines = [{ description: '', amount: '' }];
+								}}
+							>
+								<Icon name="close" class="text-[18px]" />
+							</button>
+						</div>
+					{/each}
+				</div>
+				<div class="flex items-center justify-between gap-3">
+					<button class="btn-sm" type="button" onclick={() => (billLines = [...billLines, { description: '', amount: '' }])}>Add a charge</button>
+					<p class="text-sm font-semibold text-ink">Total <span class="nums">{money(itemSum)}</span></p>
+				</div>
+			{:else}
+				<label class="block text-sm font-semibold text-ink" for="bill-total">
+					Total <span class="text-danger-fg" aria-hidden="true">*</span>
+					<input class="field mt-1" id="bill-total" form="finalize" name="bill_total" type="number" inputmode="decimal" min="0" max="1000000" step="0.01" required bind:value={billTotal} placeholder="0.00" />
+				</label>
 			{/if}
-		</div>
-		{#if data.certificate && !certOpen}
-			<div class="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-				<p class="text-sm font-bold">Ready to issue</p>
-				<p class="mt-1 text-sm">{data.certificate.reason}</p>
-				<p class="mt-1 text-[11px] text-[#64748B]">
-					Certified rest {formatDate(data.certificate.restFrom)} – {formatDate(data.certificate.restUntil)}
-					{#if restDays(data.certificate.restFrom, data.certificate.restUntil)}
-						· {restDays(data.certificate.restFrom, data.certificate.restUntil)} days
-					{/if}
-				</p>
-				<p class="text-[11px] text-[#64748B]">Certificate date {formatDate(data.certificate.issuedOn)}</p>
-				<p class="mt-1 text-[11px] text-[#64748B]">It is filed on the chart when you finalize this consultation.</p>
-				<div class="mt-2 flex gap-2">
-					<button class="btn-sm" type="button" onclick={() => (certOpen = true)}>Edit</button>
-					<form
-						method="POST"
-						action="?/removeCertificate"
-						use:enhance={(input) => {
-							if (!confirm('Remove this medical certificate from the consultation?')) {
-								input.cancel();
-								return;
-							}
-							return saving('')(input);
-						}}
-					>
-						<button class="btn-sm-line" type="submit">Remove</button>
-					</form>
-				</div>
-			</div>
-		{/if}
-		{#if certOpen}
-			<form class="space-y-3" method="POST" action="?/certificate" use:enhance={saving('certificate', () => (certOpen = false))}>
-				{@render problem('certificate')}
-				<label class="block text-sm font-semibold" for="cert-reason">
-					Reason <span class="text-red-600" aria-hidden="true">*</span>
-					<textarea class="field mt-1" id="cert-reason" name="reason" rows="3" required maxlength="500" bind:value={certReason} placeholder="Unfit for work because of an acute illness"></textarea>
-				</label>
-				<div class="grid gap-3 sm:grid-cols-2">
-					<label class="block text-sm font-semibold" for="cert-from">
-						Rest starts <span class="text-red-600" aria-hidden="true">*</span>
-						<input class="field mt-1" id="cert-from" name="rest_from" type="date" required bind:value={certFrom} />
-					</label>
-					<label class="block text-sm font-semibold" for="cert-until">
-						Rest ends <span class="text-red-600" aria-hidden="true">*</span>
-						<input class="field mt-1" id="cert-until" name="rest_until" type="date" required bind:value={certUntil} />
-					</label>
-				</div>
-				{#if certifiedDays}
-					<p class="text-xs text-[#64748B]">{certifiedDays} {certifiedDays === 1 ? 'day' : 'days'} of certified rest, including both dates.</p>
-				{/if}
-				<label class="block text-sm font-semibold" for="cert-date">
-					Certificate date <span class="text-red-600" aria-hidden="true">*</span>
-					<input class="field mt-1" id="cert-date" name="issued_on" type="date" required bind:value={certDate} />
-				</label>
-				<button class="btn" type="submit">Save certificate</button>
-			</form>
-		{/if}
-	</article>
+		</article>
 
-	<div class="rounded-2xl border border-[#E2E8F0] bg-white p-4">
-		<div class="mb-3 flex items-center justify-between text-xs">
-			<span class="text-[#64748B]">Ready for final sign-off</span>
-			<span class="font-bold text-emerald-700">{ready} of 4 categories started</span>
+		<article class="card space-y-3">
+			<div class="flex items-start justify-between gap-3">
+				<div>
+					<h2 class="display flex items-center gap-2 text-sm font-bold text-ink">
+						<span class="grid h-7 w-7 place-items-center rounded-lg border border-brand-tint bg-brand-soft text-brand">
+							<Icon name="article" class="text-[18px]" />
+						</span>
+						Medical certificate
+					</h2>
+					<p class="mt-1 text-xs text-muted">Optional. Certify the reason, the rest or sick-leave period, and the date before you end this consultation.</p>
+				</div>
+				{#if !data.certificate || certOpen}
+					<button
+						class="btn-sm shrink-0"
+						type="button"
+						onclick={() => (certOpen = !certOpen)}
+					>
+						<Icon name={certOpen ? 'close' : 'add'} class="text-base" />
+						{certOpen ? 'Close' : 'Issue certificate'}
+					</button>
+				{/if}
+			</div>
+			{#if data.certificate && !certOpen}
+				<div class="rounded-xl border border-line bg-surface-subtle p-3">
+					<p class="text-sm font-bold text-ink">Ready to issue</p>
+					<p class="mt-1 text-sm text-ink">{data.certificate.reason}</p>
+					<p class="mt-1 text-[11px] text-muted">
+						Certified rest {formatDate(data.certificate.restFrom)} – {formatDate(data.certificate.restUntil)}
+						{#if restDays(data.certificate.restFrom, data.certificate.restUntil)}
+							· {restDays(data.certificate.restFrom, data.certificate.restUntil)} days
+						{/if}
+					</p>
+					<p class="text-[11px] text-muted">Certificate date {formatDate(data.certificate.issuedOn)}</p>
+					<p class="mt-1 text-[11px] text-muted">It is filed on the chart when you finalize this consultation.</p>
+					<div class="mt-2 flex gap-2">
+						<button class="btn-sm" type="button" onclick={() => (certOpen = true)}>Edit</button>
+						<form
+							method="POST"
+							action="?/removeCertificate"
+							use:enhance={confirmingRemove({
+								title: 'Remove medical certificate?',
+								description: 'Remove this medical certificate from the consultation?',
+								confirmLabel: 'Remove certificate'
+							})}
+						>
+							<button class="btn-sm-line" type="submit">Remove</button>
+						</form>
+					</div>
+				</div>
+			{/if}
+			{#if certOpen}
+				<form class="space-y-3" method="POST" action="?/certificate" use:enhance={saving('certificate', () => (certOpen = false))}>
+					{@render problem('certificate')}
+					<label class="block text-sm font-semibold text-ink" for="cert-reason">
+						Reason <span class="text-danger-fg" aria-hidden="true">*</span>
+						<textarea class="field mt-1" id="cert-reason" name="reason" rows="3" required maxlength="500" bind:value={certReason} placeholder="Unfit for work because of an acute illness"></textarea>
+					</label>
+					<div class="grid gap-3 sm:grid-cols-2">
+						<label class="block text-sm font-semibold text-ink" for="cert-from">
+							Rest starts <span class="text-danger-fg" aria-hidden="true">*</span>
+							<input class="field mt-1" id="cert-from" name="rest_from" type="date" required bind:value={certFrom} />
+						</label>
+						<label class="block text-sm font-semibold text-ink" for="cert-until">
+							Rest ends <span class="text-danger-fg" aria-hidden="true">*</span>
+							<input class="field mt-1" id="cert-until" name="rest_until" type="date" required bind:value={certUntil} />
+						</label>
+					</div>
+					{#if certifiedDays}
+						<p class="text-xs text-muted">{certifiedDays} {certifiedDays === 1 ? 'day' : 'days'} of certified rest, including both dates.</p>
+					{/if}
+					<label class="block text-sm font-semibold text-ink" for="cert-date">
+						Certificate date <span class="text-danger-fg" aria-hidden="true">*</span>
+						<input class="field mt-1" id="cert-date" name="issued_on" type="date" required bind:value={certDate} />
+					</label>
+					<button class="btn" type="submit" disabled={busyKey === 'certificate'}>
+						{busyKey === 'certificate' ? 'Saving…' : 'Save certificate'}
+					</button>
+				</form>
+			{/if}
+		</article>
+	</div>
+
+	<section id="section-finalize" class="scroll-mt-52 rounded-2xl border border-line bg-surface p-4 lg:scroll-mt-56">
+		<div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+			<span class="font-medium text-muted">Ready for final sign-off</span>
+			<span class="nums font-semibold text-success-fg">{dispositionSummary}</span>
 		</div>
 		<form id="finalize" method="POST" action="?/finalize" use:enhance={saving('finalize')}>
 			{@render problem('finalize')}
-			<label class="mb-3 block text-sm font-semibold" for="consult-title">
-				Consultation title <span class="text-red-600" aria-hidden="true">*</span>
+			<label class="mb-3 block text-sm font-semibold text-ink" for="consult-title">
+				Consultation title <span class="text-danger-fg" aria-hidden="true">*</span>
 				<input
 					class="field mt-1"
 					id="consult-title"
@@ -959,18 +1251,29 @@
 					required
 					maxlength="160"
 					bind:value={consultTitle}
-					placeholder="diagnosis of chikungunya"
+					placeholder="e.g. Follow-up for hypertension, acute upper respiratory infection"
 				/>
 			</label>
-			<p class="mb-3 text-xs text-[#64748B]">This title appears in the patient history.</p>
-			<button class="btn btn-block" type="submit">
-				<span class="material-symbols-outlined text-[19px]">lock</span>
-				Authorize orders and finalize consultation
+			<p class="mb-3 text-xs text-muted">This title appears in the patient history.</p>
+			<button class="btn btn-block" type="submit" disabled={busyKey === 'finalize'}>
+				<Icon name="lock" class="text-[19px]" />
+				{busyKey === 'finalize' ? 'Finalizing consultation…' : 'Authorize orders and finalize consultation'}
 			</button>
 		</form>
 		<button class="btn-line btn-block mt-2" type="button" onclick={() => window.print()}>
-			<span class="material-symbols-outlined text-[18px]">print</span>
+			<Icon name="print" class="text-[18px]" />
 			Print patient summary
 		</button>
-	</div>
+	</section>
 </section>
+
+<ConfirmDialog
+	bind:open={confirmOpen}
+	title={confirmTitle}
+	description={confirmDescription}
+	confirmLabel={confirmLabel}
+	cancelLabel={confirmCancelLabel}
+	tone="danger"
+	onconfirm={executeConfirmedForm}
+	oncancel={() => (pendingConfirmForm = null)}
+/>

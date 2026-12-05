@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import EyesOnly from '#lib/components/EyesOnly.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import ReportRecord from '#lib/components/ReportRecord.svelte';
 	import SelfReportForm from '#lib/components/SelfReportForm.svelte';
 	import { eyesOn } from '#lib/eyes';
@@ -9,9 +12,19 @@
 
 	let { data, form }: PageProps = $props();
 	const report = $derived(data.report);
-	const parsedBp = $derived(report.kind === 'blood_pressure' ? parseBpReportTitle(report.title) : { systolic: '', diastolic: '', heartRate: '' });
+	const parsedBp = $derived(
+		report.kind === 'blood_pressure' ? parseBpReportTitle(report.title) : { systolic: '', diastolic: '', heartRate: '' }
+	);
 	let editOverride = $state<boolean | null>(null);
 	const editOpen = $derived(editOverride ?? Boolean(form?.message));
+
+	let removeOpen = $state(false);
+	let removing = $state(false);
+	let removeForm = $state<HTMLFormElement | null>(null);
+
+	function confirmRemove() {
+		removeForm?.requestSubmit();
+	}
 </script>
 
 {#if !data.preview}
@@ -24,7 +37,7 @@
 
 {#if report.added_by}
 	<section class="mx-4 max-w-xl pb-2 lg:mx-0">
-		<p class="text-sm text-[#64748B]">Added by {report.added_by}</p>
+		<p class="text-sm text-muted">Added by {report.added_by}</p>
 	</section>
 {/if}
 
@@ -37,21 +50,30 @@
 				aria-expanded={editOpen}
 				onclick={() => (editOverride = !editOpen)}
 			>
-				<span class="material-symbols-outlined text-lg">{editOpen ? 'close' : 'edit'}</span>
+				<Icon name={editOpen ? 'close' : 'edit'} class="text-lg" />
 				{editOpen ? 'Close edit' : 'Edit this report'}
 			</button>
+			<button class="btn-danger" type="button" onclick={() => (removeOpen = true)}>
+				<Icon name="delete_outline" class="text-lg" />
+				Remove from chart
+			</button>
 			<form
+				bind:this={removeForm}
+				class="hidden"
 				method="POST"
 				action="?/remove"
-				onsubmit={(event) => {
-					if (!confirm('Remove this self-reported item from your chart?')) event.preventDefault();
+				use:enhance={() => {
+					removing = true;
+					return async ({ update }) => {
+						try {
+							await update();
+						} finally {
+							removing = false;
+							removeOpen = false;
+						}
+					};
 				}}
-			>
-				<button class="btn-danger" type="submit">
-					<span class="material-symbols-outlined text-lg">delete_outline</span>
-					Remove from chart
-				</button>
-			</form>
+			></form>
 		</div>
 		{#if editOpen}
 			{#key report.id}
@@ -81,4 +103,14 @@
 			{/key}
 		{/if}
 	</section>
+
+	<ConfirmDialog
+		bind:open={removeOpen}
+		title="Remove this self-reported item?"
+		description="This removes the self-reported item from your medical chart."
+		confirmLabel="Remove from chart"
+		tone="danger"
+		busy={removing}
+		onconfirm={confirmRemove}
+	/>
 {/if}

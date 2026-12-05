@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
+	import Icon from '#lib/components/Icon.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { formatMinutes, practiceSpan, practiceSpans, summarizePractice } from '#lib/practice';
 	import type { PageProps } from './$types';
@@ -46,11 +47,11 @@
 
 <header class="px-4 pt-6 lg:px-0">
 	<p class="kicker">Data</p>
-	<h1 class="display text-2xl font-bold">Practice data</h1>
+	<h1 class="display text-2xl font-bold text-ink">Practice data</h1>
 	<p class="text-sm text-muted">Consultations, prescriptions, and time in clinic</p>
 	<div class="action-row mt-4">
 		<a class="btn" href="/doctor/analytics/patients">
-			<span class="material-symbols-outlined text-lg">group</span>
+			<Icon name="group" class="text-lg" />
 			My patients
 		</a>
 	</div>
@@ -61,7 +62,7 @@
 		<div class="flex items-end justify-between gap-3">
 			<div>
 				<p class="kicker" id="period-heading">Period</p>
-				<p class="display text-lg font-semibold">{selected.label}</p>
+				<p class="display text-lg font-semibold text-ink">{selected.label}</p>
 			</div>
 			<p class="nums text-sm text-muted">{windowLabel}</p>
 		</div>
@@ -97,18 +98,18 @@
 	<section class="grid grid-cols-2 gap-3 px-4 pt-4 lg:grid-cols-4 lg:px-0">
 		<article class="card">
 			<p class="flex items-center gap-1.5 text-xs font-semibold text-brand">
-				<span class="material-symbols-outlined text-base">stethoscope</span>
+				<Icon name="stethoscope" class="text-base" />
 				Consultations
 			</p>
-			<p class="display nums mt-2 text-3xl font-bold">{summary.consultations}</p>
+			<p class="display nums mt-2 text-3xl font-bold text-ink">{summary.consultations}</p>
 			<p class="text-xs text-muted">{summary.consultations === 1 ? 'Visit' : 'Visits'} in this period</p>
 		</article>
 		<article class="card">
 			<p class="flex items-center gap-1.5 text-xs font-semibold text-brand">
-				<span class="material-symbols-outlined text-base">medication</span>
+				<Icon name="medication" class="text-base" />
 				Most prescribed
 			</p>
-			<p class="display mt-2 line-clamp-3 text-xl leading-tight font-bold">{summary.top?.name ?? 'None yet'}</p>
+			<p class="display mt-2 line-clamp-3 text-xl leading-tight font-bold text-ink">{summary.top?.name ?? 'None yet'}</p>
 			<p class="mt-1 text-xs text-muted">
 				{#if summary.top}
 					Prescribed {times(summary.top.count)}{summary.tied > 1 ? ' · tied' : ''}
@@ -119,18 +120,18 @@
 		</article>
 		<article class="card">
 			<p class="flex items-center gap-1.5 text-xs font-semibold text-brand">
-				<span class="material-symbols-outlined text-base">avg_pace</span>
+				<Icon name="avg_pace" class="text-base" />
 				Average time
 			</p>
-			<p class="display nums mt-2 text-3xl font-bold">{formatMinutes(summary.average)}</p>
+			<p class="display nums mt-2 text-3xl font-bold text-ink">{formatMinutes(summary.average)}</p>
 			<p class="text-xs text-muted">{summary.average == null ? 'No recorded length' : 'Per visit with a recorded length'}</p>
 		</article>
 		<article class="card">
 			<p class="flex items-center gap-1.5 text-xs font-semibold text-brand">
-				<span class="material-symbols-outlined text-base">schedule</span>
+				<Icon name="schedule" class="text-base" />
 				Total time
 			</p>
-			<p class="display nums mt-2 text-3xl font-bold">{formatMinutes(summary.total)}</p>
+			<p class="display nums mt-2 text-3xl font-bold text-ink">{formatMinutes(summary.total)}</p>
 			<p class="text-xs text-muted">
 				{#if summary.total == null}
 					No recorded length
@@ -146,14 +147,14 @@
 	{#if summary.ranked.length}
 		<section class="px-4 pt-6 pb-8 lg:px-0" aria-labelledby="medicines-heading">
 			<div class="mb-3 flex items-end justify-between gap-3">
-				<h2 id="medicines-heading" class="display text-lg font-semibold">Prescribed medicines</h2>
+				<h2 id="medicines-heading" class="display text-lg font-semibold text-ink">Prescribed medicines</h2>
 				<p class="nums text-sm text-muted">{summary.ranked.length} {summary.ranked.length === 1 ? 'medicine' : 'medicines'}</p>
 			</div>
 			<div class="card space-y-3">
 				{#each summary.ranked as medicine (medicine.key)}
 					<div>
 						<div class="mb-1 flex justify-between gap-3 text-sm">
-							<span class="min-w-0 truncate font-medium">{medicine.name}</span>
+							<span class="min-w-0 truncate font-medium text-ink">{medicine.name}</span>
 							<span class="nums shrink-0 text-muted">{times(medicine.count)}</span>
 						</div>
 						<div class="h-2 overflow-hidden rounded-full bg-brand-soft">
@@ -165,7 +166,10 @@
 		</section>
 	{/if}
 {:catch}
-	<p class="px-4 pt-4 text-sm text-muted lg:px-0">The practice figures could not be loaded.</p>
+	<div class="mx-4 mt-4 card flex flex-wrap items-center justify-between gap-3 text-sm text-muted lg:mx-0" role="alert">
+		<p>The practice figures could not be loaded.</p>
+		<button class="btn-sm-line" type="button" onclick={() => void invalidateAll()}>Try again</button>
+	</div>
 {/await}
 
 <style>
@@ -198,7 +202,7 @@
 		);
 		width: 0.95rem;
 		height: 0.95rem;
-		border: 2px solid white;
+		border: 2px solid var(--color-surface);
 		border-radius: 999px;
 		background: var(--color-brand);
 		box-shadow: 0 0 0 1px var(--color-brand);
@@ -215,7 +219,7 @@
 	.stop {
 		display: flex;
 		min-width: 0;
-		min-height: 2.5rem;
+		min-height: 2.75rem;
 		flex-direction: column;
 		align-items: center;
 		gap: 0.7rem;
@@ -236,7 +240,7 @@
 		width: 0.5rem;
 		height: 0.5rem;
 		flex: none;
-		border: 2px solid white;
+		border: 2px solid var(--color-surface);
 		border-radius: 999px;
 		background: var(--color-brand-tint);
 		box-shadow: 0 0 0 1px var(--color-brand-tint);

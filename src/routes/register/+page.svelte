@@ -1,56 +1,116 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import AuthShell from '#lib/components/AuthShell.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import type { PageProps } from './$types';
 
 	let { form }: PageProps = $props();
-	let sex = $state(form?.sex === 'Female' || form?.sex === 'Male' ? form.sex : '');
+	let sex = $derived(form?.sex === 'Female' || form?.sex === 'Male' ? form.sex : '');
+	let busy = $state(false);
 </script>
 
 <AuthShell role="patient" title="Create an account" intro="This opens your chart. Doctor accounts are issued after verification.">
-	<form method="POST" class="space-y-3">
+	<form
+		method="POST"
+		class="space-y-3"
+		use:enhance={() => {
+			busy = true;
+			return async ({ update }) => {
+				try {
+					await update();
+				} finally {
+					busy = false;
+				}
+			};
+		}}
+	>
+		<p class="text-xs text-muted">Fields marked <span class="font-semibold text-danger-fg" aria-hidden="true">*</span> are required.</p>
 		<div class="grid gap-3 sm:grid-cols-2">
 			<div>
-				<label class="block text-sm font-semibold" for="firstName">First name</label>
-				<input class="field" id="firstName" name="firstName" autocomplete="given-name" required value={form?.firstName ?? ''} />
+				<label class="block text-sm font-semibold text-ink" for="firstName">
+					First name <span class="text-danger-fg" aria-hidden="true">*</span>
+				</label>
+				<input class="field mt-1" id="firstName" name="firstName" autocomplete="given-name" required value={form?.firstName ?? ''} />
 			</div>
 			<div>
-				<label class="block text-sm font-semibold" for="lastName">Last name</label>
-				<input class="field" id="lastName" name="lastName" autocomplete="family-name" required value={form?.lastName ?? ''} />
+				<label class="block text-sm font-semibold text-ink" for="lastName">
+					Last name <span class="text-danger-fg" aria-hidden="true">*</span>
+				</label>
+				<input class="field mt-1" id="lastName" name="lastName" autocomplete="family-name" required value={form?.lastName ?? ''} />
 			</div>
 		</div>
 		<div>
-			<label class="block text-sm font-semibold" for="otherNames">Other names</label>
-			<input class="field" id="otherNames" name="otherNames" maxlength="120" autocomplete="off" value={form?.otherNames ?? ''} />
-			<p class="mt-1 text-xs text-muted">Maiden name, nickname, or any other name you use. Optional.</p>
+			<label class="block text-sm font-semibold text-ink" for="otherNames">
+				Other names <span class="font-normal text-muted">(optional)</span>
+			</label>
+			<input class="field mt-1" id="otherNames" name="otherNames" maxlength="120" autocomplete="off" aria-describedby="other-names-hint" value={form?.otherNames ?? ''} />
+			<p class="mt-1 text-xs text-muted" id="other-names-hint">Maiden name, nickname, or any other name you use.</p>
 		</div>
-		<label class="block text-sm font-semibold" for="email">Email</label>
-		<input class="field" id="email" name="email" type="email" autocomplete="email" required value={form?.email ?? ''} />
-		<label class="block text-sm font-semibold" for="password">Password</label>
-		<input class="field" id="password" name="password" type="password" autocomplete="new-password" minlength="8" required />
-		<label class="block text-sm font-semibold" for="sex">Sex</label>
-		<Select id="sex" name="sex" required placeholder="Choose" bind:value={sex} options={[{ value: 'Female', label: 'Female' }, { value: 'Male', label: 'Male' }]} />
-		<label class="block text-sm font-semibold" for="dob">Date of birth</label>
-		<input class="field" id="dob" name="dob" type="date" value={form?.dob ?? ''} />
+		<div>
+			<label class="block text-sm font-semibold text-ink" for="email">
+				Email <span class="text-danger-fg" aria-hidden="true">*</span>
+			</label>
+			<input class="field mt-1" id="email" name="email" type="email" autocomplete="email" required value={form?.email ?? ''} />
+		</div>
+		<div>
+			<label class="block text-sm font-semibold text-ink" for="password">
+				Password <span class="text-danger-fg" aria-hidden="true">*</span>
+			</label>
+			<input class="field mt-1" id="password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="password-hint" />
+			<p class="mt-1 text-xs text-muted" id="password-hint">At least 8 characters.</p>
+		</div>
+		<div>
+			<label class="block text-sm font-semibold text-ink" for="sex">
+				Sex <span class="text-danger-fg" aria-hidden="true">*</span>
+			</label>
+			<Select
+				class="mt-1"
+				id="sex"
+				name="sex"
+				required
+				placeholder="Choose"
+				bind:value={sex}
+				options={[
+					{ value: 'Female', label: 'Female' },
+					{ value: 'Male', label: 'Male' }
+				]}
+			/>
+		</div>
+		<div>
+			<label class="block text-sm font-semibold text-ink" for="dob">
+				Date of birth <span class="font-normal text-muted">(optional)</span>
+			</label>
+			<input class="field mt-1" id="dob" name="dob" type="date" value={form?.dob ?? ''} />
+		</div>
 		<fieldset class="min-w-0 space-y-3 border-0 p-0">
-			<legend class="text-sm font-semibold">NIC or passport <span class="text-red-600" aria-hidden="true">*</span></legend>
+			<legend class="text-sm font-semibold text-ink">
+				NIC or passport <span class="text-danger-fg" aria-hidden="true">*</span>
+			</legend>
 			<p class="text-xs text-muted" id="identity-hint">Enter at least one. The same number keeps clinic visits on this account.</p>
 			<div>
-				<label class="block text-sm font-semibold" for="nic">NIC</label>
-				<input class="field" id="nic" name="nic" autocomplete="off" maxlength="32" aria-describedby="identity-hint" value={form?.nic ?? ''} placeholder="National identity card" />
+				<label class="block text-sm font-semibold text-ink" for="nic">NIC</label>
+				<input class="field mt-1" id="nic" name="nic" autocomplete="off" maxlength="32" aria-describedby="identity-hint" value={form?.nic ?? ''} placeholder="National identity card" />
 			</div>
 			<div>
-				<label class="block text-sm font-semibold" for="passport">Passport number</label>
-				<input class="field" id="passport" name="passport" autocomplete="off" maxlength="32" aria-describedby="identity-hint" value={form?.passport ?? ''} placeholder="Passport number" />
+				<label class="block text-sm font-semibold text-ink" for="passport">Passport number</label>
+				<input class="field mt-1" id="passport" name="passport" autocomplete="off" maxlength="32" aria-describedby="identity-hint" value={form?.passport ?? ''} placeholder="Passport number" />
 			</div>
 		</fieldset>
-		<label class="block text-sm font-semibold" for="phone">Phone</label>
-		<input class="field" id="phone" name="phone" type="tel" autocomplete="tel" value={form?.phone ?? ''} />
-		{#if form?.message}<p class="text-sm text-red-700">{form.message}</p>{/if}
-		<button class="btn btn-block" type="submit">Create account</button>
+		<div>
+			<label class="block text-sm font-semibold text-ink" for="phone">
+				Phone <span class="font-normal text-muted">(optional)</span>
+			</label>
+			<input class="field mt-1" id="phone" name="phone" type="tel" autocomplete="tel" value={form?.phone ?? ''} />
+		</div>
+		{#if form?.message}<p class="text-sm text-danger-fg" role="alert">{form.message}</p>{/if}
+		<div class="pt-1">
+			<button class="btn btn-block" type="submit" disabled={busy}>
+				{busy ? 'Creating account…' : 'Create account'}
+			</button>
+		</div>
 	</form>
 	{#snippet footer()}
-		<p>Already registered? <a class="font-semibold text-brand" href="/login">Sign in</a></p>
+		<p>Already registered? <a class="font-semibold text-brand hover:underline" href="/login">Sign in</a></p>
 		<p class="mt-2">Seen at the clinic already? Open the link your clinician sent. It keeps those consultations on your timeline.</p>
 	{/snippet}
 </AuthShell>

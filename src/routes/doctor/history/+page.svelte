@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
 	import { formatDate } from '#lib/format';
 	import type { ConsultHistoryItem } from '#lib/server/clinic';
 	import type { PageProps } from './$types';
@@ -38,28 +39,28 @@
 
 <header class="px-4 pt-6 lg:px-0">
 	<p class="kicker">Clinic</p>
-	<h1 class="display text-2xl font-bold lg:text-3xl">History</h1>
-	<p class="mt-1 max-w-2xl text-sm text-[#64748B]">Consultations you have finished. Open one to review the visit, or export a PDF report.</p>
+	<h1 class="display text-2xl font-bold text-ink lg:text-3xl">History</h1>
+	<p class="mt-1 max-w-2xl text-sm text-muted">Consultations you have finished. Open one to review the visit, or export a PDF report.</p>
 </header>
 
 <section class="px-4 py-4 lg:px-0">
 	{#if exportError}
-		<p class="mb-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-700">{exportError}</p>
+		<p class="mb-3 rounded-xl border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger-fg" role="alert">{exportError}</p>
 	{/if}
 	{#if data.history.length}
 		<div class="grid gap-3 lg:grid-cols-2">
-			{#each data.history as visit}
+			{#each data.history as visit (`${visit.kind}-${visit.id}`)}
 				{@const key = `${visit.kind}-${visit.id}`}
 				<article class="card hover:border-brand">
 					<div class="flex items-start justify-between gap-3">
 						<a class="min-w-0" href={visit.href}>
-							<h2 class="font-semibold">{visit.first_name} {visit.last_name}</h2>
-							<p class="text-sm text-[#64748B]">{visit.pid}{#if visit.code} · {visit.code}{/if}</p>
+							<h2 class="font-semibold text-ink">{visit.first_name} {visit.last_name}</h2>
+							<p class="nums text-sm text-muted">{visit.pid}{#if visit.code} · {visit.code}{/if}</p>
 						</a>
-						<div class="flex shrink-0 items-center gap-1">
-							<p class="text-xs text-[#64748B]">{formatDate(visit.when)}</p>
+						<div class="flex shrink-0 items-center gap-1.5">
+							<p class="text-xs text-muted">{formatDate(visit.when)}</p>
 							<button
-								class="grid h-8 w-8 place-items-center rounded-lg border border-[#E2E8F0] bg-white text-brand hover:bg-brand-soft disabled:cursor-wait"
+								class="grid h-8 w-8 place-items-center rounded-lg border border-line bg-surface text-brand hover:bg-brand-soft disabled:cursor-wait pointer-coarse:min-h-11 pointer-coarse:min-w-11"
 								type="button"
 								title="Export PDF"
 								aria-label="Export PDF report for {visit.first_name} {visit.last_name}"
@@ -67,21 +68,22 @@
 								disabled={Boolean(exporting)}
 								onclick={() => exportReport(visit)}
 							>
-								<span class="material-symbols-outlined text-[18px]" class:animate-spin={exporting === key}>
-									{exporting === key ? 'progress_activity' : 'ios_share'}
-								</span>
+								<Icon
+									name={exporting === key ? 'progress_activity' : 'ios_share'}
+									class={['text-[18px]', exporting === key && 'animate-spin']}
+								/>
 							</button>
 						</div>
 					</div>
 					<a class="mt-2 block" href={visit.href}>
-						<p class="text-sm font-medium">{visit.title}</p>
-						{#if visit.specialty}<p class="mt-1 text-sm text-[#64748B]">{visit.specialty}</p>{/if}
+						<p class="text-sm font-medium text-ink">{visit.title}</p>
+						{#if visit.specialty}<p class="mt-1 text-sm text-muted">{visit.specialty}</p>{/if}
 					</a>
 					<a class="btn-sm mt-3" href={visit.href}>Open consultation</a>
 				</article>
 			{/each}
 		</div>
 	{:else}
-		<p class="text-sm text-[#64748B]">No finished consultations yet.</p>
+		<p class="text-sm text-muted">No finished consultations yet.</p>
 	{/if}
 </section>
