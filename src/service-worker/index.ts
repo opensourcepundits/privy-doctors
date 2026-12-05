@@ -13,6 +13,16 @@ const USER_CACHE = 'careos-user-data-v1';
 const META_PATH = '/__careos_offline_meta__';
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 
+// Background sync is best-effort: it yields to the user and stops after a fixed budget.
+const SYNC_QUIET_MS = 2500;
+const SYNC_BUDGET_MS = 4 * 60 * 1000;
+const ROUTE_FRESH_MS = 30 * 60 * 1000;
+const MAX_SYNC_ROUTES = 30;
+const MAX_SYNC_FILES = 20;
+
+// Any fetch event is page activity (the worker's own fetches never reach this handler).
+let lastActivityAt = 0;
+
 function toPathname(path: string): string {
 	return path.startsWith('/') ? path : `/${path}`;
 }
@@ -92,6 +102,19 @@ async function clearUserCacheAndNotify() {
 	await broadcast({ type: 'CACHE_CLEARED' });
 }
 
+function sleep(ms: number) {
+	return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
+// Resolves true once the page has been quiet for SYNC_QUIET_MS, false if the deadline passes first.
+async function waitForQuiet(deadline: number) {
+	while (Date.now() - lastActivityAt < SYNC_QUIET_MS) {
+		if (Date.now() > deadline) return false;
+		await sleep(500);
+	}
+	return Date.now() <= deadline;
+}
+
 async function runPool<T>(items: T[], limit: number, worker: (item: T) => Promise<void>) {
 	let index = 0;
 	const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
@@ -119,12 +142,26 @@ async function syncUserData(manifest: OfflineManifest): Promise<OfflineMeta | nu
 	let cachedRoutes = 0;
 	let cachedFiles = 0;
 
-	// Keep background offline sync polite (max 2 in-flight requests) so live user navigation stays instant.
-	await runPool(manifest.routes, 2, async (route) => {
+	const deadline = Date.now() + SYNC_BUDGET_MS;
+	const sameUser = existing && existing.userId === manifest.userId && existing.role === manifest.role;
+	const previousTimes = sameUser ? (existing?.routeTimes ?? {}) : {};
+	const routeTimes: Record<string, number> = {};
+
+	// One request at a time, only while the page is quiet. Core routes come first in the manifest.
+	await runPool(manifest.routes.slice(0, MAX_SYNC_ROUTES), 1, async (route) => {
+		if (Date.now() > deadline) return;
 		const routeUrl = canonicalUrl(route);
 		const dataUrl = canonicalUrl(toDataPathname(route));
 		let stored = false;
 
+		const lastSynced = previousTimes[route];
+		if (lastSynced && Date.now() - lastSynced < ROUTE_FRESH_MS && (await cache.match(dataUrl))) {
+			routeTimes[route] = lastSynced;
+			cachedRoutes += 1;
+			return;
+		}
+
+		if (!(await waitForQuiet(deadline))) return;
 		const htmlRes = await fetch(routeUrl, {
 			credentials: 'same-origin',
 			headers: { Accept: 'text/html' }
@@ -139,6 +176,7 @@ async function syncUserData(manifest: OfflineManifest): Promise<OfflineMeta | nu
 			stored = true;
 		}
 
+		if (!(await waitForQuiet(deadline))) return;
 		const dataRes = await fetch(dataUrl, {
 			credentials: 'same-origin',
 			headers: { Accept: 'application/json' }
@@ -156,11 +194,21 @@ async function syncUserData(manifest: OfflineManifest): Promise<OfflineMeta | nu
 			}
 		}
 
-		if (stored) cachedRoutes += 1;
+		if (stored) {
+			cachedRoutes += 1;
+			routeTimes[route] = Date.now();
+		}
 	});
 
-	await runPool(manifest.files, 2, async (filePath) => {
+	// Record files never change once saved, so only fetch the ones this device doesn't have yet.
+	await runPool(manifest.files.slice(0, MAX_SYNC_FILES), 1, async (filePath) => {
+		if (Date.now() > deadline) return;
 		const fileUrl = canonicalUrl(filePath);
+		if (await cache.match(fileUrl)) {
+			cachedFiles += 1;
+			return;
+		}
+		if (!(await waitForQuiet(deadline))) return;
 		const res = await fetch(fileUrl, { credentials: 'same-origin' }).catch(() => null);
 		if (!res || !res.ok || res.redirected) return;
 		const length = Number(res.headers.get('content-length') ?? 0);
@@ -178,7 +226,8 @@ async function syncUserData(manifest: OfflineManifest): Promise<OfflineMeta | nu
 		summary: manifest.summary,
 		syncedAt: new Date().toISOString(),
 		routeCount: cachedRoutes,
-		fileCount: cachedFiles
+		fileCount: cachedFiles,
+		routeTimes
 	};
 
 	await writeMeta(cache, meta);
@@ -327,6 +376,7 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
 	const { request } = event;
 	const url = new URL(request.url);
+	if (url.origin === self.location.origin) lastActivityAt = Date.now();
 
 	// Purge offline user data immediately on sign-out or medical record shred
 	if (request.method === 'POST') {

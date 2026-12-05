@@ -40,4 +40,5 @@ export type OfflineMeta = {
 	syncedAt: string;
 	routeCount: number;
 	fileCount: number;
+	routeTimes?: Record<string, number>;
 };

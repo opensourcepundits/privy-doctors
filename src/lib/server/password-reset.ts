@@ -4,26 +4,6 @@ import { client } from './db';
 import { mailConfigured, sendMail } from './mail';
 import { hashPassword } from './password';
 
-let table: Promise<void> | null = null;
-
-function ensurePasswordResets() {
-	table ??= client`
-		CREATE TABLE IF NOT EXISTS password_resets (
-			token_hash text PRIMARY KEY,
-			user_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			expires_at timestamp NOT NULL,
-			created_at timestamp NOT NULL
-		)
-	`
-		.then(() => client`CREATE INDEX IF NOT EXISTS password_resets_user_id_idx ON password_resets (user_id)`)
-		.then(() => undefined)
-		.catch((error) => {
-			table = null;
-			throw error;
-		});
-	return table;
-}
-
 function tokenHash(token: string) {
 	return createHash('sha256').update(token).digest('hex');
 }
@@ -36,7 +16,6 @@ export async function requestPasswordReset(email: string, role: 'doctor' | 'pati
 	if (process.env.NODE_ENV === 'production' && !mailConfigured()) {
 		return { error: 'Password reset email is not available right now.' as const };
 	}
-	await ensurePasswordResets();
 	const [user] = await client<{ id: number; email: string; role: 'doctor' | 'patient' }[]>`
 		SELECT id, email, role FROM users WHERE lower(email) = ${email}
 	`;
@@ -74,7 +53,6 @@ export async function requestPasswordReset(email: string, role: 'doctor' | 'pati
 export async function passwordResetRole(token: string) {
 	const raw = resetToken(token);
 	if (!raw) return null;
-	await ensurePasswordResets();
 	const [row] = await client<{ role: 'doctor' | 'patient' }[]>`
 		SELECT u.role
 		FROM password_resets r
@@ -88,7 +66,6 @@ export async function completePasswordReset(token: string, password: string) {
 	const raw = resetToken(token);
 	if (!raw) return { error: 'This reset link is invalid or has expired.' as const };
 	if (password.length < 8) return { error: 'Use a password of at least 8 characters.' as const };
-	await ensurePasswordResets();
 	const passwordHash = hashPassword(password);
 	const saved = await client.begin(async (sql) => {
 		const [row] = await sql<{ user_id: number; role: 'doctor' | 'patient'; email: string }[]>`

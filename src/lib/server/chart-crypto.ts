@@ -162,8 +162,6 @@ export class ChartDeleted extends Error {
 const memory = new Map<number, ChartState>();
 let keysClient: ClinicSql | null = null;
 let pepper: Buffer | null = null;
-let ready = false;
-let pending: Promise<void> | null = null;
 
 function runtimeEnv(name: string) {
 	const value = process.env[name];
@@ -186,28 +184,16 @@ export function identityIndex(value: string | null | undefined) {
 	return blindIndex(pepper, normal);
 }
 
-export function ensureChartCrypto() {
-	pending ??= migrate().catch((error) => {
-		pending = null;
-		ready = false;
-		throw error;
-	});
-	return pending;
-}
-
 export async function sealText(patientId: number, column: string, value: string | null) {
-	if (!ready) await ensureChartCrypto();
 	if (value == null) return null;
 	return sealString(await ensureDek(patientId), patientId, column, value);
 }
 
 export async function sealPatientFile(patientId: number, bytes: Buffer) {
-	if (!ready) await ensureChartCrypto();
 	return sealFileBytes(await ensureDek(patientId), patientId, bytes);
 }
 
 export async function openPatientFile(patientId: number, bytes: Buffer) {
-	if (!ready) await ensureChartCrypto();
 	if (!isSealedFile(bytes)) return bytes;
 	const state = await chartState(patientId);
 	if (!state.dek) return null;
@@ -219,7 +205,6 @@ export async function openPatientFile(patientId: number, bytes: Buffer) {
 }
 
 export async function presentChart<T>(patientId: number, value: T): Promise<T> {
-	if (!ready) await ensureChartCrypto();
 	const state = await chartState(patientId);
 	return walk(patientId, value, state) as T;
 }
@@ -234,7 +219,6 @@ export async function presentEach<T>(rows: T[]) {
 }
 
 export async function rebindChart(sql: ClinicSql, fromId: number, toId: number) {
-	if (!ready) await ensureChartCrypto();
 	if (fromId === toId) return;
 	const from = await chartState(fromId);
 	if (from.shredded) throw new ChartDeleted();
@@ -250,7 +234,6 @@ export async function discardDek(patientId: number) {
 }
 
 export async function shredPatient(patientId: number) {
-	await ensureChartCrypto();
 	const state = await chartState(patientId);
 	if (!state.shredded) await sealPatient(patientId);
 	await eraseFiles(patientId);
@@ -260,137 +243,6 @@ export async function shredPatient(patientId: number) {
 		UPDATE users SET name = 'Patient'
 		WHERE id = (SELECT user_id FROM patients WHERE id = ${patientId})
 		  AND role = 'patient'
-	`;
-}
-
-async function migrate() {
-	await keysDb()`
-		CREATE TABLE IF NOT EXISTS patient_keys (
-			patient_id int PRIMARY KEY,
-			wrapped_dek text NOT NULL,
-			kek_version int NOT NULL
-		)
-	`;
-	for (const statement of [
-		`ALTER TABLE patients ADD COLUMN IF NOT EXISTS other_names text`,
-		`ALTER TABLE patients ADD COLUMN IF NOT EXISTS nic_bidx text`,
-		`ALTER TABLE patients ADD COLUMN IF NOT EXISTS passport_bidx text`,
-		`ALTER TABLE patients DROP CONSTRAINT IF EXISTS patients_nic_key`,
-		`ALTER TABLE patients DROP CONSTRAINT IF EXISTS patients_nic_unique`,
-		`ALTER TABLE patients DROP CONSTRAINT IF EXISTS patients_passport_key`,
-		`ALTER TABLE patients DROP CONSTRAINT IF EXISTS patients_passport_unique`,
-		`ALTER TABLE notifications ADD COLUMN IF NOT EXISTS patient_id int`,
-		`ALTER TABLE patient_tasks ADD COLUMN IF NOT EXISTS file_bytes bytea`,
-		`ALTER TABLE self_report_files ADD COLUMN IF NOT EXISTS bytes bytea`,
-		`ALTER TABLE self_reports ADD COLUMN IF NOT EXISTS added_by_patient_id int REFERENCES patients(id)`,
-		`ALTER TABLE self_reports ADD COLUMN IF NOT EXISTS kind text`,
-		`ALTER TABLE self_reports ADD COLUMN IF NOT EXISTS location text`,
-		`ALTER TABLE self_reports ADD COLUMN IF NOT EXISTS ended_on date`,
-		`ALTER TABLE encounters ADD COLUMN IF NOT EXISTS eyes_only boolean NOT NULL DEFAULT false`,
-		`ALTER TABLE consultations ADD COLUMN IF NOT EXISTS eyes_only boolean NOT NULL DEFAULT false`,
-		`ALTER TABLE consultations ADD COLUMN IF NOT EXISTS ended_at timestamptz`,
-		`ALTER TABLE prescriptions ADD COLUMN IF NOT EXISTS eyes_only boolean NOT NULL DEFAULT false`,
-		`ALTER TABLE self_reports ADD COLUMN IF NOT EXISTS eyes_only boolean NOT NULL DEFAULT false`,
-		`ALTER TABLE labs ADD COLUMN IF NOT EXISTS eyes_only boolean NOT NULL DEFAULT false`,
-		`ALTER TABLE imaging_studies ADD COLUMN IF NOT EXISTS eyes_only boolean NOT NULL DEFAULT false`,
-		`DO $$ BEGIN IF to_regclass('public.vaccinations') IS NOT NULL THEN ALTER TABLE vaccinations ADD COLUMN IF NOT EXISTS eyes_only boolean NOT NULL DEFAULT false; END IF; END $$`,
-		`UPDATE care_orders SET status = 'Low' WHERE kind = 'diagnostic' AND status = 'Routine'`,
-		`UPDATE care_orders SET status = 'Medium' WHERE kind = 'diagnostic' AND status = 'Urgent'`,
-		`UPDATE care_orders SET status = 'High' WHERE kind = 'diagnostic' AND status = 'STAT'`,
-		`ALTER TABLE imaging_studies ADD COLUMN IF NOT EXISTS added_by_patient_id int REFERENCES patients(id)`,
-		`ALTER TABLE imaging_studies ADD COLUMN IF NOT EXISTS added_file_type text`,
-		`CREATE TABLE IF NOT EXISTS prescription_item_notes (
-			id serial PRIMARY KEY,
-			patient_id int NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-			prescription_item_id int NOT NULL REFERENCES prescription_items(id) ON DELETE CASCADE,
-			body text NOT NULL,
-			created_at timestamp NOT NULL DEFAULT now()
-		)`,
-		`CREATE INDEX IF NOT EXISTS prescription_item_notes_item_idx ON prescription_item_notes (prescription_item_id)`,
-		`CREATE INDEX IF NOT EXISTS prescription_item_notes_patient_idx ON prescription_item_notes (patient_id, created_at)`,
-		`CREATE TABLE IF NOT EXISTS patient_trustees (
-			id serial PRIMARY KEY,
-			patient_id int NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-			trustee_patient_id int NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-			view_chart boolean NOT NULL DEFAULT true,
-			accept_access boolean NOT NULL DEFAULT false,
-			add_records boolean NOT NULL DEFAULT false,
-			created_at timestamp NOT NULL,
-			UNIQUE (patient_id, trustee_patient_id)
-		)`,
-		`CREATE UNIQUE INDEX IF NOT EXISTS patients_nic_bidx_key ON patients (nic_bidx) WHERE nic_bidx IS NOT NULL`,
-		`CREATE UNIQUE INDEX IF NOT EXISTS patients_passport_bidx_key ON patients (passport_bidx) WHERE passport_bidx IS NOT NULL`,
-		`CREATE TABLE IF NOT EXISTS chart_crypto_state (id int PRIMARY KEY, backfill_done boolean NOT NULL)`
-	]) {
-		await client.unsafe(statement);
-	}
-	await client.unsafe(`
-		DO $$
-		BEGIN
-			IF EXISTS (
-				SELECT 1 FROM information_schema.columns
-				WHERE table_schema = 'public' AND table_name = 'patients' AND column_name = 'dob' AND data_type = 'date'
-			) THEN
-				ALTER TABLE patients ALTER COLUMN dob TYPE text USING dob::text;
-			END IF;
-			IF EXISTS (
-				SELECT 1 FROM information_schema.columns
-				WHERE table_schema = 'public' AND table_name = 'vitals' AND column_name = 'systolic' AND data_type = 'integer'
-			) THEN
-				ALTER TABLE vitals ALTER COLUMN systolic TYPE text USING systolic::text;
-				ALTER TABLE vitals ALTER COLUMN diastolic TYPE text USING diastolic::text;
-				ALTER TABLE vitals ALTER COLUMN heart_rate TYPE text USING heart_rate::text;
-			END IF;
-			IF EXISTS (
-				SELECT 1 FROM information_schema.columns
-				WHERE table_schema = 'public' AND table_name = 'lab_results' AND column_name = 'value_num' AND udt_name = 'numeric'
-			) THEN
-				ALTER TABLE lab_results ALTER COLUMN value_num TYPE text USING value_num::text;
-			END IF;
-			IF EXISTS (
-				SELECT 1 FROM information_schema.columns
-				WHERE table_schema = 'public' AND table_name = 'prescription_items' AND column_name = 'indication'
-			) THEN
-				UPDATE consultation_orders SET detail = NULL, note = NULL WHERE kind = 'medication';
-				UPDATE consultation_orders SET note = NULL WHERE kind = 'test';
-				UPDATE consultation_orders SET detail = NULL WHERE kind = 'vaccine';
-				UPDATE patient_tasks SET note = NULL
-				WHERE order_id IN (SELECT id FROM consultation_orders WHERE kind = 'test');
-				UPDATE patient_tasks SET detail = NULL
-				WHERE order_id IN (SELECT id FROM consultation_orders WHERE kind = 'vaccine');
-				IF EXISTS (
-					SELECT 1 FROM information_schema.columns
-					WHERE table_schema = 'public' AND table_name = 'care_orders' AND column_name = 'consultation_uid'
-				) THEN
-					UPDATE care_orders SET instructions = NULL WHERE kind = 'diagnostic' AND consultation_uid IS NOT NULL;
-				END IF;
-				ALTER TABLE prescription_items DROP COLUMN indication;
-			END IF;
-		END $$;
-	`);
-	ready = true;
-	const [state] = await client<{ backfill_done: boolean }[]>`
-		SELECT backfill_done FROM chart_crypto_state WHERE id = 1
-	`;
-	if (!state?.backfill_done) {
-		await backfill();
-		await client`
-			INSERT INTO chart_crypto_state (id, backfill_done) VALUES (1, true)
-			ON CONFLICT (id) DO UPDATE SET backfill_done = true
-		`;
-	}
-}
-
-async function backfill() {
-	const patients = await client<{ id: number }[]>`SELECT id FROM patients ORDER BY id`;
-	for (const patient of patients) {
-		const state = await chartState(patient.id);
-		if (state.shredded) continue;
-		await sealPatient(patient.id);
-	}
-	await client`
-		UPDATE users SET name = 'Patient'
-		WHERE role = 'patient' AND name <> 'Patient' AND id IN (SELECT user_id FROM patients WHERE user_id IS NOT NULL)
 	`;
 }
 
