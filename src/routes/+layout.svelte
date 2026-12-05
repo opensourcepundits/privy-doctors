@@ -8,7 +8,7 @@
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
-	const themeColor = $derived(page.url.pathname.startsWith('/patient') ? '#26487a' : '#17605a');
+	const themeColor = $derived(page.url.pathname.startsWith('/patient') ? '#1d4f8a' : '#0e6b6b');
 
 	onMount(() => {
 		pwa.init();

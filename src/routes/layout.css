@@ -1,128 +1,208 @@
 @import 'tailwindcss';
 
 /* ==========================================================================
-   careOS Design System — Tailwind CSS v4 (@theme)
+   careOS Clinical Design System — Tailwind CSS v4 (@theme + @theme inline)
    --------------------------------------------------------------------------
-   Clinical record aesthetic: IBM Plex Sans for reading, IBM Plex Mono for
-   times, clinical IDs (PID-, CON-, ORD-, RX-, INV-), and tabular numbers.
-   Tight corners, hairline dividers, restrained elevation.
+   Synthesized from UI/UX Pro Max (Minimalism & Swiss Style + Medical Clean
+   typography + Medical Clinic / Patient Care palettes) and Tailwind Design
+   System v4 CSS-first token architecture.
 
-   Token hierarchy:
-     1. Brand & portal scheme tokens (.scheme-doctor teal / .scheme-patient navy)
-     2. Semantic surface, ink, border, interactive, and status tokens (all WCAG AA)
-     3. Typography, radius, shadow, and motion tokens
-     4. Base browser-surface styling & reusable component primitives
+   Token Hierarchy:
+     1. Typography: Figtree (headings) + Noto Sans (body) + IBM Plex Mono (codes/nums)
+     2. Surfaces & Ink: Clean cool-paper clinical neutrals, WCAG 2.1 AA (>= 5.47:1)
+     3. Dual Portal Schemes: Clinic Teal (.scheme-doctor) & Medical Blue (.scheme-patient)
+     4. Semantic Aliases (@theme inline): background/foreground/primary/card/destructive/ring
+     5. Density-7 Clinical Spacing Scale & Calibrated Motion Tokens
+     6. Base Browser Surfaces & Layered Shared Component Primitives
    ========================================================================== */
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
-	/* Typography */
-	--font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+	/* ------------------------------------------------------------------
+	   Typography — Medical Clean (Figtree + Noto Sans) + Clinical Mono
+	   ------------------------------------------------------------------ */
+	--font-heading: 'Figtree', ui-sans-serif, system-ui, sans-serif;
+	--font-body: 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
+	--font-sans: 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
 	--font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 
-	/* Radii — tight clinical geometry across controls, cards, and dialogs */
+	/* ------------------------------------------------------------------
+	   Spacing Scale (Density 7 — clinical app-shell rhythm)
+	   ------------------------------------------------------------------ */
+	--space-xs: 0.25rem;
+	--space-sm: 0.5rem;
+	--space-md: 1rem;
+	--space-lg: 1.5rem;
+	--space-xl: 2rem;
+	--space-2xl: 3rem;
+	--space-3xl: 4rem;
+
+	/* ------------------------------------------------------------------
+	   Radii — crisp Swiss clinical geometry
+	   ------------------------------------------------------------------ */
 	--radius-sm: 0.25rem;
-	--radius-md: 0.25rem;
-	--radius-lg: 0.375rem;
-	--radius-xl: 0.5rem;
-	--radius-2xl: 0.5rem;
-	--radius-3xl: 0.625rem;
+	--radius-md: 0.375rem;
+	--radius-lg: 0.5rem;
+	--radius-xl: 0.625rem;
+	--radius-2xl: 0.625rem;
+	--radius-3xl: 0.75rem;
 
-	/* Elevation — calibrated soft offsets, never zero-blur ledges */
-	--shadow-sm: 0 1px 0 rgb(22 25 27 / 0.05);
-	--shadow-md: 0 2px 6px rgb(22 25 27 / 0.08);
-	--shadow-lg: 0 6px 16px rgb(22 25 27 / 0.1);
-	--shadow-xl: 0 12px 32px rgb(22 25 27 / 0.12);
+	/* ------------------------------------------------------------------
+	   Elevation — restrained calibrated shadows (no zero-blur ledges)
+	   ------------------------------------------------------------------ */
+	--shadow-sm: 0 1px 2px rgb(15 31 38 / 0.05);
+	--shadow-md: 0 2px 8px rgb(15 31 38 / 0.07);
+	--shadow-lg: 0 8px 20px rgb(15 31 38 / 0.1);
+	--shadow-xl: 0 14px 36px rgb(15 31 38 / 0.13);
 
-	/* Surfaces (warm clinical paper) */
-	--color-canvas: #f3f4f2;
+	/* ------------------------------------------------------------------
+	   Clinical Surfaces (cool-neutral medical clarity, zero glare)
+	   ------------------------------------------------------------------ */
+	--color-canvas: #f5f7f8;
 	--color-surface: #ffffff;
-	--color-surface-subtle: #f7f8f6;
-	--color-surface-muted: #e9ece9;
-	--color-shell: #e4e6e3;
-	--color-shell-desk: #f3f4f2;
-	--color-scrim: rgb(22 25 27 / 0.45);
+	--color-surface-subtle: #f8fafb;
+	--color-surface-muted: #eaeff2;
+	--color-shell: #e5ebee;
+	--color-shell-desk: #f5f7f8;
+	--color-scrim: rgb(15 31 38 / 0.45);
 
-	/* Ink / Foreground (all >= 5.69:1 on light surfaces) */
-	--color-ink: #16191b;
-	--color-ink-secondary: #37403d;
-	--color-muted: #555d5a;
+	/* ------------------------------------------------------------------
+	   Clinical Ink & Foreground (WCAG AA >= 5.77:1 on light surfaces)
+	   ------------------------------------------------------------------ */
+	--color-ink: #0f1f26;
+	--color-ink-secondary: #33454e;
+	--color-muted: #4c5f68;
 
-	/* Structural & Interactive Borders */
-	--color-line: #dcdfdc;
-	--color-line-strong: #c3c8c5;
-	--color-field-border: #858d8a;
-	--color-field-border-hover: #555d5a;
+	/* ------------------------------------------------------------------
+	   Structural Hairlines & WCAG 1.4.11 Interactive Boundaries (>= 3.27:1)
+	   ------------------------------------------------------------------ */
+	--color-line: #dce4e8;
+	--color-line-strong: #c2cfd6;
+	--color-field-border: #7f919b;
+	--color-field-border-hover: #4c5f68;
 
-	/* Disabled state */
-	--color-disabled-bg: #e2e5e2;
-	--color-disabled-fg: #555d5a;
+	/* Disabled State */
+	--color-disabled-bg: #e4eaee;
+	--color-disabled-fg: #4c5f68;
 
-	/* Portal Brand (defaults to Clinic / Doctor; overridden by .scheme-patient) */
-	--color-brand: #17605a;
-	--color-brand-strong: #0f4a45;
-	--color-brand-soft: #e4eeec;
-	--color-brand-tint: #cfe0dd;
-	--color-brand-wash: #f1f6f5;
-	--color-brand-accent: #2f8f86;
+	/* ------------------------------------------------------------------
+	   Portal Brand Tokens (Doctor Clinic Teal default; overridden by .scheme-patient)
+	   ------------------------------------------------------------------ */
+	--color-brand: #0e6b6b;
+	--color-brand-strong: #0a5252;
+	--color-brand-soft: #e3f2f2;
+	--color-brand-tint: #c3e3e3;
+	--color-brand-wash: #f2f9f9;
+	--color-brand-accent: #1d8a8a;
 
-	/* Focus Ring */
-	--color-ring: var(--color-brand);
+	/* Focus Ring Defaults */
+	--color-ring: #0e6b6b;
 	--color-ring-offset: #ffffff;
 
-	/* Semantic Status Tokens (WCAG 2.1 AA >= 6.3:1 text pairs) */
-	--color-danger: #934a46;
-	--color-danger-strong: #7b3c39;
-	--color-danger-fg: #823f3b;
-	--color-danger-soft: #f6ebe9;
-	--color-danger-border: #dfb9b4;
+	/* ------------------------------------------------------------------
+	   Clinical Semantic Status Tokens (WCAG AA >= 5.48:1 verified)
+	   ------------------------------------------------------------------ */
+	--color-danger: #b91c1c;
+	--color-danger-strong: #991b1b;
+	--color-danger-fg: #991b1b;
+	--color-danger-soft: #fef2f2;
+	--color-danger-border: #f5c2c2;
 
 	--color-warning-fg: #92400e;
-	--color-warning-soft: #fef3dc;
-	--color-warning-border: #eab668;
+	--color-warning-soft: #fffbeb;
+	--color-warning-border: #fcd34d;
 
-	--color-success: #0f6a52;
-	--color-success-fg: #0d5e48;
-	--color-success-soft: #e4f4ee;
-	--color-success-border: #a7dac9;
+	--color-success: #047857;
+	--color-success-fg: #065f46;
+	--color-success-soft: #ecfdf5;
+	--color-success-border: #a7f3d0;
 
 	--color-chronic-fg: #5b21b6;
-	--color-chronic-soft: #efeafd;
+	--color-chronic-soft: #f5f3ff;
 
 	--color-ceased-fg: #9f1239;
-	--color-ceased-soft: #fde8ee;
+	--color-ceased-soft: #fff1f2;
 
-	/* Clinical Crimson Scale (aligned with --color-danger; 600+ passes AA on canvas & red-50) */
-	--color-red-50: #f8f1f0;
-	--color-red-100: #f3e4e2;
-	--color-red-200: #e7cdc9;
-	--color-red-300: #d7aea8;
-	--color-red-400: #c48e88;
-	--color-red-500: #ad615c;
-	--color-red-600: #934a46;
-	--color-red-700: #7b3c39;
-	--color-red-800: #66312e;
-	--color-red-900: #522725;
+	/* Clinical Alert Red Scale (600+ passes WCAG AA on canvas & red-50) */
+	--color-red-50: #fef2f2;
+	--color-red-100: #fee2e2;
+	--color-red-200: #fecaca;
+	--color-red-300: #fca5a5;
+	--color-red-400: #f87171;
+	--color-red-500: #dc2626;
+	--color-red-600: #b91c1c;
+	--color-red-700: #991b1b;
+	--color-red-800: #7f1d1d;
+	--color-red-900: #63171b;
+
+	/* ------------------------------------------------------------------
+	   Motion Tokens (Tailwind v4 @theme animations)
+	   ------------------------------------------------------------------ */
+	--ease-clinical: cubic-bezier(0.2, 0.8, 0.2, 1);
+	--duration-fast: 150ms;
+	--duration-base: 200ms;
+	--animate-fade-in: fade-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	--animate-slide-in: slide-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+	@keyframes fade-in {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+
+	@keyframes slide-in {
+		from {
+			transform: translateY(-0.375rem);
+			opacity: 0;
+		}
+		to {
+			transform: translateY(0);
+			opacity: 1;
+		}
+	}
 }
 
-/* Portal colour schemes — shared canvas & typography, distinct brand identity */
+/* Dynamic Semantic Token Aliases (@theme inline propagates .scheme-* overrides) */
+@theme inline {
+	--color-background: var(--color-canvas);
+	--color-foreground: var(--color-ink);
+	--color-card: var(--color-surface);
+	--color-card-foreground: var(--color-ink);
+	--color-primary: var(--color-brand);
+	--color-primary-foreground: var(--color-surface);
+	--color-secondary: var(--color-surface-muted);
+	--color-secondary-foreground: var(--color-ink);
+	--color-muted-foreground: var(--color-muted);
+	--color-accent: var(--color-brand-soft);
+	--color-accent-foreground: var(--color-brand-strong);
+	--color-destructive: var(--color-danger);
+	--color-destructive-foreground: var(--color-surface);
+	--color-border: var(--color-line);
+}
+
+/* Portal colour schemes — shared clinical canvas & type, distinct role identity */
 .scheme-doctor {
-	--color-brand: #17605a;
-	--color-brand-strong: #0f4a45;
-	--color-brand-soft: #e4eeec;
-	--color-brand-tint: #cfe0dd;
-	--color-brand-wash: #f1f6f5;
-	--color-brand-accent: #2f8f86;
-	--color-ring: #17605a;
+	--color-brand: #0e6b6b;
+	--color-brand-strong: #0a5252;
+	--color-brand-soft: #e3f2f2;
+	--color-brand-tint: #c3e3e3;
+	--color-brand-wash: #f2f9f9;
+	--color-brand-accent: #1d8a8a;
+	--color-ring: #0e6b6b;
 }
 
 .scheme-patient {
-	--color-brand: #26487a;
-	--color-brand-strong: #1a355c;
-	--color-brand-soft: #e6ebf3;
-	--color-brand-tint: #d0dbeb;
-	--color-brand-wash: #f2f5f9;
-	--color-brand-accent: #4a6fa5;
-	--color-ring: #26487a;
+	--color-brand: #1d4f8a;
+	--color-brand-strong: #153b68;
+	--color-brand-soft: #e5eef8;
+	--color-brand-tint: #c6dbf2;
+	--color-brand-wash: #f2f7fc;
+	--color-brand-accent: #3b71b0;
+	--color-ring: #1d4f8a;
 }
 
 /* ==========================================================================
@@ -137,9 +217,17 @@
 		margin: 0;
 		background: var(--color-shell);
 		color: var(--color-ink);
-		font-family: var(--font-sans);
+		font-family: var(--font-body);
+		line-height: 1.5;
 		caret-color: var(--color-brand);
 		-webkit-font-smoothing: antialiased;
+	}
+
+	h1,
+	h2,
+	h3 {
+		font-family: var(--font-heading);
+		text-wrap: balance;
 	}
 
 	::selection {
@@ -166,7 +254,7 @@
    ========================================================================== */
 @layer components {
 	.display {
-		font-family: var(--font-sans);
+		font-family: var(--font-heading);
 		font-weight: 600;
 		letter-spacing: -0.015em;
 	}
@@ -184,9 +272,9 @@
 
 	.card {
 		border: 1px solid var(--color-line);
-		border-radius: 0.5rem;
+		border-radius: var(--radius-lg);
 		background: var(--color-surface);
-		padding: 1rem;
+		padding: var(--space-md);
 	}
 
 	/* Buttons */
@@ -204,15 +292,19 @@
 		justify-content: center;
 		gap: 0.4rem;
 		padding: 0.5rem 1rem;
-		border-radius: 0.375rem;
+		border-radius: var(--radius-md);
+		font-family: var(--font-body);
 		font-weight: 600;
-		font-size: 0.95rem;
+		font-size: 0.9375rem;
 		line-height: 1.2;
 		text-align: center;
 		overflow-wrap: break-word;
 		cursor: pointer;
 		text-decoration: none;
-		transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+		transition:
+			background-color var(--duration-fast) var(--ease-clinical),
+			border-color var(--duration-fast) var(--ease-clinical),
+			color var(--duration-fast) var(--ease-clinical);
 	}
 
 	.btn {
@@ -243,12 +335,12 @@
 		flex: 0 0 auto;
 		border: 0;
 		border-inline-start: 1px solid rgb(255 255 255 / 0.24);
-		border-top-right-radius: 0.375rem;
-		border-bottom-right-radius: 0.375rem;
+		border-top-right-radius: var(--radius-md);
+		border-bottom-right-radius: var(--radius-md);
 		background: var(--color-brand);
 		color: var(--color-surface);
 		cursor: pointer;
-		transition: background-color 140ms ease;
+		transition: background-color var(--duration-fast) var(--ease-clinical);
 	}
 
 	.btn-caret:hover {
@@ -295,14 +387,18 @@
 		justify-content: center;
 		gap: 0.3rem;
 		padding: 0.35rem 0.75rem;
-		border-radius: 0.25rem;
+		border-radius: var(--radius-sm);
+		font-family: var(--font-body);
 		font-weight: 600;
 		font-size: 0.8125rem;
 		line-height: 1.2;
 		text-align: center;
 		text-decoration: none;
 		cursor: pointer;
-		transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+		transition:
+			background-color var(--duration-fast) var(--ease-clinical),
+			border-color var(--duration-fast) var(--ease-clinical),
+			color var(--duration-fast) var(--ease-clinical);
 	}
 
 	@media (pointer: coarse) {
@@ -372,7 +468,7 @@
 	.field {
 		min-height: 3rem;
 		width: 100%;
-		border-radius: 0.375rem;
+		border-radius: var(--radius-md);
 		border: 1px solid var(--color-field-border);
 		color: var(--color-ink);
 		background: var(--color-surface);
@@ -380,7 +476,9 @@
 		font: inherit;
 		outline: 2px solid transparent;
 		outline-offset: 2px;
-		transition: border-color 140ms ease, box-shadow 140ms ease;
+		transition:
+			border-color var(--duration-fast) var(--ease-clinical),
+			box-shadow var(--duration-fast) var(--ease-clinical);
 	}
 
 	.field::placeholder {
@@ -415,16 +513,18 @@
 		min-height: 3rem;
 		padding: 0.55rem 0.75rem;
 		border: 1px solid var(--color-field-border);
-		border-radius: 0.375rem;
+		border-radius: var(--radius-md);
 		background: var(--color-surface);
 		color: var(--color-ink);
 		font: inherit;
-		font-size: 0.95rem;
+		font-size: 0.9375rem;
 		font-weight: 500;
 		line-height: 1.25;
 		text-align: left;
 		cursor: pointer;
-		transition: border-color 140ms ease, box-shadow 140ms ease;
+		transition:
+			border-color var(--duration-fast) var(--ease-clinical),
+			box-shadow var(--duration-fast) var(--ease-clinical);
 	}
 
 	.picker-trigger:hover:not(:disabled) {
@@ -467,9 +567,10 @@
 		overflow: auto;
 		list-style: none;
 		border: 1px solid var(--color-line-strong);
-		border-radius: 0.5rem;
+		border-radius: var(--radius-lg);
 		background: var(--color-surface);
 		box-shadow: var(--shadow-lg);
+		animation: var(--animate-slide-in);
 	}
 
 	.picker-option {
@@ -532,7 +633,7 @@
 
 	input.field.field-search {
 		min-height: 3rem;
-		border-radius: 0.375rem;
+		border-radius: var(--radius-md);
 		padding-left: 2.75rem;
 		padding-right: 5.25rem;
 	}
@@ -566,11 +667,12 @@
 		max-height: calc(100dvh - 2rem);
 		overflow-y: auto;
 		border: 1px solid var(--color-line);
-		border-radius: 0.5rem;
+		border-radius: var(--radius-lg);
 		background: var(--color-surface);
 		color: var(--color-ink);
 		padding: 1.25rem;
 		box-shadow: var(--shadow-xl);
+		animation: var(--animate-fade-in);
 	}
 
 	/* Shared Layout Utilities */
@@ -593,7 +695,7 @@
 		.cards-2 {
 			display: grid;
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 1rem;
+			gap: var(--space-md);
 			align-items: start;
 		}
 
@@ -612,7 +714,7 @@
 	}
 
 	.kicker.asis {
-		font-family: var(--font-sans);
+		font-family: var(--font-body);
 		letter-spacing: 0.02em;
 		text-transform: none;
 	}
@@ -625,7 +727,7 @@
 
 	.action-row {
 		display: grid;
-		gap: 0.5rem;
+		gap: var(--space-sm);
 		width: 100%;
 	}
 
@@ -652,7 +754,7 @@
 
 	.action-pair {
 		display: grid;
-		gap: 0.5rem;
+		gap: var(--space-sm);
 		min-width: 0;
 	}
 
@@ -700,18 +802,18 @@
 	/* Accessible skip link */
 	.skip-link {
 		position: fixed;
-		top: 0.5rem;
-		left: 0.5rem;
+		top: var(--space-sm);
+		left: var(--space-sm);
 		z-index: 100;
 		padding: 0.5rem 0.9rem;
-		border-radius: 0.375rem;
+		border-radius: var(--radius-md);
 		background: var(--color-ink);
 		color: var(--color-surface);
 		font-size: 0.875rem;
 		font-weight: 600;
 		text-decoration: none;
 		transform: translateY(-200%);
-		transition: transform 140ms ease;
+		transition: transform var(--duration-fast) var(--ease-clinical);
 	}
 
 	.skip-link:focus {
@@ -731,5 +833,10 @@
 	.picker-trigger,
 	.skip-link {
 		transition: none;
+	}
+
+	.picker-menu,
+	.dialog-panel {
+		animation: none;
 	}
 }
