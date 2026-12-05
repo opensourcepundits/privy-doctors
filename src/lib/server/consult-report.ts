@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { formatDate, isoDate, restDays } from '#lib/format';
 import {
 	chartCodeForConsult,
-	migrateChartCodes,
 	patientByPid,
 	prescriptionPhotoBytes,
 	visitByConsult,
@@ -381,7 +380,6 @@ async function billFor(patientId: number, consultId: number | null) {
 }
 
 export async function loadPatientVisitReport(patientId: number, encounterId: number): Promise<ConsultationReport | null> {
-	await migrateChartCodes();
 	if (!Number.isInteger(encounterId) || encounterId <= 0) return null;
 	const [owned] = await client<{ id: number; pid: string; consultation_id: number | null }[]>`
 		SELECT e.id, p.pid, e.consultation_id
@@ -456,7 +454,6 @@ export async function loadPatientVisitReport(patientId: number, encounterId: num
 }
 
 export async function loadConsultationReport(clinician: Clinician, kind: string, rawId: string): Promise<ConsultationReport | null> {
-	await migrateChartCodes();
 	const id = Number(rawId);
 	if (!Number.isInteger(id) || id <= 0) return null;
 	if (kind === 'consult') return consultReport(clinician, id);

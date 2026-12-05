@@ -11,7 +11,15 @@ interface BeforeInstallPromptEvent extends Event {
 const DISMISS_KEY = 'careos-pwa-install-dismissed-at';
 const LAST_SYNC_KEY = 'careos-pwa-last-synced-at';
 const DISMISS_TTL_MS = 14 * 24 * 60 * 60 * 1000;
-const SYNC_COOLDOWN_MS = 5 * 60 * 1000;
+const SYNC_COOLDOWN_MS = 30 * 60 * 1000;
+const SYNC_START_DELAY_MS = 20_000;
+
+// Skip background downloads on data saver or very slow connections.
+function constrainedConnection(): boolean {
+	const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } })
+		.connection;
+	return Boolean(connection?.saveData) || connection?.effectiveType === 'slow-2g' || connection?.effectiveType === '2g';
+}
 
 function detectPlatform(): { platform: MobilePlatform; isIosSafari: boolean } {
 	if (!browser) return { platform: 'other', isIosSafari: false };
@@ -88,7 +96,7 @@ class PwaController {
 		this.online = navigator.onLine;
 		this.dismissed = isDismissedRecently();
 		try {
-			const storedSync = Number(sessionStorage.getItem(LAST_SYNC_KEY) ?? 0);
+			const storedSync = Number(localStorage.getItem(LAST_SYNC_KEY) ?? 0);
 			if (Number.isFinite(storedSync) && storedSync > 0) this.lastSyncedAt = storedSync;
 		} catch {
 			// Ignore storage errors
@@ -224,7 +232,7 @@ class PwaController {
 		this.offlineMeta = null;
 		this.lastSyncedAt = 0;
 		try {
-			sessionStorage.removeItem(LAST_SYNC_KEY);
+			localStorage.removeItem(LAST_SYNC_KEY);
 		} catch {
 			// Ignore storage errors
 		}
@@ -237,12 +245,14 @@ class PwaController {
 		}
 	}
 
-	scheduleSync(delayMs = 4000) {
+	scheduleSync(delayMs = SYNC_START_DELAY_MS) {
 		if (!browser || !navigator.onLine || this.syncing) return;
 		if (Date.now() - this.lastSyncedAt < SYNC_COOLDOWN_MS) return;
 		if (this.scheduledSyncTimer !== null) return;
 		this.scheduledSyncTimer = setTimeout(() => {
 			this.scheduledSyncTimer = null;
+			// Retry on a later navigation instead of syncing in a hidden tab or on a metered link.
+			if (document.visibilityState !== 'visible' || constrainedConnection()) return;
 			const run = () => void this.syncOfflineData();
 			if ('requestIdleCallback' in window) {
 				window.requestIdleCallback(run, { timeout: 5000 });
@@ -291,7 +301,7 @@ class PwaController {
 
 			this.lastSyncedAt = Date.now();
 			try {
-				sessionStorage.setItem(LAST_SYNC_KEY, String(this.lastSyncedAt));
+				localStorage.setItem(LAST_SYNC_KEY, String(this.lastSyncedAt));
 			} catch {
 				// Ignore storage errors
 			}

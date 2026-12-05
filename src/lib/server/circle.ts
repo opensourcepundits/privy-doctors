@@ -1,6 +1,6 @@
 import { eyesOn } from '#lib/eyes';
 import { isoDate } from '#lib/format';
-import { ensureChartCrypto, openPatientFile, presentChart, sealPatientFile, sealText } from './chart-crypto';
+import { openPatientFile, presentChart, sealPatientFile, sealText } from './chart-crypto';
 import {
 	addSelfReport,
 	decideChartAccess,
@@ -69,7 +69,6 @@ async function notifyPerson(userId: number | null, patientId: number, title: str
 }
 
 export async function circleLists(ownerId: number) {
-	await ensureChartCrypto();
 	const granted = await client<
 		{ id: number; trustee_patient_id: number; view_chart: boolean; accept_access: boolean; add_records: boolean }[]
 	>`
@@ -131,7 +130,6 @@ export async function pidPrefixes() {
 }
 
 export async function lookupTrusteeCandidate(ownerId: number, prefix: string, rawCode: string) {
-	await ensureChartCrypto();
 	const mode = prefix.trim().toUpperCase();
 	const trimmed = rawCode.trim();
 	if (!trimmed) {
@@ -194,7 +192,6 @@ export async function lookupTrusteeCandidate(ownerId: number, prefix: string, ra
 }
 
 export async function addTrustee(ownerId: number, query: string) {
-	await ensureChartCrypto();
 	const needle = query.trim();
 	if (!needle) return { error: 'Enter a PID or an email address.' as const };
 	const [match] = await client<{ id: number }[]>`
@@ -257,7 +254,6 @@ export async function removeTrustee(ownerId: number, trusteeRowId: number) {
 }
 
 export async function trusteeFor(actorId: number, pid: string) {
-	await ensureChartCrypto();
 	const [owner] = await client<{ id: number }[]>`SELECT id FROM patients WHERE lower(pid) = lower(${pid})`;
 	if (!owner || owner.id === actorId) return null;
 	const [row] = await client<CirclePowers[]>`

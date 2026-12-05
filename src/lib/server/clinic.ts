@@ -27,7 +27,6 @@ import { addDays, localStamp, openSlots, parseClock, type WindowRow } from '#lib
 import {
 	ChartDeleted,
 	discardDek,
-	ensureChartCrypto,
 	identityIndex,
 	openPatientFile,
 	presentChart,
@@ -649,41 +648,6 @@ export async function taskVisits(patientId: number) {
 	}));
 }
 
-let optionalDob: Promise<void> | null = null;
-
-function ensureOptionalDob() {
-	optionalDob ??= client`ALTER TABLE patients ALTER COLUMN dob DROP NOT NULL`
-		.then(() => undefined)
-		.catch((error) => {
-			optionalDob = null;
-			throw error;
-		});
-	return optionalDob;
-}
-
-let inviteColumn: Promise<void> | null = null;
-
-function ensureInviteColumn() {
-	inviteColumn ??= client`ALTER TABLE patients ADD COLUMN IF NOT EXISTS invite_token text`
-		.then(() => client`CREATE UNIQUE INDEX IF NOT EXISTS patients_invite_token_key ON patients (invite_token)`)
-		.then(() =>
-			client`
-				CREATE TABLE IF NOT EXISTS signup_invites (
-					token text PRIMARY KEY,
-					patient_id int NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-					created_at timestamp NOT NULL
-				)
-			`
-		)
-		.then(() => client`CREATE INDEX IF NOT EXISTS signup_invites_patient_id_idx ON signup_invites (patient_id)`)
-		.then(() => undefined)
-		.catch((error) => {
-			inviteColumn = null;
-			throw error;
-		});
-	return inviteColumn;
-}
-
 function identityKey(value: string | null | undefined) {
 	return (value ?? '').trim().toLowerCase();
 }
@@ -737,7 +701,6 @@ type IdentityChart = {
 };
 
 async function chartsForIdentity(nic: string, passport: string) {
-	await ensureInviteColumn();
 	const nicKey = nic.trim();
 	const passportKey = passport.trim();
 	if (!nicKey && !passportKey) return [] as IdentityChart[];
@@ -800,7 +763,6 @@ async function mergeUnsignedChart(sql: ClinicSql, keepId: number, dropId: number
 	await sql`UPDATE invoices SET patient_id = ${keepId} WHERE patient_id = ${dropId}`;
 	await sql`UPDATE consultations SET patient_id = ${keepId} WHERE patient_id = ${dropId}`;
 	await sql`UPDATE patient_tasks SET patient_id = ${keepId} WHERE patient_id = ${dropId}`;
-	await ensureVaccinationStore();
 	await sql`UPDATE vaccinations SET patient_id = ${keepId} WHERE patient_id = ${dropId}`;
 	await sql`UPDATE refill_requests SET patient_id = ${keepId} WHERE patient_id = ${dropId}`;
 	await sql`UPDATE referrals SET patient_id = ${keepId} WHERE patient_id = ${dropId}`;
@@ -851,7 +813,6 @@ async function mergeUnsignedChart(sql: ClinicSql, keepId: number, dropId: number
 }
 
 export async function ensureSignupInvite(patientId: number) {
-	await ensureInviteColumn();
 	const [row] = await client<{ invite_token: string | null; user_id: number | null }[]>`
 		SELECT invite_token, user_id FROM patients WHERE id = ${patientId}
 	`;
@@ -898,8 +859,6 @@ export async function createWalkInPatient(
 		passport: string;
 	}
 ) {
-	await ensureOptionalDob();
-	await ensureInviteColumn();
 	const nic = input.nic.trim();
 	const passport = input.passport.trim();
 	if (!nic && !passport) return { error: 'Enter a NIC or a passport number.' as const };
@@ -917,7 +876,6 @@ export async function createWalkInPatient(
 			LIMIT 1
 		`;
 		if (!primary) return { error: 'That chart could not be opened.' as const };
-		await ensureMedicalCertificateStore();
 		const dropped: number[] = [];
 		await client.begin(async (sql) => {
 			for (const row of unsigned) {
@@ -1020,7 +978,6 @@ export async function registerPatient(input: {
 	nic: string;
 	passport: string;
 }) {
-	await ensureOptionalDob();
 	const nic = input.nic.trim();
 	const passport = input.passport.trim();
 	const identity = /^[A-Za-z0-9][A-Za-z0-9\s-]{4,31}$/;
@@ -1044,7 +1001,6 @@ export async function registerPatient(input: {
 			`;
 			if (!primary) return { error: 'That chart could not be opened.' as const };
 			primaryId = primary.id;
-			await ensureMedicalCertificateStore();
 		}
 		const dropped: number[] = [];
 		try {
@@ -1164,7 +1120,6 @@ function duplicateIdentity(error: unknown) {
 
 export async function signupPreview(token: string) {
 	if (!/^[a-f0-9]{32,64}$/.test(token)) return null;
-	await ensureInviteColumn();
 	const [chart] = await client<PatientRow[]>`
 		SELECT p.*
 		FROM signup_invites s
@@ -1207,8 +1162,6 @@ export async function claimSignupInvite(
 	input: { email: string; passwordHash: string; nic: string; passport: string; phone: string }
 ) {
 	if (!/^[a-f0-9]{32,64}$/.test(token)) return { error: 'This signup link is not valid.' as const };
-	await ensureInviteColumn();
-	await ensureOptionalDob();
 	const [chart] = await client<PatientRow[]>`
 		SELECT p.*
 		FROM signup_invites s
@@ -1241,7 +1194,6 @@ export async function claimSignupInvite(
 		return { error: 'Enter a phone number using digits, spaces, and + ( ) - .' as const };
 	}
 	try {
-		await ensureMedicalCertificateStore();
 		const dropped: number[] = [];
 		const userId = await client.begin(async (sql) => {
 			const [user] = await sql<{ id: number }[]>`
@@ -1282,35 +1234,7 @@ export async function claimSignupInvite(
 	}
 }
 
-let colleagueInvites: Promise<void> | null = null;
-
-function ensureColleagueInvites() {
-	colleagueInvites ??= client`
-		CREATE TABLE IF NOT EXISTS colleague_invites (
-			token text PRIMARY KEY,
-			doctor_id int NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
-			created_at timestamp NOT NULL,
-			claimed_at timestamp,
-			claimed_doctor_id int REFERENCES doctors(id) ON DELETE SET NULL
-		)
-	`
-		.then(() => client`CREATE INDEX IF NOT EXISTS colleague_invites_doctor_id_idx ON colleague_invites (doctor_id)`)
-		.then(
-			() => client`
-				CREATE UNIQUE INDEX IF NOT EXISTS colleague_invites_open_doctor_idx
-				ON colleague_invites (doctor_id) WHERE claimed_at IS NULL
-			`
-		)
-		.then(() => undefined)
-		.catch((error) => {
-			colleagueInvites = null;
-			throw error;
-		});
-	return colleagueInvites;
-}
-
 export async function issueColleagueInvite(doctorId: number, rotate = false) {
-	await ensureColleagueInvites();
 	if (rotate) {
 		await client`DELETE FROM colleague_invites WHERE doctor_id = ${doctorId} AND claimed_at IS NULL`;
 	}
@@ -1342,7 +1266,6 @@ export async function issueColleagueInvite(doctorId: number, rotate = false) {
 
 export async function colleagueInvitePreview(token: string) {
 	if (!/^[a-f0-9]{32,64}$/.test(token)) return null;
-	await ensureColleagueInvites();
 	const [row] = await client<
 		{ name: string; credentials: string; specialty: string; practice: string; location: string }[]
 	>`
@@ -1369,7 +1292,6 @@ export async function claimColleagueInvite(
 	}
 ) {
 	if (!/^[a-f0-9]{32,64}$/.test(token)) return { error: 'This invite link is not valid.' as const };
-	await ensureColleagueInvites();
 	const name = input.name.trim();
 	const credentials = input.credentials.trim();
 	const specialty = input.specialty.trim();
@@ -1700,31 +1622,7 @@ async function photosByPatient(patientId: number) {
 	`;
 }
 
-let prescriptionPhotoStore: Promise<void> | null = null;
-
-function ensurePrescriptionPhotoStore() {
-	prescriptionPhotoStore ??= client`
-		CREATE TABLE IF NOT EXISTS prescription_photos (
-			id serial PRIMARY KEY,
-			consultation_id integer NOT NULL REFERENCES consultations(id) ON DELETE CASCADE,
-			file_name text NOT NULL,
-			stored_name text NOT NULL,
-			content_type text NOT NULL,
-			created_at timestamp NOT NULL,
-			bytes bytea
-		)
-	`
-		.then(() => client`ALTER TABLE prescription_photos ADD COLUMN IF NOT EXISTS bytes bytea`)
-		.then(() => undefined)
-		.catch((error) => {
-			prescriptionPhotoStore = null;
-			throw error;
-		});
-	return prescriptionPhotoStore;
-}
-
 export async function prescriptionPhotos(consultId: number) {
-	await ensurePrescriptionPhotoStore();
 	const rows = await client<{ id: number; file_name: string; content_type: string; patient_id: number }[]>`
 		SELECT ph.id, ph.file_name, ph.content_type, c.patient_id
 		FROM prescription_photos ph
@@ -1737,38 +1635,8 @@ export async function prescriptionPhotos(consultId: number) {
 	return opened.map(({ id, file_name, content_type }) => ({ id, file_name, content_type }));
 }
 
-let medicalCertificateStore: Promise<void> | null = null;
-
-function ensureMedicalCertificateStore() {
-	medicalCertificateStore ??= client`
-		CREATE TABLE IF NOT EXISTS medical_certificates (
-			id serial PRIMARY KEY,
-			consultation_id int NOT NULL UNIQUE REFERENCES consultations(id) ON DELETE CASCADE,
-			patient_id int NOT NULL REFERENCES patients(id),
-			doctor_id int NOT NULL REFERENCES doctors(id),
-			code text,
-			reason text NOT NULL,
-			rest_from date NOT NULL,
-			rest_until date NOT NULL,
-			issued_on date NOT NULL,
-			status text NOT NULL,
-			created_at timestamp NOT NULL
-		)
-	`
-		.then(() =>
-			client`CREATE UNIQUE INDEX IF NOT EXISTS medical_certificates_code_key ON medical_certificates (code) WHERE code IS NOT NULL`
-		)
-		.then(() => undefined)
-		.catch((error) => {
-			medicalCertificateStore = null;
-			throw error;
-		});
-	return medicalCertificateStore;
-}
-
 async function certificatesOnVisit(patientId: number, consultId: number | null) {
 	if (!consultId) return [];
-	await ensureMedicalCertificateStore();
 	const rows = await client<VisitCertificate[]>`
 		SELECT id, code, reason, rest_from, rest_until, issued_on, status
 		FROM medical_certificates
@@ -1792,7 +1660,6 @@ export type PatientCertificate = {
 };
 
 export async function certificatesForPatient(patientId: number) {
-	await ensureMedicalCertificateStore();
 	const rows = await client<PatientCertificate[]>`
 		SELECT mc.id, mc.code, mc.reason, mc.rest_from, mc.rest_until, mc.issued_on, mc.status,
 			d.name AS doctor_name, d.credentials, d.specialty
@@ -1824,7 +1691,6 @@ export async function saveConsultCertificate(
 	consultId: number,
 	fields: { reason: string; restFrom: string; restUntil: string; issuedOn: string }
 ) {
-	await ensureMedicalCertificateStore();
 	const [consult] = await client<{ id: number; patient_id: number; doctor_id: number; status: string }[]>`
 		SELECT id, patient_id, doctor_id, status FROM consultations WHERE id = ${consultId}
 	`;
@@ -1851,7 +1717,6 @@ export async function saveConsultCertificate(
 }
 
 export async function removeConsultCertificate(consultId: number) {
-	await ensureMedicalCertificateStore();
 	await client`
 		DELETE FROM medical_certificates
 		WHERE consultation_id = ${consultId} AND status = 'draft'
@@ -1859,7 +1724,6 @@ export async function removeConsultCertificate(consultId: number) {
 }
 
 export async function issueConsultCertificate(consultId: number) {
-	await ensureMedicalCertificateStore();
 	const [row] = await client<
 		{
 			id: number;
@@ -1921,7 +1785,6 @@ export type CertificateDocument = {
 
 export async function medicalCertificateView(id: number, patientId: number) {
 	if (!Number.isInteger(id) || id <= 0) return null;
-	await ensureMedicalCertificateStore();
 	const [row] = await client<CertificateDocument[]>`
 		SELECT mc.id, mc.consultation_id, mc.patient_id, mc.doctor_id, mc.code, mc.reason,
 			mc.rest_from, mc.rest_until, mc.issued_on, mc.status,
@@ -1944,7 +1807,6 @@ export async function medicalCertificateView(id: number, patientId: number) {
 }
 
 export async function prescriptionPhotoBytes(id: number) {
-	await ensurePrescriptionPhotoStore();
 	const [row] = await client<{ stored_name: string; patient_id: number }[]>`
 		SELECT p.stored_name, c.patient_id
 		FROM prescription_photos p
@@ -2167,7 +2029,6 @@ export type SelfReportEdit = {
 };
 
 export async function selfReportsFor(patientId: number) {
-	await ensureChartCrypto();
 	const rows = await client<
 		{
 			id: number;
@@ -2777,7 +2638,6 @@ function bookedMinutes(
 }
 
 export async function practiceActivity(doctorId: number): Promise<PracticeActivity> {
-	await ensureChartCrypto();
 	const consults = await client<
 		{ id: number; patient_id: number; started_at: Date | string; status: string; minutes: number | null }[]
 	>`
@@ -2873,7 +2733,6 @@ export type ConsultHistoryItem = {
 };
 
 export async function consultHistory(doctorId: number) {
-	await migrateChartCodes();
 	const consults = await client<
 		{
 			id: number;
@@ -2996,8 +2855,6 @@ type ReferralNotice = {
 };
 
 export async function deleteConsult(consultId: number, doctorId: number, patientId?: number) {
-	await migrateChartCodes();
-	await ensurePrescriptionPhotoStore();
 	const removed = await client.begin(async (sql) => {
 		const [consult] = await sql<
 			{
@@ -3182,7 +3039,6 @@ export async function deleteConsult(consultId: number, doctorId: number, patient
 }
 
 export async function draftConsult(patientId: number, doctorId: number) {
-	await migrateChartCodes();
 	await ensureChartLinks(patientId);
 	let [consult] = await client`
 		SELECT * FROM consultations
@@ -3346,164 +3202,7 @@ function doctorNamed(orderedBy: string, doctorName: string) {
 	return Boolean(last && last.length > 2 && orderedBy.toLowerCase().includes(last));
 }
 
-let chartCodesReady: Promise<void> | null = null;
-
-async function applyChartCodes() {
-	await client`ALTER TABLE consultations ADD COLUMN IF NOT EXISTS edit_copy boolean NOT NULL DEFAULT false`;
-	await client`UPDATE consultations SET edit_copy = true WHERE code LIKE 'VIS-%' AND edit_copy = false`;
-	await client`
-		UPDATE care_orders co
-		SET consultation_uid = 'CON-' || c.doctor_id || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || c.id
-		FROM consultations c
-		JOIN patients p ON p.id = c.patient_id
-		WHERE co.consultation_uid = c.uid
-		  AND c.uid IS NOT NULL
-		  AND c.uid !~ '^CON-[0-9]+-[0-9]+-[0-9]+$'
-	`;
-	await client`
-		UPDATE labs l
-		SET consultation_uid = 'CON-' || c.doctor_id || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || c.id
-		FROM consultations c
-		JOIN patients p ON p.id = c.patient_id
-		WHERE l.consultation_uid = c.uid
-		  AND c.uid IS NOT NULL
-		  AND c.uid !~ '^CON-[0-9]+-[0-9]+-[0-9]+$'
-	`;
-	await client`
-		UPDATE patient_tasks t
-		SET order_uid = 'ORD-' || c.doctor_id || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || o.id
-		FROM consultation_orders o
-		JOIN consultations c ON c.id = o.consultation_id
-		JOIN patients p ON p.id = c.patient_id
-		WHERE t.order_id = o.id
-		  AND (
-			o.uid IS NULL
-			OR o.uid !~ '^ORD-[0-9]+-[0-9]+-[0-9]+$'
-			OR t.order_uid IS DISTINCT FROM ('ORD-' || c.doctor_id || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || o.id)
-		  )
-	`;
-	await client`
-		UPDATE patient_tasks t
-		SET order_uid = 'ORD-' || c.doctor_id || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || o.id
-		FROM consultation_orders o
-		JOIN consultations c ON c.id = o.consultation_id
-		JOIN patients p ON p.id = c.patient_id
-		WHERE t.order_id IS NULL
-		  AND t.order_uid = o.uid
-		  AND o.uid IS NOT NULL
-		  AND o.uid !~ '^ORD-[0-9]+-[0-9]+-[0-9]+$'
-	`;
-	await client`
-		UPDATE care_orders co
-		SET order_uid = 'ORD-' || c.doctor_id || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || o.id
-		FROM consultation_orders o
-		JOIN consultations c ON c.id = o.consultation_id
-		JOIN patients p ON p.id = c.patient_id
-		WHERE co.order_uid = o.uid
-		  AND o.uid IS NOT NULL
-		  AND o.uid !~ '^ORD-[0-9]+-[0-9]+-[0-9]+$'
-	`;
-	await client`
-		UPDATE labs l
-		SET order_uid = 'ORD-' || c.doctor_id || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || o.id
-		FROM consultation_orders o
-		JOIN consultations c ON c.id = o.consultation_id
-		JOIN patients p ON p.id = c.patient_id
-		WHERE l.order_uid = o.uid
-		  AND o.uid IS NOT NULL
-		  AND o.uid !~ '^ORD-[0-9]+-[0-9]+-[0-9]+$'
-	`;
-	await client`
-		UPDATE consultations c
-		SET uid = 'CON-' || c.doctor_id || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || c.id,
-			code = 'CON-' || c.doctor_id || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || c.id
-		FROM patients p
-		WHERE p.id = c.patient_id
-		  AND (
-			c.uid IS NULL
-			OR c.uid IS DISTINCT FROM ('CON-' || c.doctor_id || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || c.id)
-			OR c.code IS DISTINCT FROM ('CON-' || c.doctor_id || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || c.id)
-		  )
-	`;
-	await client`
-		UPDATE consultation_orders o
-		SET uid = 'ORD-' || c.doctor_id || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || o.id
-		FROM consultations c
-		JOIN patients p ON p.id = c.patient_id
-		WHERE o.consultation_id = c.id
-		  AND (
-			o.uid IS NULL
-			OR o.uid IS DISTINCT FROM ('ORD-' || c.doctor_id || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || o.id)
-		  )
-	`;
-	await client`
-		UPDATE patient_tasks t
-		SET uid = 'TSK-' || c.doctor_id || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || t.id
-		FROM consultations c
-		JOIN patients p ON p.id = c.patient_id
-		WHERE t.consultation_id = c.id
-		  AND (
-			t.uid IS NULL
-			OR t.uid IS DISTINCT FROM ('TSK-' || c.doctor_id || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || t.id)
-		  )
-	`;
-	await client`
-		UPDATE labs l
-		SET uid = 'LAB-' || COALESCE(
-			(
-				SELECT d.id FROM doctors d
-				WHERE l.ordering_md ILIKE d.name || '%'
-				ORDER BY length(d.name) DESC
-				LIMIT 1
-			),
-			p.primary_doctor_id
-		) || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || l.id
-		FROM patients p
-		WHERE l.patient_id = p.id
-		  AND COALESCE(
-			(
-				SELECT d.id FROM doctors d
-				WHERE l.ordering_md ILIKE d.name || '%'
-				ORDER BY length(d.name) DESC
-				LIMIT 1
-			),
-			p.primary_doctor_id
-		  ) IS NOT NULL
-		  AND (l.uid IS NULL OR l.uid !~ '^LAB-[0-9]+-[0-9]+-[0-9]+$')
-	`;
-	await client`
-		UPDATE prescriptions rx
-		SET code = 'RX-' || c.doctor_id || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || c.id
-		FROM consultations c
-		JOIN patients p ON p.id = c.patient_id
-		WHERE rx.patient_id = c.patient_id
-		  AND rx.code = 'RX-' || c.id::text
-	`;
-	await client`
-		UPDATE invoices i
-		SET code = 'INV-' || c.doctor_id || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || c.id
-		FROM consultations c
-		JOIN patients p ON p.id = c.patient_id
-		WHERE i.patient_id = c.patient_id
-		  AND i.code = 'INV-' || c.id::text
-	`;
-	await client`UPDATE care_orders SET uid = NULL WHERE uid IS NOT NULL`;
-}
-
-export function migrateChartCodes() {
-	chartCodesReady ??= applyChartCodes().catch((error) => {
-		chartCodesReady = null;
-		throw error;
-	});
-	return chartCodesReady;
-}
-
-async function fillRecordUids() {
-	await migrateChartCodes();
-}
-
 export async function ensureChartLinks(patientId: number, taskId?: number, fileName?: string) {
-	await fillRecordUids();
 	await client`
 		UPDATE patient_tasks t
 		SET order_uid = o.uid
@@ -3641,7 +3340,6 @@ export async function ensureChartLinks(patientId: number, taskId?: number, fileN
 
 export async function tasksForPatient(patientId: number, options?: { forDoctor?: boolean }) {
 	await ensureChartLinks(patientId);
-	await ensureVaccinationStore();
 	const forDoctor = Boolean(options?.forDoctor);
 	try {
 		const rows = await client`
@@ -3872,44 +3570,6 @@ export async function addConsultOrder(
 	}
 }
 
-let vaccinationStore: Promise<void> | null = null;
-
-function ensureVaccinationStore() {
-	vaccinationStore ??= client`
-		CREATE TABLE IF NOT EXISTS vaccinations (
-			id serial PRIMARY KEY,
-			patient_id int NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-			consultation_id int REFERENCES consultations(id) ON DELETE CASCADE,
-			order_id int REFERENCES consultation_orders(id) ON DELETE SET NULL,
-			task_id int REFERENCES patient_tasks(id) ON DELETE SET NULL,
-			doctor_id int REFERENCES doctors(id) ON DELETE SET NULL,
-			name text NOT NULL,
-			given_on date,
-			source text NOT NULL CHECK (source IN ('given', 'ordered', 'self')),
-			status text NOT NULL CHECK (status IN ('done', 'ordered')),
-			note text,
-			lot text,
-			site text,
-			proof_name text,
-			proof_type text,
-			proof_bytes bytea,
-			created_at timestamp NOT NULL,
-			eyes_only boolean NOT NULL DEFAULT false
-		)
-	`
-		.then(() => client`CREATE INDEX IF NOT EXISTS vaccinations_patient_id_idx ON vaccinations (patient_id)`)
-		.then(
-			() =>
-				client`CREATE UNIQUE INDEX IF NOT EXISTS vaccinations_task_id_key ON vaccinations (task_id) WHERE task_id IS NOT NULL`
-		)
-		.then(() => undefined)
-		.catch((error) => {
-			vaccinationStore = null;
-			throw error;
-		});
-	return vaccinationStore;
-}
-
 export type VaccinationCard = {
 	id: number;
 	name: string;
@@ -3974,7 +3634,6 @@ export async function giveVaccination(
 	input: { name: string; givenOn: string; lot: string; site: string; note: string },
 	proof: VaccineProof
 ) {
-	await ensureVaccinationStore();
 	const name = vaccineLabel(input.name);
 	if (!name) return { error: 'Name the vaccination in 120 characters or fewer.' };
 	const givenOn = givenOnDate(input.givenOn);
@@ -4022,7 +3681,6 @@ export async function giveVaccination(
 }
 
 export async function orderVaccination(consultId: number, nameInput: string, noteInput: string) {
-	await ensureVaccinationStore();
 	const name = vaccineLabel(nameInput);
 	if (!name) return { error: 'Name the vaccination in 120 characters or fewer.' };
 	const note = limitedText(noteInput, 500);
@@ -4071,7 +3729,6 @@ export async function orderVaccination(consultId: number, nameInput: string, not
 }
 
 export async function recordOrderedVaccination(taskId: number, patientId: number, givenOnInput: string, proof: VaccineProof) {
-	await ensureVaccinationStore();
 	const givenOn = givenOnDate(givenOnInput);
 	if (!givenOn) return { error: 'Enter the date it was given. It cannot be in the future.' };
 	const [task] = await client<
@@ -4135,7 +3792,6 @@ export async function selfReportVaccination(
 	input: { name: string; givenOn: string; lot: string; site: string; note: string },
 	proof: VaccineProof
 ) {
-	await ensureVaccinationStore();
 	const name = vaccineLabel(input.name);
 	if (!name) return { error: 'Name the vaccination in 120 characters or fewer.' };
 	const givenOn = givenOnDate(input.givenOn);
@@ -4168,7 +3824,6 @@ export async function selfReportVaccination(
 }
 
 export async function vaccinationsForPatient(patientId: number) {
-	await ensureVaccinationStore();
 	const rows = await client<VaccinationCard[]>`
 		SELECT v.id, v.name, v.given_on, v.source, v.status, v.note, v.lot, v.site, v.proof_name, v.order_id, v.eyes_only,
 			d.name AS doctor_name, d.credentials
@@ -4181,7 +3836,6 @@ export async function vaccinationsForPatient(patientId: number) {
 }
 
 export async function vaccinationsForConsult(consultId: number) {
-	await ensureVaccinationStore();
 	const [consult] = await client<{ patient_id: number }[]>`SELECT patient_id FROM consultations WHERE id = ${consultId}`;
 	const rows = await client<VaccinationCard[]>`
 		SELECT v.id, v.patient_id, v.name, v.given_on, v.source, v.status, v.note, v.lot, v.site, v.proof_name, v.order_id,
@@ -4195,7 +3849,6 @@ export async function vaccinationsForConsult(consultId: number) {
 }
 
 export async function vaccinationProof(id: number) {
-	await ensureVaccinationStore();
 	const [row] = await client<
 		{ id: number; patient_id: number; doctor_id: number | null; proof_name: string; proof_type: string | null; eyes_only: boolean | null }[]
 	>`
@@ -4365,7 +4018,6 @@ export async function startConsultForReferral(referralId: number, doctorId: numb
 }
 
 export async function consultForEncounterEdit(patientId: number, encounterId: number, doctorId: number) {
-	await migrateChartCodes();
 	const [visit] = await client<{
 		id: number;
 		consultation_id: number | null;
@@ -4666,7 +4318,6 @@ export async function addPrescriptionPhoto(
 	ext: string,
 	contentType: string
 ) {
-	await ensurePrescriptionPhotoStore();
 	const [count] = await client<{ count: number }[]>`
 		SELECT COUNT(*)::int AS count FROM prescription_photos WHERE consultation_id = ${consultId}
 	`;
@@ -5003,7 +4654,6 @@ export async function acknowledgeLab(id: number, patientId: number) {
 }
 
 export async function orderLab(patientId: number, doctorId: number, name: string, facility: string, orderingMd: string) {
-	await migrateChartCodes();
 	const [lab] = await client<{ id: number }[]>`
 		INSERT INTO labs (patient_id, name, category, status, facility, ordering_md, acknowledged)
 		VALUES (
@@ -6062,7 +5712,6 @@ export async function deleteSelfReport(patientId: number, reportId: number) {
 }
 
 export async function deleteSelfVaccination(patientId: number, vaccinationId: number) {
-	await ensureVaccinationStore();
 	const [row] = await client<{ id: number; proof_name: string | null }[]>`
 		DELETE FROM vaccinations
 		WHERE id = ${vaccinationId} AND patient_id = ${patientId} AND source = 'self'
