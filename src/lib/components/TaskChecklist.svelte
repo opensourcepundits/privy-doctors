@@ -259,6 +259,21 @@
 													</button>
 												</form>
 											{/if}
+											{#if canEditMonitoring && plan.source === 'self'}
+												<form
+													method="POST"
+													action="?/deletePlan"
+													onsubmit={(event) => {
+														if (!confirm(`Remove "${plan.title}" and all its logged readings from your chart?`)) event.preventDefault();
+													}}
+												>
+													<input type="hidden" name="plan_id" value={plan.id} />
+													<button class="btn-sm-danger" type="submit">
+														<span class="material-symbols-outlined text-[15px]">delete_outline</span>
+														Remove from chart
+													</button>
+												</form>
+											{/if}
 										</div>
 
 										{#if editingPlanId === plan.id && canEditMonitoring}

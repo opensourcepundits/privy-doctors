@@ -51,14 +51,16 @@
 				plan: MonitoringPlanRecord;
 		  };
 
-	const VIEW_W = 680;
-	const PAD_L = 46;
-	const PAD_R = 16;
+	let chartWidth = $state(680);
+	const isMobile = $derived(chartWidth < 520);
+	const VIEW_W = $derived(isMobile ? Math.max(296, chartWidth - 28) : 680);
+	const PAD_L = $derived(isMobile ? 36 : 46);
+	const PAD_R = $derived(isMobile ? 12 : 16);
 	const PAD_T = 14;
-	const PAD_B = 24;
-	const PLOT_W = VIEW_W - PAD_L - PAD_R;
-	const TRACK_H = 164;
-	const PLOT_H = TRACK_H - PAD_T - PAD_B;
+	const PAD_B = $derived(isMobile ? 28 : 24);
+	const PLOT_W = $derived(Math.max(180, VIEW_W - PAD_L - PAD_R));
+	const TRACK_H = $derived(isMobile ? 196 : 164);
+	const PLOT_H = $derived(TRACK_H - PAD_T - PAD_B);
 
 	let customPlanIds = $state<number[] | null>(null);
 	let range = $state<TimeRangeKey>('plan');
@@ -287,8 +289,9 @@
 
 	const xTicks = $derived.by(() => {
 		const count = days.length;
-		if (count <= 7) return days;
-		const step = Math.max(1, Math.ceil(count / 6));
+		const limit = isMobile ? 4 : 7;
+		if (count <= limit) return days;
+		const step = Math.max(1, Math.ceil(count / (limit - 1)));
 		const picks: string[] = [];
 		for (let i = 0; i < count; i += step) picks.push(days[i]);
 		if (picks.at(-1) !== days.at(-1)) picks.push(days.at(-1)!);
@@ -368,6 +371,18 @@
 		hoverEntryId != null ? filteredEntries.find((entry) => entry.id === hoverEntryId) ?? null : null
 	);
 
+	const hoveredIndex = $derived(
+		hoveredEntry ? filteredEntries.findIndex((entry) => entry.id === hoveredEntry.id) : -1
+	);
+
+	function stepEntry(delta: -1 | 1) {
+		if (!filteredEntries.length) return;
+		const base = hoveredIndex >= 0 ? hoveredIndex : delta < 0 ? filteredEntries.length : -1;
+		const nextIdx = Math.max(0, Math.min(filteredEntries.length - 1, base + delta));
+		const target = filteredEntries[nextIdx];
+		if (target) inspectEntry(target);
+	}
+
 	const crosshairX = $derived.by(() => {
 		if (hoveredEntry) return xForEntry(hoveredEntry);
 		if (hoverDay) return xForDayCenter(hoverDay);
@@ -398,14 +413,14 @@
 {#if !plans.length}
 	<div class="card text-sm text-muted">No monitoring plans have been created yet.</div>
 {:else}
-	<div class="space-y-3">
+	<div class="space-y-3" bind:clientWidth={chartWidth}>
 		<!-- Top control bar -->
 		<div class="card space-y-3">
-			<div class="flex flex-wrap items-center justify-between gap-2">
-				<div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Time range">
+			<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+				<div class="flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Time range">
 					{#each [['plan', 'Task range'], ['7d', '7 days'], ['14d', '14 days'], ['30d', '30 days'], ['all', 'All']] as [key, label] (key)}
 						<button
-							class="rounded-md border px-2.5 py-1 text-xs font-semibold transition {range === key
+							class="shrink-0 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition {range === key
 								? 'border-brand bg-brand text-white'
 								: 'border-line bg-white text-muted hover:border-line-strong'}"
 							type="button"
@@ -416,22 +431,22 @@
 					{/each}
 				</div>
 
-				<div class="flex rounded-md border border-line-strong bg-white p-0.5 text-xs font-semibold" role="group" aria-label="Visual mode">
+				<div class="grid grid-cols-2 rounded-md border border-line-strong bg-white p-0.5 text-xs font-semibold sm:flex" role="group" aria-label="Visual mode">
 					<button
-						class="inline-flex items-center gap-1 rounded px-2.5 py-1 {viewMode === 'trend' ? 'bg-ink text-white' : 'text-muted'}"
+						class="inline-flex items-center justify-center gap-1 rounded px-2.5 py-1.5 {viewMode === 'trend' ? 'bg-ink text-white' : 'text-muted'}"
 						type="button"
 						onclick={() => (viewMode = 'trend')}
 					>
 						<span class="material-symbols-outlined text-[15px]">stacked_line_chart</span>
-						Stacked timeline
+						<span class="truncate">Timeline</span>
 					</button>
 					<button
-						class="inline-flex items-center gap-1 rounded px-2.5 py-1 {viewMode === 'slots' ? 'bg-ink text-white' : 'text-muted'}"
+						class="inline-flex items-center justify-center gap-1 rounded px-2.5 py-1.5 {viewMode === 'slots' ? 'bg-ink text-white' : 'text-muted'}"
 						type="button"
 						onclick={() => (viewMode = 'slots')}
 					>
 						<span class="material-symbols-outlined text-[15px]">bar_chart</span>
-						By time of day
+						<span class="truncate">By time</span>
 					</button>
 				</div>
 			</div>
@@ -600,8 +615,37 @@
 						</span>
 					{/if}
 				</div>
-				<button class="text-[11px] font-semibold text-muted hover:text-ink" type="button" onclick={clearHover}>Clear</button>
+				<div class="flex shrink-0 items-center gap-1.5">
+					{#if filteredEntries.length > 1}
+						<button
+							class="grid h-7 w-7 place-items-center rounded border border-brand-tint bg-white text-ink disabled:opacity-35"
+							type="button"
+							aria-label="Previous reading"
+							disabled={hoveredIndex === 0}
+							onclick={() => stepEntry(-1)}
+						>
+							<span class="material-symbols-outlined text-[16px]">chevron_left</span>
+						</button>
+						<button
+							class="grid h-7 w-7 place-items-center rounded border border-brand-tint bg-white text-ink disabled:opacity-35"
+							type="button"
+							aria-label="Next reading"
+							disabled={hoveredIndex >= filteredEntries.length - 1}
+							onclick={() => stepEntry(1)}
+						>
+							<span class="material-symbols-outlined text-[16px]">chevron_right</span>
+						</button>
+					{/if}
+					<button class="rounded px-2 py-1 text-[11px] font-semibold text-muted hover:bg-white hover:text-ink" type="button" onclick={clearHover}>Clear</button>
+				</div>
 			</div>
+		{:else if isMobile && viewMode === 'trend' && filteredEntries.length}
+			<p class="flex items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 py-2 text-xs text-muted">
+				<span>Tap any point on a graph to inspect values.</span>
+				<button class="shrink-0 font-semibold text-brand" type="button" onclick={() => inspectEntry(filteredEntries.at(-1)!)}>
+					Inspect latest
+				</button>
+			</p>
 		{/if}
 
 		<!-- Stacked tracks -->
@@ -684,9 +728,9 @@
 								{@const sysPath = bpPoints.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.ySys.toFixed(1)}`).join(' ')}
 								{@const diaPath = bpPoints.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.yDia.toFixed(1)}`).join(' ')}
 
-								<div class="mt-2 overflow-x-auto">
+								<div class="mt-2">
 									<svg
-										class="block w-full min-w-[320px] select-none"
+										class="block w-full select-none"
 										viewBox="0 0 {VIEW_W} {TRACK_H}"
 										role="img"
 										aria-label="{track.metric.label} trend chart"
@@ -773,12 +817,14 @@
 													if (event.key === 'Enter' || event.key === ' ') inspectEntry(pt.entry);
 												}}
 											>
+												<circle cx={pt.x} cy={pt.ySys} r={isMobile ? 16 : 10} fill="transparent" />
+												<circle cx={pt.x} cy={pt.yDia} r={isMobile ? 16 : 10} fill="transparent" />
 												{#if pt.inTarget === false}
-													<circle cx={pt.x} cy={pt.ySys} r={active ? 8.5 : 7} fill="#be123c" fill-opacity="0.16" />
+													<circle cx={pt.x} cy={pt.ySys} r={active ? 9.5 : 8} fill="#be123c" fill-opacity="0.16" />
 												{/if}
-												<line x1={pt.x} y1={pt.ySys} x2={pt.x} y2={pt.yDia} stroke={pt.color} stroke-width={active ? 3 : 2} stroke-opacity="0.65" />
-												<circle cx={pt.x} cy={pt.ySys} r={active ? 5 : 4} fill={pt.color} stroke="white" stroke-width="1.2" />
-												<circle cx={pt.x} cy={pt.yDia} r={active ? 4.5 : 3.5} fill="white" stroke={pt.color} stroke-width="2" />
+												<line x1={pt.x} y1={pt.ySys} x2={pt.x} y2={pt.yDia} stroke={pt.color} stroke-width={active ? 3 : 2.25} stroke-opacity="0.65" />
+												<circle cx={pt.x} cy={pt.ySys} r={active ? (isMobile ? 6.5 : 5) : isMobile ? 5.5 : 4} fill={pt.color} stroke="white" stroke-width="1.2" />
+												<circle cx={pt.x} cy={pt.yDia} r={active ? (isMobile ? 5.5 : 4.5) : isMobile ? 4.5 : 3.5} fill="white" stroke={pt.color} stroke-width="2" />
 											</g>
 										{/each}
 
@@ -815,9 +861,9 @@
 									.filter((p): p is NonNullable<typeof p> => p !== null)}
 								{@const linePath = numPoints.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
 
-								<div class="mt-2 overflow-x-auto">
+								<div class="mt-2">
 									<svg
-										class="block w-full min-w-[320px] select-none"
+										class="block w-full select-none"
 										viewBox="0 0 {VIEW_W} {TRACK_H}"
 										role="img"
 										aria-label="{track.metric.label} trend chart"
@@ -890,33 +936,36 @@
 													if (event.key === 'Enter' || event.key === ' ') inspectEntry(pt.entry);
 												}}
 											>
+												<circle cx={pt.x} cy={pt.y} r={isMobile ? 16 : 10} fill="transparent" />
 												{#if pt.inTarget === false}
-													<circle cx={pt.x} cy={pt.y} r={active ? 8.5 : 7} fill="#be123c" fill-opacity="0.16" />
+													<circle cx={pt.x} cy={pt.y} r={active ? 9.5 : 8} fill="#be123c" fill-opacity="0.16" />
 												{/if}
 												{#if pt.shape === 1}
+													{@const sz = active ? (isMobile ? 10 : 9) : isMobile ? 8.5 : 7}
 													<rect
-														x={pt.x - (active ? 4.5 : 3.5)}
-														y={pt.y - (active ? 4.5 : 3.5)}
-														width={active ? 9 : 7}
-														height={active ? 9 : 7}
+														x={pt.x - sz / 2}
+														y={pt.y - sz / 2}
+														width={sz}
+														height={sz}
 														transform="rotate(45 {pt.x} {pt.y})"
 														fill={pt.color}
 														stroke="white"
 														stroke-width="1.2"
 													/>
 												{:else if pt.shape === 2}
+													{@const sz = active ? (isMobile ? 10 : 9) : isMobile ? 8.5 : 7}
 													<rect
-														x={pt.x - (active ? 4.5 : 3.5)}
-														y={pt.y - (active ? 4.5 : 3.5)}
-														width={active ? 9 : 7}
-														height={active ? 9 : 7}
+														x={pt.x - sz / 2}
+														y={pt.y - sz / 2}
+														width={sz}
+														height={sz}
 														rx="1"
 														fill={pt.color}
 														stroke="white"
 														stroke-width="1.2"
 													/>
 												{:else}
-													<circle cx={pt.x} cy={pt.y} r={active ? 5 : 4} fill={pt.color} stroke="white" stroke-width="1.2" />
+													<circle cx={pt.x} cy={pt.y} r={active ? (isMobile ? 6.5 : 5) : isMobile ? 5.5 : 4} fill={pt.color} stroke="white" stroke-width="1.2" />
 												{/if}
 											</g>
 										{/each}
@@ -952,9 +1001,9 @@
 									.filter((p): p is NonNullable<typeof p> => p !== null)}
 								{@const baseY = yForVal(lo, lo, hi)}
 
-								<div class="mt-2 overflow-x-auto">
+								<div class="mt-2">
 									<svg
-										class="block w-full min-w-[320px] select-none"
+										class="block w-full select-none"
 										viewBox="0 0 {VIEW_W} {TRACK_H}"
 										role="img"
 										aria-label="{track.metric.label} rating chart"
@@ -1014,8 +1063,9 @@
 													if (event.key === 'Enter' || event.key === ' ') inspectEntry(pt.entry);
 												}}
 											>
-												<line x1={pt.x} y1={baseY} x2={pt.x} y2={pt.y} stroke={pt.color} stroke-width={active ? 4 : 3} stroke-linecap="round" stroke-opacity="0.75" />
-												<circle cx={pt.x} cy={pt.y} r={active ? 5 : 4} fill={pt.color} stroke="white" stroke-width="1.2" />
+												<circle cx={pt.x} cy={pt.y} r={isMobile ? 16 : 10} fill="transparent" />
+												<line x1={pt.x} y1={baseY} x2={pt.x} y2={pt.y} stroke={pt.color} stroke-width={active ? 4.5 : 3.5} stroke-linecap="round" stroke-opacity="0.75" />
+												<circle cx={pt.x} cy={pt.y} r={active ? (isMobile ? 6.5 : 5) : isMobile ? 5.5 : 4} fill={pt.color} stroke="white" stroke-width="1.2" />
 											</g>
 										{/each}
 
@@ -1041,10 +1091,10 @@
 									})
 									.filter((p): p is NonNullable<typeof p> => p !== null)}
 
-								<div class="mt-2 overflow-x-auto">
+								<div class="mt-2">
 									<svg
-										class="block w-full min-w-[320px] select-none"
-										viewBox="0 0 {VIEW_W} 76"
+										class="block w-full select-none"
+										viewBox="0 0 {VIEW_W} {isMobile ? 84 : 76}"
 										role="img"
 										aria-label="{track.metric.label} completion strip"
 									>
@@ -1097,11 +1147,12 @@
 													if (event.key === 'Enter' || event.key === ' ') inspectEntry(pt.entry);
 												}}
 											>
+												<circle cx={pt.x} cy="28" r={isMobile ? 16 : 11} fill="transparent" />
 												<rect
-													x={pt.x - (active ? 6 : 5)}
-													y={28 - (active ? 6 : 5)}
-													width={active ? 12 : 10}
-													height={active ? 12 : 10}
+													x={pt.x - (active ? 7 : 6)}
+													y={28 - (active ? 7 : 6)}
+													width={active ? 14 : 12}
+													height={active ? 14 : 12}
 													rx="2.5"
 													fill={pt.yes ? '#059669' : '#cbd5e1'}
 													stroke="white"
@@ -1139,9 +1190,12 @@
 								? track.plan.formula.slots.filter((slot) => selectedSlotKeys.includes(slot.label.toLowerCase()))
 								: track.plan.formula.slots}
 							{@const slotCount = Math.max(1, shownSlots.length)}
-							{@const rowH = 18}
-							{@const matrixH = PAD_T + slotCount * rowH + 26}
-							{@const cellW = PLOT_W / Math.max(1, days.length)}
+							{@const rowH = isMobile ? 24 : 18}
+							{@const matrixPadL = isMobile ? 54 : PAD_L}
+							{@const matrixW = isMobile && days.length > 10 ? Math.max(VIEW_W, matrixPadL + days.length * 24 + PAD_R) : VIEW_W}
+							{@const matrixPlotW = Math.max(160, matrixW - matrixPadL - PAD_R)}
+							{@const matrixH = PAD_T + slotCount * rowH + 28}
+							{@const cellW = matrixPlotW / Math.max(1, days.length)}
 
 							<div class="flex flex-wrap items-center justify-between gap-2">
 								<div>
@@ -1193,24 +1247,26 @@
 
 							<div class="mt-2 overflow-x-auto">
 								<svg
-									class="block w-full min-w-[320px] select-none"
-									viewBox="0 0 {VIEW_W} {matrixH}"
+									class="block select-none"
+									style:width="{matrixW > VIEW_W ? `${matrixW}px` : '100%'}"
+									viewBox="0 0 {matrixW} {matrixH}"
 									role="img"
 									aria-label="Check-in adherence grid"
 								>
-									{#if crosshairX != null}
+									{#if crosshairX != null && matrixW === VIEW_W}
 										<line x1={crosshairX} y1={PAD_T - 4} x2={crosshairX} y2={PAD_T + slotCount * rowH} stroke="#26487a" stroke-width="1" stroke-dasharray="3 3" opacity="0.6" />
 									{/if}
 									{#each shownSlots as slot, rIdx (slot.id)}
 										{@const ry = PAD_T + rIdx * rowH}
-										<text x={PAD_L - 6} y={ry + 11} text-anchor="end" class="fill-[#64748b] font-sans text-[9px] font-medium">
+										{@const boxH = isMobile ? 16 : 12}
+										<text x={matrixPadL - 6} y={ry + boxH / 2 + 5} text-anchor="end" class="fill-[#64748b] font-sans text-[10px] font-medium">
 											{slot.label.length > 8 ? `${slot.label.slice(0, 7)}…` : slot.label}
 										</text>
 										{#each days as day, dIdx (day)}
 											{@const done = adh.byDay.get(day)?.has(slot.id) ?? false}
 											{@const missed = !done && highlightMissing && isScheduledDay(track.plan, day)}
-											{@const cx = PAD_L + dIdx * cellW + cellW / 2}
-											{@const boxW = Math.max(4, Math.min(13, cellW - 3))}
+											{@const cx = matrixPadL + dIdx * cellW + cellW / 2}
+											{@const boxW = Math.max(isMobile ? 12 : 4, Math.min(isMobile ? 16 : 13, cellW - 3))}
 											<g
 												class="cursor-pointer"
 												role="button"
@@ -1231,27 +1287,31 @@
 													}
 												}}
 											>
+												<rect x={cx - cellW / 2} y={ry} width={cellW} height={rowH} fill="transparent" />
 												<rect
 													x={cx - boxW / 2}
-													y={ry + 2}
+													y={ry + (rowH - boxH) / 2}
 													width={boxW}
-													height="12"
-													rx="2.5"
+													height={boxH}
+													rx="3"
 													fill={done ? slot.color : missed ? '#fef3c7' : '#f1f5f9'}
 													stroke={hoverDay === day ? '#16191b' : done ? slot.color : missed ? '#d97706' : '#e2e8f0'}
 													stroke-width={hoverDay === day ? '1.5' : '1'}
 													stroke-dasharray={missed && hoverDay !== day ? '2 1.5' : undefined}
 												/>
 												{#if missed}
-													<circle cx={cx} cy={ry + 8} r="1.5" fill="#d97706" />
+													<circle cx={cx} cy={ry + rowH / 2} r="1.8" fill="#d97706" />
 												{/if}
 											</g>
 										{/each}
 									{/each}
 									{#each xTicks as day (day)}
-										<text x={xForDayCenter(day)} y={matrixH - 5} text-anchor="middle" class="fill-[#64748b] font-sans text-[10px]">
-											{shortDayTick(day)}
-										</text>
+										{@const dIdx = days.indexOf(day)}
+										{#if dIdx >= 0}
+											<text x={matrixPadL + (dIdx + 0.5) * cellW} y={matrixH - 5} text-anchor="middle" class="fill-[#64748b] font-sans text-[10px]">
+												{shortDayTick(day)}
+											</text>
+										{/if}
 									{/each}
 								</svg>
 							</div>

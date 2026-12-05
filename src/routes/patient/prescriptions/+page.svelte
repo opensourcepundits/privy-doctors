@@ -60,6 +60,21 @@
 					<img class="max-h-64 w-full object-contain" src="/files/prescriptions/{photo.id}" alt={photo.file_name} />
 				</a>
 			{/each}
+			{#if !data.preview && (order.code === 'OTC-SELF' || order.prescriber === 'Self-reported')}
+				<form
+					method="POST"
+					action="?/removeSelf"
+					onsubmit={(event) => {
+						if (!confirm('Remove this self-reported supplement from your chart?')) event.preventDefault();
+					}}
+				>
+					<input type="hidden" name="id" value={order.id} />
+					<button class="btn-sm-danger" type="submit">
+						<span class="material-symbols-outlined text-[15px]">delete_outline</span>
+						Remove from chart
+					</button>
+				</form>
+			{/if}
 		</div>
 	</details>
 	<div class="pt-2">

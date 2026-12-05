@@ -24,7 +24,7 @@
 		<p class="kicker">From your consultations &amp; care routines</p>
 		<h1 class="display text-2xl font-bold">To do</h1>
 		<p class="mt-1 max-w-2xl text-sm text-[#64748B]">
-			Upcoming visits, diagnostic tests, vaccinations, and daily tracking plans live here. Log check-ins by situation and open health trends to review progress.
+			Upcoming visits, diagnostic tests, vaccinations, and daily tracking plans live here. Log check-ins by situation and open My tracking to review progress.
 		</p>
 	</div>
 	<div class="flex flex-wrap gap-2">

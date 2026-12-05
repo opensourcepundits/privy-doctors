@@ -14,7 +14,15 @@
 		credentials: string | null;
 	};
 
-	let { shots, viewer = 'patient' }: { shots: Shot[]; viewer?: 'patient' | 'doctor' } = $props();
+	let {
+		shots,
+		viewer = 'patient',
+		removable = false
+	}: {
+		shots: Shot[];
+		viewer?: 'patient' | 'doctor';
+		removable?: boolean;
+	} = $props();
 
 	function calendarDate(value: Date | string | null) {
 		const iso = isoDate(value);
@@ -33,7 +41,7 @@
 
 {#if shots.length}
 	<ul class="space-y-3">
-		{#each shots as shot}
+		{#each shots as shot (shot.id)}
 			<li class="card">
 				<div class="flex items-start justify-between gap-3">
 					<div>
@@ -54,6 +62,22 @@
 						<img class="max-h-64 w-full bg-white object-contain" src="/files/vaccinations/{shot.id}" alt="Proof for {shot.name}" />
 						<span class="block px-3 py-2 text-xs text-[#64748B]">{shot.proof_name}</span>
 					</a>
+				{/if}
+				{#if removable && shot.source === 'self'}
+					<form
+						class="mt-3"
+						method="POST"
+						action="?/remove"
+						onsubmit={(event) => {
+							if (!confirm(`Remove ${shot.name} from your chart?`)) event.preventDefault();
+						}}
+					>
+						<input type="hidden" name="id" value={shot.id} />
+						<button class="btn-sm-danger" type="submit">
+							<span class="material-symbols-outlined text-[15px]">delete_outline</span>
+							Remove from chart
+						</button>
+					</form>
 				{/if}
 			</li>
 		{/each}

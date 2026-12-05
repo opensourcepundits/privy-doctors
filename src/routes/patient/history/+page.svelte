@@ -69,10 +69,16 @@
 						vitals: () => '/patient/vitals',
 						prescriptions: () => '/patient/prescriptions',
 						medications: () => '/patient/medications',
-						privacy: true
+						privacy: true,
+						removable: !data.preview
 					}
 				)}
-		<Timeline {events} back={page.url.pathname + page.url.search} emptyHref={view !== 'all' ? '?view=all' : ''} />
+		<Timeline
+			{events}
+			back={page.url.pathname + page.url.search}
+			emptyHref={view !== 'all' ? '?view=all' : ''}
+			removeAction={!data.preview ? '?/remove' : ''}
+		/>
 	{:catch}
 		<p class="text-sm text-[#64748B]">The history could not be loaded.</p>
 	{/await}

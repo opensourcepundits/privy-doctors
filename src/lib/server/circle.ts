@@ -115,6 +115,84 @@ export async function circleLists(ownerId: number) {
 	return { trustees, sharedWithMe };
 }
 
+export async function pidPrefixes() {
+	const rows = await client<{ pid: string }[]>`SELECT DISTINCT pid FROM patients WHERE pid IS NOT NULL`;
+	const found = new Set<string>();
+	for (const row of rows) {
+		const match = String(row.pid ?? '').trim().match(/^([A-Za-z]+-)/);
+		if (match?.[1]) found.add(match[1].toUpperCase());
+	}
+	if (!found.size) found.add('PID-');
+	return [...found].sort((a, b) => {
+		if (a === 'PID-') return -1;
+		if (b === 'PID-') return 1;
+		return a.localeCompare(b);
+	});
+}
+
+export async function lookupTrusteeCandidate(ownerId: number, prefix: string, rawCode: string) {
+	await ensureChartCrypto();
+	const mode = prefix.trim().toUpperCase();
+	const trimmed = rawCode.trim();
+	if (!trimmed) {
+		return { error: mode === 'EMAIL' ? ('Enter an email address.' as const) : ('Enter the patient number.' as const) };
+	}
+
+	let match: { id: number; pid: string; first_name: string; last_name: string; dob: Date | string | null } | undefined;
+	if (mode === 'EMAIL') {
+		[match] = await client<
+			{ id: number; pid: string; first_name: string; last_name: string; dob: Date | string | null }[]
+		>`
+			SELECT p.id, p.pid, p.first_name, p.last_name, p.dob
+			FROM patients p
+			JOIN users u ON u.id = p.user_id AND u.role = 'patient'
+			WHERE lower(u.email) = lower(${trimmed})
+			LIMIT 1
+		`;
+	} else {
+		const normalizedPrefix = mode.endsWith('-') ? mode : `${mode}-`;
+		const stripped = trimmed.toUpperCase().startsWith(normalizedPrefix)
+			? trimmed.slice(normalizedPrefix.length).trim()
+			: trimmed;
+		if (!stripped) return { error: 'Enter the patient number.' as const };
+		const fullPid = `${normalizedPrefix}${stripped}`;
+		[match] = await client<
+			{ id: number; pid: string; first_name: string; last_name: string; dob: Date | string | null }[]
+		>`
+			SELECT p.id, p.pid, p.first_name, p.last_name, p.dob
+			FROM patients p
+			WHERE lower(p.pid) = lower(${fullPid})
+			LIMIT 1
+		`;
+	}
+
+	if (!match) {
+		return {
+			error:
+				mode === 'EMAIL'
+					? ('No patient account matches that email.' as const)
+					: ('No patient account matches that PID.' as const)
+		};
+	}
+	if (match.id === ownerId) {
+		return { error: 'You cannot add yourself to your circle.' as const };
+	}
+	const [existing] = await client<{ id: number }[]>`
+		SELECT id FROM patient_trustees
+		WHERE patient_id = ${ownerId} AND trustee_patient_id = ${match.id}
+	`;
+	if (existing) return { error: 'That person is already in your circle.' as const };
+
+	const opened = await presentChart(match.id, match);
+	return {
+		candidate: {
+			pid: opened.pid,
+			name: `${opened.first_name} ${opened.last_name}`.trim(),
+			dob: opened.dob ? isoDate(opened.dob) : ''
+		}
+	};
+}
+
 export async function addTrustee(ownerId: number, query: string) {
 	await ensureChartCrypto();
 	const needle = query.trim();

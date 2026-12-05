@@ -1,5 +1,5 @@
-import { error, redirect } from '@sveltejs/kit';
-import { actingPatient, labsFor, logVital, vitalsFor } from '#lib/server/clinic';
+import { error, fail, redirect } from '@sveltejs/kit';
+import { actingPatient, deleteSelfVital, labsFor, logVital, patientForUser, vitalsFor } from '#lib/server/clinic';
 
 export async function load({ parent }) {
 	const { patient } = await parent();
@@ -19,5 +19,14 @@ export const actions = {
 		if (!systolic || !diastolic || !heartRate) return { message: 'Enter blood pressure and heart rate.' };
 		await logVital(patient.id, systolic, diastolic, heartRate, 'Self-reported');
 		redirect(303, '/patient/vitals?notice=Reading saved and transmitted');
+	},
+	remove: async ({ request, locals }) => {
+		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in required.' });
+		const patient = await patientForUser(locals.user.id);
+		if (!patient) return fail(404, { message: 'Patient not found.' });
+		const data = await request.formData();
+		const removed = await deleteSelfVital(patient.id, Number(data.get('id')));
+		if (!removed) return fail(400, { message: 'Only self-reported readings can be removed from your chart.' });
+		redirect(303, '/patient/vitals?notice=Removed%20from%20chart');
 	}
 };

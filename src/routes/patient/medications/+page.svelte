@@ -8,8 +8,8 @@
 
 	let { data, form }: PageProps = $props();
 	let rxView = $state<'today' | 'list'>('today');
-	const current = $derived(data.prescriptions.filter((order) => order.status === 'active').flatMap((order) => order.items.map((item) => ({ ...item, prescriber: order.prescriber, code: order.code, prescription_completes: order.completes_on }))));
-	const past = $derived(data.prescriptions.filter((order) => order.status !== 'active').flatMap((order) => order.items.map((item) => ({ ...item, prescriber: order.prescriber, status: order.status }))));
+	const current = $derived(data.prescriptions.filter((order) => order.status === 'active').flatMap((order) => order.items.map((item) => ({ ...item, prescriber: order.prescriber, code: order.code, prescription_completes: order.completes_on, isSelf: order.code === 'OTC-SELF' || order.prescriber === 'Self-reported' }))));
+	const past = $derived(data.prescriptions.filter((order) => order.status !== 'active').flatMap((order) => order.items.map((item) => ({ ...item, prescriber: order.prescriber, status: order.status, isSelf: order.code === 'OTC-SELF' || order.prescriber === 'Self-reported' }))));
 
 	function noteError(id: number) {
 		if (!form || !('noteItem' in form) || form.noteItem !== id) return '';
@@ -55,6 +55,22 @@
 			<p class="text-xs text-[#64748B]">{med.remaining_label} · {med.refills}</p>
 			{#if med.prescription_completes}<p class="text-xs text-[#64748B]">Prescription completes {formatDate(med.prescription_completes)}</p>{/if}
 			{#if med.completes_on}<p class="text-xs text-[#64748B]">This medicine completes {formatDate(med.completes_on)}</p>{/if}
+			{#if med.isSelf && !data.preview}
+				<form
+					class="mt-2"
+					method="POST"
+					action="?/removeOtc"
+					onsubmit={(event) => {
+						if (!confirm(`Remove ${med.name} from your chart?`)) event.preventDefault();
+					}}
+				>
+					<input type="hidden" name="id" value={med.id} />
+					<button class="btn-sm-danger" type="submit">
+						<span class="material-symbols-outlined text-[15px]">delete_outline</span>
+						Remove from chart
+					</button>
+				</form>
+			{/if}
 			<MedicineNotes itemId={med.id} notes={med.notes} earlier={med.earlier} editable message={noteError(med.id)} />
 		</article>
 	{/each}
@@ -71,6 +87,22 @@
 		<article class="card">
 			<p class="font-semibold">{med.name} {med.strength}</p>
 			<p class="text-sm capitalize">{med.status} · <Mention text={med.prescriber} /></p>
+			{#if med.isSelf && !data.preview}
+				<form
+					class="mt-2"
+					method="POST"
+					action="?/removeOtc"
+					onsubmit={(event) => {
+						if (!confirm(`Remove ${med.name} from your chart?`)) event.preventDefault();
+					}}
+				>
+					<input type="hidden" name="id" value={med.id} />
+					<button class="btn-sm-danger" type="submit">
+						<span class="material-symbols-outlined text-[15px]">delete_outline</span>
+						Remove from chart
+					</button>
+				</form>
+			{/if}
 			<MedicineNotes itemId={med.id} notes={med.notes} earlier={med.earlier} editable message={noteError(med.id)} />
 		</article>
 	{/each}

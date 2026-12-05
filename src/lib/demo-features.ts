@@ -561,7 +561,7 @@ export const PATIENT_DEMO_FEATURES: DemoFeature[] = [
 		title: 'To-Do List, Monitoring Plans & Stackable Graphs',
 		icon: 'stacked_line_chart',
 		summary:
-			'Keep every follow-up action in one checklist. Upload diagnostic test PDFs, record ordered vaccinations, log structured monitoring check-ins, and compare health trends on stackable graphs.',
+			'Keep every follow-up action in one checklist. Upload diagnostic test PDFs, record ordered vaccinations, log structured monitoring check-ins, and review My tracking on stackable graphs.',
 		highlights: [
 			{
 				label: 'Diagnostic test PDF uploads',

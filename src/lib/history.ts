@@ -35,6 +35,11 @@ export type TimelineEvent = {
 		name?: string;
 		on: boolean;
 	};
+	removable?: {
+		kind: 'report' | 'vaccination' | 'monitoring' | 'otc_item' | 'vital' | 'scan';
+		id: number;
+		label: string;
+	};
 };
 
 export function byRecent(a: { at: number; rank?: number }, b: { at: number; rank?: number }) {
@@ -273,6 +278,7 @@ export function historyEvents(
 		prescriptions?: (id: number) => string;
 		medications?: () => string;
 		privacy?: boolean;
+		removable?: boolean;
 	}
 ) {
 	const include = new Set(parts[slice]);
@@ -331,7 +337,8 @@ export function historyEvents(
 					name: file.file_name,
 					image: file.content_type.startsWith('image/')
 				})),
-				privacy: links.privacy ? { kind: 'report', id: report.id, on: eyesOn(report.eyes_only) } : undefined
+				privacy: links.privacy ? { kind: 'report', id: report.id, on: eyesOn(report.eyes_only) } : undefined,
+				removable: links.removable ? { kind: 'report', id: report.id, label: report.title } : undefined
 			});
 		}
 	}
@@ -369,7 +376,8 @@ export function historyEvents(
 				href: links.image(study.id),
 				link: 'View the scan',
 				image: study.image_path ?? '',
-				privacy: links.privacy ? { kind: 'imaging', id: study.id, on: eyesOn(study.eyes_only) } : undefined
+				privacy: links.privacy ? { kind: 'imaging', id: study.id, on: eyesOn(study.eyes_only) } : undefined,
+				removable: links.removable && study.added_by ? { kind: 'scan', id: study.id, label: study.title } : undefined
 			});
 		}
 	}
@@ -395,7 +403,8 @@ export function historyEvents(
 				files: shot.proof_name
 					? [{ href: `/files/vaccinations/${shot.id}`, name: shot.proof_name, image: true }]
 					: [],
-				privacy: links.privacy ? { kind: 'vaccination', id: shot.id, on: eyesOn(shot.eyes_only) } : undefined
+				privacy: links.privacy ? { kind: 'vaccination', id: shot.id, on: eyesOn(shot.eyes_only) } : undefined,
+				removable: links.removable && shot.source === 'self' ? { kind: 'vaccination', id: shot.id, label: shot.name } : undefined
 			});
 		}
 	}
@@ -472,6 +481,10 @@ export function historyEvents(
 				privacy:
 					links.privacy && plan.source === 'self'
 						? { kind: 'monitoring', id: plan.id, on: eyesOn(plan.eyes_only) }
+						: undefined,
+				removable:
+					links.removable && plan.source === 'self'
+						? { kind: 'monitoring', id: plan.id, label: plan.title }
 						: undefined
 			});
 		}
@@ -550,7 +563,11 @@ export function historyEvents(
 				note: '',
 				href: links.vitals ? links.vitals() : '',
 				link: links.vitals ? 'Open vitals' : '',
-				image: ''
+				image: '',
+				removable:
+					links.removable && (!sourceNorm || sourceNorm === 'self-reported' || sourceNorm === 'patient portal')
+						? { kind: 'vital', id: vital.id, label: bp ? `Blood pressure ${bp}` : `Heart rate ${hr}` }
+						: undefined
 			});
 		}
 	}
@@ -572,7 +589,8 @@ export function historyEvents(
 						href: links.medications ? links.medications() : links.prescriptions ? links.prescriptions(order.id) : '',
 						link: links.medications ? 'Open medicines' : links.prescriptions ? 'Open prescription' : '',
 						image: '',
-						privacy: links.privacy ? { kind: 'prescription', id: order.id, on: eyesOn(order.eyes_only) } : undefined
+						privacy: links.privacy ? { kind: 'prescription', id: order.id, on: eyesOn(order.eyes_only) } : undefined,
+						removable: links.removable ? { kind: 'otc_item', id: item.id, label: item.name } : undefined
 					});
 				}
 			}
