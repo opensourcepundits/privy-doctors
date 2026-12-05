@@ -152,7 +152,7 @@
 			</p>
 		</article>
 	{:else}
-		<div class="flex rounded-md border border-line-strong bg-white p-0.5 text-xs font-semibold sm:w-fit" role="group" aria-label="Medicine graph view">
+		<div class="flex gap-0.5 rounded-md border border-line-strong bg-white p-0.5 text-xs font-semibold sm:w-fit" role="group" aria-label="Medicine graph view">
 			<button
 				class="inline-flex flex-1 items-center justify-center gap-1.5 rounded px-3 py-1.5 sm:flex-none {mode === 'timeseries' ? 'bg-ink text-white' : 'text-muted'}"
 				type="button"
@@ -193,7 +193,7 @@
 						{visiblePoints.length === 1 ? 'data point' : 'data points'} · Tap any point for details.
 					</p>
 				</div>
-				<div class="inline-flex rounded-md border border-line bg-canvas p-0.5 text-xs font-semibold" role="group" aria-label="Time range">
+				<div class="inline-flex w-fit max-w-full gap-0.5 rounded-md border border-line bg-canvas p-0.5 text-xs font-semibold" role="group" aria-label="Time range">
 					{#each [['14d', '14d'], ['30d', '30d'], ['90d', '90d'], ['all', 'All']] as [id, label] (id)}
 						<button
 							class="rounded px-2.5 py-1.5 {range === id ? 'bg-ink text-white' : 'text-muted hover:text-ink'}"

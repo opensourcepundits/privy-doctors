@@ -75,8 +75,8 @@
 	role={mode}
 	aria-label={ariaLabel}
 	class={[
-		'inline-flex rounded-lg border border-line-strong bg-surface p-0.5',
-		fullWidth && 'grid w-full',
+		fullWidth ? 'grid w-full' : 'inline-flex w-fit max-w-full',
+		'gap-0.5 rounded-lg border border-line-strong bg-surface p-0.5',
 		className
 	]}
 	style:grid-template-columns={fullWidth ? `repeat(${options.length}, minmax(0, 1fr))` : undefined}
@@ -95,6 +95,7 @@
 			onkeydown={(event) => onKeyDown(event, index)}
 			class={[
 				'inline-flex min-w-0 items-center justify-center gap-1.5 rounded-md font-semibold transition-colors motion-reduce:transition-none',
+				fullWidth && 'w-full',
 				size === 'sm' ? 'min-h-8 px-2.5 py-1 text-xs pointer-coarse:min-h-10' : 'min-h-10 px-3 py-1.5 text-sm pointer-coarse:min-h-11',
 				active
 					? tone === 'brand'
