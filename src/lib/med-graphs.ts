@@ -30,6 +30,7 @@ export type MedSeries = {
 	status: string;
 	schedule: string;
 	pointsCount: number;
+	reportId?: number;
 };
 
 export type MedPoint = {
@@ -48,6 +49,7 @@ export type MedPoint = {
 	where: string;
 	detail: string;
 	sourceLabel: string;
+	reportId?: number;
 };
 
 export type MedGraphInput = {
@@ -402,7 +404,7 @@ export function buildMedGraphData(input: MedGraphInput): {
 			const seriesId = `self-${report.id}-${idx}`;
 			const color = colorAt(series.length);
 			const dose = med.dose?.trim() || '';
-			const schedule = [med.instruction?.trim(), report.detail?.trim()].filter(Boolean).join(' · ');
+			const schedule = med.instruction?.trim() || '';
 			const status = ongoing ? 'ongoing' : toDate && toDate < input.today ? 'completed' : 'recorded';
 
 			const item: MedSeries = {
@@ -419,7 +421,8 @@ export function buildMedGraphData(input: MedGraphInput): {
 				where,
 				status,
 				schedule,
-				pointsCount: 0
+				pointsCount: 0,
+				reportId: report.id
 			};
 			series.push(item);
 
@@ -437,8 +440,9 @@ export function buildMedGraphData(input: MedGraphInput): {
 				kindLabel: 'Self-reported',
 				fromWhen: fromWhenLabel,
 				where,
-				detail: schedule || 'Self-reported medicine',
-				sourceLabel: 'Self-reported'
+				detail: schedule,
+				sourceLabel: 'Self-reported',
+				reportId: report.id
 			});
 			item.pointsCount += 1;
 
@@ -457,8 +461,9 @@ export function buildMedGraphData(input: MedGraphInput): {
 					kindLabel: 'Ended',
 					fromWhen: fromWhenLabel,
 					where,
-					detail: schedule || 'Medicine course ended',
-					sourceLabel: 'Self-reported'
+					detail: schedule,
+					sourceLabel: 'Self-reported',
+					reportId: report.id
 				});
 				item.pointsCount += 1;
 			}

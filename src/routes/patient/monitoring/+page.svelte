@@ -19,9 +19,9 @@
 
 	let { data, form }: PageProps = $props();
 	let builderOverride = $state<boolean | null>(null);
-	let pickedCheckInPlanId = $state<number | null>(null);
 	let editingPlanId = $state<number | null>(null);
 	let tabOverride = $state<'tracking' | 'meds' | 'calendar' | null>(null);
+	let expandedOverrides = $state<Record<number, boolean>>({});
 
 	let pendingDelete = $state<{ id: number; title: string } | null>(null);
 	let deleteOpen = $state(false);
@@ -33,16 +33,36 @@
 	const builderOpen = $derived(
 		builderOverride ?? Boolean(form && 'monitoringBuilder' in form && form.monitoringBuilder)
 	);
-	const activePlans = $derived(data.plans.filter((plan) => plan.status === 'active'));
-	const selectedCheckInPlan = $derived(
-		activePlans.find((plan) => plan.id === (pickedCheckInPlanId ?? data.initialPlanIds[0])) ?? activePlans[0] ?? null
-	);
+	const requestedPlanId = $derived.by(() => {
+		const raw = Number(page.url.searchParams.get('plan'));
+		return Number.isInteger(raw) && raw > 0 ? raw : null;
+	});
+
+	const activeCount = $derived(data.plans.filter((plan) => plan.status === 'active').length);
+	const pausedCount = $derived(data.plans.filter((plan) => plan.status === 'paused').length);
+	const completedCount = $derived(data.plans.filter((plan) => plan.status === 'completed').length);
+
+	const orderedPlans = $derived.by(() => {
+		const rank = (status: string) => (status === 'active' ? 0 : status === 'paused' ? 1 : 2);
+		return [...data.plans].sort((a, b) => rank(a.status) - rank(b.status));
+	});
 
 	const viewOptions = [
 		{ value: 'tracking', label: 'Tracking', icon: 'stacked_line_chart' },
 		{ value: 'meds', label: 'Med graphs', icon: 'medication' },
 		{ value: 'calendar', label: 'Calendar', icon: 'calendar_month' }
 	] as const;
+
+	function isPlanExpanded(planId: number) {
+		if (planId in expandedOverrides) return expandedOverrides[planId];
+		return requestedPlanId === planId;
+	}
+
+	function togglePlan(planId: number) {
+		const next = !isPlanExpanded(planId);
+		expandedOverrides = { ...expandedOverrides, [planId]: next };
+		if (!next && editingPlanId === planId) editingPlanId = null;
+	}
 
 	function askDelete(plan: { id: number; title: string }) {
 		pendingDelete = plan;
@@ -64,7 +84,7 @@
 		<p class="kicker mt-1">Tracking &amp; progress</p>
 		<h1 class="display text-2xl font-bold text-ink">My tracking</h1>
 		<p class="mt-0.5 max-w-2xl text-sm text-muted">
-			Review treatments, medicines, and monitoring plans over time. Compare metrics or multiple plans on one timeline, or by time of day.
+			Review treatments, medicines, and monitoring plans over time. Open any tracked item to log a check-in, adjust plan controls, or inspect its graphs.
 		</p>
 	</div>
 	<div class="flex flex-wrap items-center gap-2">
@@ -112,147 +132,168 @@
 			showFilters
 		/>
 	{:else}
-		{#if !data.preview && selectedCheckInPlan}
-			<article class="card space-y-3">
-				<div class="flex flex-wrap items-center justify-between gap-2">
-					<div>
-						<p class="text-xs font-semibold text-muted">Quick check-in · Today ({formatDate(activeToday)})</p>
-						<h2 class="display text-base font-semibold text-ink">{selectedCheckInPlan.title}</h2>
-					</div>
-					{#if activePlans.length > 1}
-						<div class="flex flex-wrap gap-1.5" role="group" aria-label="Choose monitoring plan">
-							{#each activePlans as plan (plan.id)}
-								<button
-									class={[
-										'min-h-8 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
-										selectedCheckInPlan.id === plan.id
-											? 'border-brand bg-brand text-surface'
-											: 'border-line bg-surface text-muted hover:border-brand hover:text-ink'
-									]}
-									type="button"
-									aria-pressed={selectedCheckInPlan.id === plan.id}
-									onclick={() => (pickedCheckInPlanId = plan.id)}
-								>
-									{plan.title}
-								</button>
-							{/each}
-						</div>
-					{/if}
+		<!-- Plan count summary -->
+		<div
+			class={[
+				'grid gap-2.5',
+				completedCount > 0 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
+			]}
+			aria-label="Tracking plan counts"
+		>
+			<div class="card px-3.5 py-3">
+				<p class="kicker">Plans</p>
+				<p class="display nums mt-1 text-2xl font-bold text-ink">{data.plans.length}</p>
+			</div>
+			<div class="card px-3.5 py-3">
+				<p class="kicker">Active</p>
+				<p class="display nums mt-1 text-2xl font-bold text-brand">{activeCount}</p>
+			</div>
+			<div class="card px-3.5 py-3">
+				<p class="kicker">Paused</p>
+				<p class="display nums mt-1 text-2xl font-bold text-muted">{pausedCount}</p>
+			</div>
+			{#if completedCount > 0}
+				<div class="card px-3.5 py-3">
+					<p class="kicker">Completed</p>
+					<p class="display nums mt-1 text-2xl font-bold text-success-fg">{completedCount}</p>
 				</div>
-				<MonitoringCheckIn
-					plan={selectedCheckInPlan}
-					entries={data.entries.filter((entry) => entry.plan_id === selectedCheckInPlan.id)}
-					today={activeToday}
-				/>
-			</article>
-		{/if}
+			{/if}
+		</div>
 
-		{#if data.plans.length}
-			<MonitoringChartStack
-				plans={data.plans}
-				entries={data.entries}
-				today={activeToday}
-				initialPlanIds={data.initialPlanIds}
-				allowDeleteEntry={!data.preview}
-			/>
-
-			<div class="space-y-2 pt-2">
-				<h2 class="display text-base font-semibold text-ink">Your monitoring plans</h2>
-				<div class="grid gap-3 sm:grid-cols-2">
-					{#each data.plans as plan (plan.id)}
-						{@const count = data.entries.filter((entry) => entry.plan_id === plan.id).length}
-						<article class="card space-y-2">
-							<div class="flex items-start justify-between gap-2">
-								<div class="min-w-0">
-									<p class="text-xs font-semibold text-muted">{plan.source === 'ordered' ? 'Ordered by clinician' : 'Self-started'}</p>
-									<h3 class="mt-0.5 font-semibold text-ink">{plan.title}</h3>
-								</div>
-								<div class="flex shrink-0 items-center gap-1.5">
-									{#if !data.preview && plan.source === 'self'}
-										<EyesOnly
-											kind="monitoring"
-											id={plan.id}
-											on={Boolean(plan.eyes_only)}
-											back={page.url.pathname + page.url.search}
-										/>
-									{/if}
-									<Badge
-										tone={plan.status === 'completed'
-											? 'success'
-											: plan.status === 'paused'
-												? 'muted'
-												: 'brand'}
-									>
-										{plan.status}
-									</Badge>
-								</div>
+		{#if orderedPlans.length}
+			<div class="space-y-3">
+				{#each orderedPlans as plan (plan.id)}
+					{@const planEntries = data.entries.filter((entry) => entry.plan_id === plan.id)}
+					{@const open = isPlanExpanded(plan.id)}
+					<article class="card overflow-hidden p-0">
+						<button
+							class="flex w-full items-start justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-subtle motion-reduce:transition-none"
+							type="button"
+							aria-expanded={open}
+							onclick={() => togglePlan(plan.id)}
+						>
+							<div class="min-w-0 flex-1">
+								<p class="kicker">{plan.source === 'ordered' ? 'Ordered by clinician' : 'Self-started'}</p>
+								<h2 class="mt-0.5 text-base font-semibold text-ink">{plan.title}</h2>
+								<p class="mt-0.5 text-xs text-brand">{describeMonitoringPlan(plan.formula, plan.starts_on, plan.ends_on)}</p>
+								<p class="mt-1 text-xs text-muted">
+									<strong class="nums text-ink">{planEntries.length}</strong> {planEntries.length === 1 ? 'reading' : 'readings'}
+									{#if plan.doctor_name} · <Mention text={plan.doctor_name} />{/if}
+									· Started {formatDate(plan.starts_on)}
+								</p>
 							</div>
-							<p class="text-xs text-brand">{describeMonitoringPlan(plan.formula, plan.starts_on, plan.ends_on)}</p>
-							{#if plan.instructions}
-								<p class="text-xs text-muted">{plan.instructions}</p>
-							{/if}
-							<p class="text-xs text-muted">
-								<strong class="nums text-ink">{count}</strong> {count === 1 ? 'reading' : 'readings'}
-								{#if plan.doctor_name} · <Mention text={plan.doctor_name} />{/if}
-								· Started {formatDate(plan.starts_on)}
-							</p>
-							{#if !data.preview}
-								<div class="flex flex-wrap gap-1.5 pt-1">
-									<button
-										class="btn-sm-line"
-										type="button"
-										onclick={() => (editingPlanId = editingPlanId === plan.id ? null : plan.id)}
-									>
-										<Icon name={editingPlanId === plan.id ? 'close' : 'edit'} class="text-[15px]" />
-										{editingPlanId === plan.id ? 'Close edit' : 'Edit plan'}
-									</button>
-									{#if plan.status === 'active'}
-										<form method="POST" action="?/toggleMonitoringStatus" use:enhance>
-											<input type="hidden" name="plan_id" value={plan.id} />
-											<input type="hidden" name="status" value="paused" />
-											<button class="btn-sm-line" type="submit">Pause</button>
-										</form>
-										<form method="POST" action="?/toggleMonitoringStatus" use:enhance>
-											<input type="hidden" name="plan_id" value={plan.id} />
-											<input type="hidden" name="status" value="completed" />
-											<button class="btn-sm-line" type="submit">Mark complete</button>
-										</form>
-									{:else}
-										<form method="POST" action="?/toggleMonitoringStatus" use:enhance>
-											<input type="hidden" name="plan_id" value={plan.id} />
-											<input type="hidden" name="status" value="active" />
-											<button class="btn-sm-line" type="submit">Resume</button>
-										</form>
-									{/if}
-									{#if plan.source === 'self'}
-										<button
-											class="btn-icon-danger"
-											type="button"
-											aria-label="Remove from chart"
-											title="Remove from chart"
-											onclick={() => askDelete({ id: plan.id, title: plan.title })}
-										>
-											<Icon name="delete_outline" class="text-[18px]" />
-										</button>
-									{/if}
-								</div>
-								{#if editingPlanId === plan.id}
-									<div class="pt-2">
-										<MonitoringPlanBuilder
-											action="?/updateMonitoring"
-											today={activeToday}
-											role="patient"
-											initialPlan={plan}
-											submitLabel="Save plan changes"
-											oncancel={() => (editingPlanId = null)}
-											onsaved={() => (editingPlanId = null)}
-										/>
-									</div>
+							<div class="flex shrink-0 items-center gap-2 pt-0.5">
+								<Badge
+									tone={plan.status === 'completed'
+										? 'success'
+										: plan.status === 'paused'
+											? 'muted'
+											: 'brand'}
+								>
+									{plan.status}
+								</Badge>
+								<span class="grid h-8 w-8 place-items-center rounded-md text-muted" aria-hidden="true">
+									<Icon
+										name="expand_more"
+										class={['text-[20px] transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-180']}
+									/>
+								</span>
+							</div>
+						</button>
+
+						{#if open}
+							<div class="space-y-4 border-t border-line px-4 py-4">
+								{#if plan.instructions}
+									<p class="text-sm text-ink-secondary">{plan.instructions}</p>
 								{/if}
-							{/if}
-						</article>
-					{/each}
-				</div>
+
+								{#if !data.preview}
+									<div class="flex flex-wrap items-center gap-2">
+										<button
+											class="btn-sm-line"
+											type="button"
+											onclick={() => (editingPlanId = editingPlanId === plan.id ? null : plan.id)}
+										>
+											<Icon name={editingPlanId === plan.id ? 'close' : 'edit'} class="text-[15px]" />
+											{editingPlanId === plan.id ? 'Close edit' : 'Edit plan'}
+										</button>
+										{#if plan.status === 'active'}
+											<form method="POST" action="?/toggleMonitoringStatus" use:enhance>
+												<input type="hidden" name="plan_id" value={plan.id} />
+												<input type="hidden" name="status" value="paused" />
+												<button class="btn-sm-line" type="submit">Pause</button>
+											</form>
+											<form method="POST" action="?/toggleMonitoringStatus" use:enhance>
+												<input type="hidden" name="plan_id" value={plan.id} />
+												<input type="hidden" name="status" value="completed" />
+												<button class="btn-sm-line" type="submit">Mark complete</button>
+											</form>
+										{:else}
+											<form method="POST" action="?/toggleMonitoringStatus" use:enhance>
+												<input type="hidden" name="plan_id" value={plan.id} />
+												<input type="hidden" name="status" value="active" />
+												<button class="btn-sm-line" type="submit">Resume</button>
+											</form>
+										{/if}
+										{#if plan.source === 'self'}
+											<EyesOnly
+												kind="monitoring"
+												id={plan.id}
+												on={Boolean(plan.eyes_only)}
+												back={page.url.pathname + page.url.search}
+											/>
+											<button
+												class="btn-icon-danger"
+												type="button"
+												aria-label="Remove from chart"
+												title="Remove from chart"
+												onclick={() => askDelete({ id: plan.id, title: plan.title })}
+											>
+												<Icon name="delete_outline" class="text-[18px]" />
+											</button>
+										{/if}
+									</div>
+
+									{#if editingPlanId === plan.id}
+										<div class="pt-1">
+											<MonitoringPlanBuilder
+												action="?/updateMonitoring"
+												today={activeToday}
+												role="patient"
+												initialPlan={plan}
+												submitLabel="Save plan changes"
+												oncancel={() => (editingPlanId = null)}
+												onsaved={() => (editingPlanId = null)}
+											/>
+										</div>
+									{/if}
+
+									{#if plan.status === 'active'}
+										<div class="space-y-2 border-t border-line pt-3">
+											<p class="text-xs font-semibold text-muted">
+												Quick check-in · Today ({formatDate(activeToday)})
+											</p>
+											<MonitoringCheckIn
+												{plan}
+												entries={planEntries}
+												today={activeToday}
+											/>
+										</div>
+									{/if}
+								{/if}
+
+								<MonitoringChartStack
+									plans={[plan]}
+									entries={planEntries}
+									today={activeToday}
+									initialPlanIds={[plan.id]}
+									allowDeleteEntry={!data.preview}
+									embedded
+								/>
+							</div>
+						{/if}
+					</article>
+				{/each}
 			</div>
 		{:else}
 			<article class="card space-y-3 text-sm text-muted">

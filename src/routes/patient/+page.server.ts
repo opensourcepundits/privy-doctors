@@ -113,10 +113,11 @@ function reportedDoses(reports: Awaited<ReturnType<typeof selfReportsFor>>) {
 					strength: dose || 'Medicine',
 					form: 'Self-reported',
 					frequency: dose,
-					sig: report.detail,
-					schedule_detail: dose || report.detail || 'Self-reported medicine',
+					sig: null,
+					schedule_detail: dose || 'Self-reported medicine',
 					date_range: dateRange,
-					prescriber: report.added_by || 'Self-reported'
+					prescriber: report.added_by || 'Self-reported',
+					report_id: report.id
 				});
 			}
 			continue;
@@ -126,11 +127,12 @@ function reportedDoses(reports: Awaited<ReturnType<typeof selfReportsFor>>) {
 			strength: 'Treatment',
 			form: 'Self-reported',
 			frequency: '',
-			sig: report.detail,
-			schedule_detail: report.detail || 'Self-reported treatment',
+			sig: null,
+			schedule_detail: 'Self-reported treatment',
 			date_range: dateRange,
 			prescriber: report.added_by || 'Self-reported',
-			anytime: true
+			anytime: true,
+			report_id: report.id
 		});
 	}
 	return doses;

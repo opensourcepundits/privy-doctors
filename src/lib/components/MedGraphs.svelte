@@ -7,11 +7,13 @@
 	let {
 		series,
 		points,
-		today
+		today,
+		reportHrefBase = '/patient/reports'
 	}: {
 		series: MedSeries[];
 		points: MedPoint[];
 		today: string;
+		reportHrefBase?: string;
 	} = $props();
 
 	type RangeOption = '14d' | '30d' | '90d' | 'all';
@@ -457,10 +459,17 @@
 							<dt class="font-medium text-muted">Where / source</dt>
 							<dd class="mt-0.5 font-semibold text-ink">{selectedPoint.where}</dd>
 						</div>
-						{#if selectedPoint.detail}
+						{#if selectedPoint.detail && !selectedPoint.reportId}
 							<div class="sm:col-span-2">
 								<dt class="font-medium text-muted">Details</dt>
 								<dd class="mt-0.5 text-ink">{selectedPoint.detail}</dd>
+							</div>
+						{/if}
+						{#if selectedPoint.reportId}
+							<div class="sm:col-span-2 pt-1">
+								<a class="btn-sm-line" href="{reportHrefBase}/{selectedPoint.reportId}">
+									View full event
+								</a>
 							</div>
 						{/if}
 					</dl>
@@ -479,7 +488,7 @@
 			</h2>
 			<ul class="grid gap-3 sm:grid-cols-2">
 				{#each series as item (item.id)}
-					<li class="card space-y-2">
+					<li class="card card-fill space-y-2">
 						<div class="flex items-start justify-between gap-2">
 							<div class="flex min-w-0 items-start gap-2">
 								<span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style:background={item.color}></span>
@@ -503,21 +512,28 @@
 								<dt class="text-muted">Where</dt>
 								<dd class="text-right font-medium text-ink">{item.where}</dd>
 							</div>
-							{#if item.schedule}
+							{#if item.schedule && item.sourceKind !== 'self_reported'}
 								<p class="pt-1 text-muted">{item.schedule}</p>
 							{/if}
 						</dl>
-						<div class="flex items-center justify-between gap-2 border-t border-line pt-2">
+						<div class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
 							<span class="nums text-xs text-muted">
 								{item.pointsCount} {item.pointsCount === 1 ? 'point' : 'points'} · <span class="capitalize">{item.status}</span>
 							</span>
-							<button
-								class="btn-sm-line"
-								type="button"
-								onclick={() => focusSeries(item)}
-							>
-								{filterSeriesId === item.id ? 'Show all' : 'Focus on graph'}
-							</button>
+							<div class="flex flex-wrap items-center gap-1.5">
+								{#if item.sourceKind === 'self_reported' && item.reportId}
+									<a class="btn-sm-line" href="{reportHrefBase}/{item.reportId}">
+										View full event
+									</a>
+								{/if}
+								<button
+									class="btn-sm-line"
+									type="button"
+									onclick={() => focusSeries(item)}
+								>
+									{filterSeriesId === item.id ? 'Show all' : 'Focus on graph'}
+								</button>
+							</div>
 						</div>
 					</li>
 				{/each}

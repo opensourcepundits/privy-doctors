@@ -29,7 +29,8 @@
 		initialPlanIds = [],
 		allowDeleteEntry = false,
 		deleteAction = '?/deleteEntry',
-		compact = false
+		compact = false,
+		embedded = false
 	}: {
 		plans: MonitoringPlanRecord[];
 		entries: MonitoringEntryRecord[];
@@ -38,6 +39,7 @@
 		allowDeleteEntry?: boolean;
 		deleteAction?: string;
 		compact?: boolean;
+		embedded?: boolean;
 	} = $props();
 
 	let deleteDialogOpen = $state(false);
@@ -439,7 +441,7 @@
 {:else}
 	<div class="space-y-3" bind:clientWidth={chartWidth}>
 		<!-- Top control bar -->
-		<div class="card space-y-3">
+		<div class={embedded ? 'space-y-3 border-t border-line pt-3' : 'card space-y-3'}>
 			<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
 				<div class="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Time range">
 					{#each [['plan', 'Task range'], ['7d', '7 days'], ['14d', '14 days'], ['30d', '30 days'], ['all', 'All']] as [key, label] (key)}
@@ -1362,7 +1364,7 @@
 					{@const summary = summarizeMetric(track.metric, planEntries, track.plan.formula.slots)}
 					{@const targetText = targetLabel(track.metric)}
 
-					<article class="card space-y-3">
+					<article class={embedded ? 'space-y-3 rounded-lg border border-line bg-surface-subtle p-3' : 'card space-y-3'}>
 						<div class="flex flex-wrap items-baseline justify-between gap-2">
 							<div>
 								<h3 class="display text-sm font-semibold text-ink">{track.metric.label}</h3>
@@ -1415,7 +1417,7 @@
 
 		<!-- Collapsible chronological entry logbook -->
 		{#if !compact}
-			<div class="card">
+			<div class={embedded ? 'border-t border-line pt-3' : 'card'}>
 				<div class="flex items-center justify-between gap-2">
 					<div>
 						<p class="kicker">Logged readings</p>

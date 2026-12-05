@@ -302,6 +302,33 @@ export async function patientByPid(pid: string) {
 	return patient ? presentChart(patient.id, patient) : null;
 }
 
+export async function lookupPatientByPid(doctorId: number, rawPid: string) {
+	const cleaned = rawPid.trim().replace(/\s+/g, '-');
+	if (!cleaned) return { error: 'Enter a patient ID (for example, PID-4089).' as const };
+	const numericMatch = cleaned.match(/^(?:pid-?)?(\d+)$/i);
+	const normalized = numericMatch ? `PID-${numericMatch[1]}` : cleaned;
+	const [row] = await client<PatientRow[]>`
+		SELECT * FROM patients
+		WHERE lower(pid) = lower(${cleaned}) OR lower(pid) = lower(${normalized})
+		LIMIT 1
+	`;
+	if (!row) return { error: 'No patient matches that PID.' as const };
+	const opened = await presentChart(row.id, row);
+	if (opened.shredded) return { error: 'No patient matches that PID.' as const };
+	const access = await accessStatus(row.id, doctorId);
+	return {
+		patient: {
+			pid: opened.pid,
+			first_name: opened.first_name,
+			last_name: opened.last_name,
+			dob: opened.dob ? isoDate(opened.dob) : null,
+			sex: opened.sex,
+			access,
+			has_portal: Boolean(row.user_id)
+		}
+	};
+}
+
 export async function portalPatient() {
 	const [patient] = await client<PatientRow[]>`
 		SELECT * FROM patients WHERE pid = 'PID-4089'
