@@ -6,7 +6,6 @@ import {
 	entryIsoDate,
 	formatEntrySummary,
 	isMedicinePlan,
-	type MonitoringEntryRecord,
 	type MonitoringPlanRecord
 } from '#lib/monitoring';
 import { doctorsLabel, parseMeds, reportKindLabel } from '#lib/report-form';
@@ -18,6 +17,8 @@ export type CalendarCategory =
 	| 'visit'
 	| 'diagnostic'
 	| 'vaccination'
+	| 'vital'
+	| 'task'
 	| 'report'
 	| 'certificate';
 
@@ -49,16 +50,83 @@ export const CALENDAR_CATEGORY_META: Record<
 	visit: { label: 'Visits', color: '#0369a1' },
 	diagnostic: { label: 'Labs & scans', color: '#047857' },
 	vaccination: { label: 'Vaccinations', color: '#0f766e' },
+	vital: { label: 'Vitals', color: '#0e7490' },
+	task: { label: 'Tasks', color: '#475569' },
 	report: { label: 'Self reports', color: '#be123c' },
 	certificate: { label: 'Certificates', color: '#b45309' }
 };
 
+export type CalendarLinks = {
+	visit?: (id: number) => string;
+	consult?: (id: number, live: boolean) => string;
+	appointment?: () => string;
+	lab?: (id: number) => string;
+	image?: (id: number) => string;
+	report?: (id: number) => string;
+	monitoring?: (planId: number) => string;
+	prescription?: (orderId: number) => string;
+	vaccination?: () => string;
+	vital?: () => string;
+	task?: (taskId: number, hasPdf: boolean) => string;
+	certificate?: (id: number) => string;
+};
+
+export function patientCalendarLinks(): CalendarLinks {
+	return {
+		visit: (id) => `/patient/visits/${id}`,
+		appointment: () => '/patient/tasks#visits',
+		lab: (id) => `/patient/labs/${id}`,
+		image: (id) => `/patient/imaging/${id}`,
+		report: (id) => `/patient/reports/${id}`,
+		monitoring: (planId) => `/patient/monitoring?plan=${planId}`,
+		prescription: () => '/patient/prescriptions',
+		vaccination: () => '/patient/vaccinations',
+		vital: () => '/patient/vitals',
+		task: (id, hasPdf) => (hasPdf ? `/files/tasks/${id}` : '/patient/tasks'),
+		certificate: (id) => `/patient/certificates/${id}`
+	};
+}
+
+export function doctorCalendarLinks(pid: string): CalendarLinks {
+	return {
+		visit: (id) => `/doctor/patients/${pid}/visits/${id}`,
+		consult: (id, live) =>
+			live ? `/doctor/patients/${pid}/consult` : `/doctor/patients/${pid}/consults/${id}`,
+		lab: (id) => `/doctor/patients/${pid}/labs/${id}`,
+		image: (id) => `/doctor/patients/${pid}/imaging/${id}`,
+		report: (id) => `/doctor/patients/${pid}/reports/${id}`,
+		monitoring: (planId) => `/doctor/patients/${pid}/monitoring?plan=${planId}`,
+		prescription: (orderId) => `/doctor/patients/${pid}/prescriptions/${orderId}`,
+		vaccination: () => `/doctor/patients/${pid}?tab=tasks`,
+		task: (id, hasPdf) => (hasPdf ? `/files/tasks/${id}` : `/doctor/patients/${pid}?tab=tasks`),
+		certificate: (id) => `/doctor/patients/${pid}/certificates/${id}`
+	};
+}
+
 export function calendarEventsFromMedGraph(
 	series: MedSeries[],
 	points: MedPoint[],
-	today: string
+	today: string,
+	links?: CalendarLinks
 ): CalendarEvent[] {
 	const events: CalendarEvent[] = [];
+
+	function hrefForSeriesId(seriesId: string) {
+		if (!links) return undefined;
+		if (seriesId.startsWith('rx-')) {
+			const orderId = Number(seriesId.split('-')[1]);
+			return Number.isFinite(orderId) ? links.prescription?.(orderId) : undefined;
+		}
+		if (seriesId.startsWith('plan-')) {
+			const planId = Number(seriesId.slice(5));
+			return Number.isFinite(planId) ? links.monitoring?.(planId) : undefined;
+		}
+		if (seriesId.startsWith('self-')) {
+			const reportId = Number(seriesId.split('-')[1]);
+			return Number.isFinite(reportId) ? links.report?.(reportId) : undefined;
+		}
+		return undefined;
+	}
 
 	for (const item of series) {
 		if (!item.fromDate) continue;
@@ -80,7 +148,8 @@ export function calendarEventsFromMedGraph(
 			isRange: safeEnd > item.fromDate || item.ongoing,
 			where: item.where,
 			detail: item.schedule || item.fromWhenLabel,
-			status: item.status
+			status: item.status,
+			href: hrefForSeriesId(item.id)
 		});
 	}
 
@@ -99,7 +168,8 @@ export function calendarEventsFromMedGraph(
 			timeLabel: pt.timeLabel || undefined,
 			where: pt.where,
 			detail: pt.detail || pt.fromWhen,
-			status: pt.kind
+			status: pt.kind,
+			href: hrefForSeriesId(pt.seriesId)
 		});
 	}
 
@@ -118,6 +188,7 @@ export type FullCalendarInput = MedGraphInput & {
 	}>;
 	encounters?: Array<{
 		id: number;
+		consultation_id?: number | null;
 		occurred_on: Date | string;
 		started_at?: Date | string | null;
 		focus?: string | null;
@@ -125,6 +196,16 @@ export type FullCalendarInput = MedGraphInput & {
 		kind?: string | null;
 		findings?: string | null;
 	}>;
+	consultations?: Array<{
+		id: number;
+		doctor_id?: number | null;
+		started_at: Date | string;
+		status?: string | null;
+		narrative?: string | null;
+		doctor_name?: string | null;
+		credentials?: string | null;
+	}>;
+	currentDoctorId?: number | null;
 	labs?: Array<{
 		id: number;
 		name: string;
@@ -150,6 +231,28 @@ export type FullCalendarInput = MedGraphInput & {
 		doctor_name?: string | null;
 		note?: string | null;
 	}>;
+	vitals?: Array<{
+		id: number;
+		recorded_at: Date | string;
+		systolic?: number | null;
+		diastolic?: number | null;
+		heart_rate?: number | null;
+		source?: string | null;
+		note?: string | null;
+	}>;
+	tasks?: Array<{
+		id: number;
+		title: string;
+		detail?: string | null;
+		note?: string | null;
+		status: string;
+		order_kind?: string | null;
+		doctor_name?: string | null;
+		stored_name?: string | null;
+		file_name?: string | null;
+		uploaded_at?: Date | string | null;
+		started_at?: Date | string | null;
+	}>;
 	certificates?: Array<{
 		id: number;
 		reason: string;
@@ -159,17 +262,18 @@ export type FullCalendarInput = MedGraphInput & {
 		doctor_name?: string | null;
 		specialty?: string | null;
 	}>;
-	linkPrefix?: '/patient';
+	links?: CalendarLinks;
 };
 
 export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent[] {
+	const links = input.links ?? patientCalendarLinks();
 	const medData = buildMedGraphData(input);
 	const events: CalendarEvent[] = calendarEventsFromMedGraph(
 		medData.series,
 		medData.points,
-		input.today
+		input.today,
+		links
 	);
-	const prefix = input.linkPrefix ?? '/patient';
 
 	// Non-medicine tracking plans & check-in entries
 	const nonMedPlans = new Map<number, MonitoringPlanRecord>();
@@ -194,7 +298,7 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			where: plan.doctor_name || 'Self-tracked',
 			detail: describeMonitoringPlan(plan.formula, plan.starts_on, plan.ends_on),
 			status: plan.status,
-			href: `${prefix}/monitoring?plan=${plan.id}`
+			href: links.monitoring?.(plan.id)
 		});
 	}
 
@@ -219,16 +323,16 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			detail: [formatEntrySummary(plan.formula, entry.readings), entry.note?.trim()]
 				.filter(Boolean)
 				.join(' · '),
-			href: `${prefix}/monitoring?plan=${plan.id}`
+			href: links.monitoring?.(plan.id)
 		});
 	}
 
-	// Self reports (treatments already in medData only if meds_taken; include ALL non-medicine reports + treatments)
+	// Self reports (non-medicine/non-treatment reports)
 	for (const report of input.selfReports) {
 		const parsedMeds = parseMeds(report.meds_taken);
 		const isMedicine = report.kind === 'medicine' || parsedMeds.length > 0;
 		const isTreatment = report.kind === 'treatment';
-		if (isMedicine || isTreatment) continue; // Already included in medData above
+		if (isMedicine || isTreatment) continue;
 		const start = isoDate(report.occurred_on);
 		if (!start) continue;
 		const ended = isoDate(report.ended_on);
@@ -255,7 +359,7 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			isRange: safeEnd > start || ongoing,
 			where,
 			detail: report.detail || undefined,
-			href: `${prefix}/reports/${report.id}`
+			href: links.report?.(report.id)
 		});
 	}
 
@@ -276,12 +380,14 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			timeLabel: formatTime(appt.starts_at),
 			where: [appt.doctor_name, appt.location].filter(Boolean).join(' · ') || undefined,
 			status: appt.status || undefined,
-			href: `${prefix}/tasks#visits`
+			href: links.appointment?.()
 		});
 	}
 
 	// Past consultations / encounters
+	const coveredConsultIds = new Set<number>();
 	for (const visit of input.encounters ?? []) {
+		if (visit.consultation_id != null) coveredConsultIds.add(visit.consultation_id);
 		const day = isoDate(visit.occurred_on);
 		if (!day) continue;
 		events.push({
@@ -296,7 +402,39 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			timeLabel: visit.started_at ? formatTime(visit.started_at) : undefined,
 			where: [visit.doctor_name, visit.kind].filter(Boolean).join(' · ') || undefined,
 			detail: visit.findings || undefined,
-			href: `${prefix}/visits/${visit.id}`
+			href: links.visit?.(visit.id)
+		});
+	}
+
+	// Unsigned / in-session consultations not yet represented in encounters (doctor view)
+	for (const consult of input.consultations ?? []) {
+		if (coveredConsultIds.has(consult.id)) continue;
+		if (
+			(input.encounters ?? []).some(
+				(visit) => visit.focus === 'Signed consultation' && consult.narrative && visit.findings === consult.narrative
+			)
+		) {
+			continue;
+		}
+		const day = isoDate(consult.started_at);
+		if (!day) continue;
+		const note = (consult.narrative ?? '').trim();
+		const live =
+			consult.status === 'in_session' &&
+			input.currentDoctorId != null &&
+			consult.doctor_id === input.currentDoctorId;
+		events.push({
+			id: `consult-${consult.id}`,
+			title: note.split('\n')[0]?.slice(0, 80) || 'Consultation in progress',
+			category: 'visit',
+			categoryLabel: consult.status === 'in_session' ? 'In progress' : 'Consultation',
+			color: CALENDAR_CATEGORY_META.visit.color,
+			startDate: day,
+			endDate: day,
+			isRange: false,
+			timeLabel: formatTime(consult.started_at),
+			where: [consult.doctor_name, consult.credentials].filter(Boolean).join(', ') || undefined,
+			href: links.consult?.(consult.id, live)
 		});
 	}
 
@@ -315,7 +453,7 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			isRange: false,
 			where: [lab.facility, lab.ordering_md].filter(Boolean).join(' · ') || undefined,
 			detail: lab.note || undefined,
-			href: `${prefix}/labs/${lab.id}`
+			href: links.lab?.(lab.id)
 		});
 	}
 
@@ -334,7 +472,7 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			isRange: false,
 			where: study.facility || undefined,
 			detail: study.summary || undefined,
-			href: `${prefix}/imaging/${study.id}`
+			href: links.image?.(study.id)
 		});
 	}
 
@@ -353,11 +491,71 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			isRange: false,
 			where: [shot.doctor_name, shot.site].filter(Boolean).join(' · ') || undefined,
 			detail: shot.note || undefined,
-			href: `${prefix}/vaccinations`
+			href: links.vaccination?.()
 		});
 	}
 
-	// Medical certificates (date ranges!)
+	// Vitals (deduplicated against monitoring plans & self-report BP)
+	const planTitles = new Set(
+		input.monitoringPlans.map((plan) => plan.title.slice(0, 80).trim().toLowerCase())
+	);
+	for (const vital of input.vitals ?? []) {
+		const sourceNorm = String(vital.source ?? '').trim().toLowerCase();
+		if (sourceNorm && (planTitles.has(sourceNorm) || sourceNorm.startsWith('self-report:'))) continue;
+		const day = isoDate(vital.recorded_at);
+		if (!day) continue;
+		const bp =
+			vital.systolic != null && vital.diastolic != null
+				? `${vital.systolic}/${vital.diastolic} mmHg`
+				: '';
+		const hr = vital.heart_rate != null ? `${vital.heart_rate} bpm` : '';
+		if (!bp && !hr) continue;
+		events.push({
+			id: `vital-${vital.id}`,
+			title: bp ? `Blood pressure ${bp}` : `Heart rate ${hr}`,
+			subtitle: bp && hr ? `HR ${hr}` : undefined,
+			category: 'vital',
+			categoryLabel: 'Vitals',
+			color: CALENDAR_CATEGORY_META.vital.color,
+			startDate: day,
+			endDate: day,
+			isRange: false,
+			timeLabel: formatTime(vital.recorded_at),
+			where: vital.source || 'Self-reported',
+			detail: vital.note || undefined,
+			href: links.vital?.()
+		});
+	}
+
+	// Ordered diagnostic / pending vaccination tasks
+	for (const task of input.tasks ?? []) {
+		if (task.order_kind === 'monitoring') continue;
+		if (task.order_kind === 'vaccine' && task.status === 'received') continue;
+		const when = task.uploaded_at ?? task.started_at;
+		const day = isoDate(when);
+		if (!day) continue;
+		const isVaccine = task.order_kind === 'vaccine';
+		const hasPdf = !isVaccine && Boolean(task.stored_name);
+		events.push({
+			id: `task-${task.id}`,
+			title: task.title,
+			category: 'task',
+			categoryLabel: isVaccine ? 'Vaccination task' : hasPdf ? 'Task result' : 'Diagnostic task',
+			color: CALENDAR_CATEGORY_META.task.color,
+			startDate: day,
+			endDate: day,
+			isRange: false,
+			where: task.doctor_name || undefined,
+			detail:
+				(hasPdf && task.file_name ? `Result PDF: ${task.file_name}` : '') ||
+				task.note ||
+				task.detail ||
+				undefined,
+			href: links.task?.(task.id, hasPdf)
+		});
+	}
+
+	// Medical certificates (date ranges)
 	for (const cert of input.certificates ?? []) {
 		const start = isoDate(cert.rest_from);
 		const end = isoDate(cert.rest_until) || start;
@@ -375,7 +573,7 @@ export function buildFullCalendarEvents(input: FullCalendarInput): CalendarEvent
 			isRange: safeEnd > start,
 			where: [cert.doctor_name, cert.specialty].filter(Boolean).join(' · ') || undefined,
 			detail: `Rest ${formatDate(start)} – ${formatDate(safeEnd)}`,
-			href: `${prefix}/certificates/${cert.id}`
+			href: links.certificate?.(cert.id)
 		});
 	}
 

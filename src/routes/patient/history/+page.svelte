@@ -3,14 +3,16 @@
 	import CareCalendar from '#lib/components/CareCalendar.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import Timeline from '#lib/components/Timeline.svelte';
-	import { buildFullCalendarEvents } from '#lib/care-calendar';
+	import { buildFullCalendarEvents, patientCalendarLinks } from '#lib/care-calendar';
 	import { ageLabel } from '#lib/format';
 	import { historyEvents, type HistorySlice } from '#lib/history';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	let displayMode = $state<'timeline' | 'calendar'>('timeline');
-	const view = $derived(page.url.searchParams.get('view') ?? 'all');
+	let modeOverride = $state<'timeline' | 'calendar' | null>(null);
+	const rawView = $derived(page.url.searchParams.get('view') ?? 'all');
+	const displayMode = $derived(modeOverride ?? (rawView === 'calendar' ? 'calendar' : 'timeline'));
+	const view = $derived(rawView === 'calendar' ? 'all' : rawView);
 	const views = [
 		['all', 'All history'],
 		['consultations', 'Consultations'],
@@ -37,7 +39,7 @@
 			class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 {displayMode === 'timeline' ? 'bg-ink text-white' : 'text-muted'}"
 			type="button"
 			aria-pressed={displayMode === 'timeline'}
-			onclick={() => (displayMode = 'timeline')}
+			onclick={() => (modeOverride = 'timeline')}
 		>
 			<span class="material-symbols-outlined text-[16px]">view_timeline</span>
 			Timeline
@@ -46,7 +48,7 @@
 			class="inline-flex items-center gap-1.5 rounded px-3 py-1.5 {displayMode === 'calendar' ? 'bg-ink text-white' : 'text-muted'}"
 			type="button"
 			aria-pressed={displayMode === 'calendar'}
-			onclick={() => (displayMode = 'calendar')}
+			onclick={() => (modeOverride = 'calendar')}
 		>
 			<span class="material-symbols-outlined text-[16px]">calendar_month</span>
 			Calendar
@@ -79,15 +81,18 @@
 						labs: record.labs,
 						imaging: record.imaging,
 						vaccinations: record.vaccinations,
+						vitals: record.vitals,
+						tasks: record.tasks,
 						certificates: record.certificates,
-						today: data.today
+						today: data.today,
+						links: patientCalendarLinks()
 					})
 				: []}
 			<CareCalendar
 				events={calendarEvents}
 				today={data.today}
 				title="Medical history calendar"
-				subtitle="All medicines, treatments, tracking plans, visits, labs, scans, vaccinations, and certificates."
+				subtitle="All visits, medicines, treatments, tracking check-ins, vitals, labs, scans, tasks, vaccinations, and certificates."
 			/>
 		{:else}
 		{@const events = !record || view === 'hospital'

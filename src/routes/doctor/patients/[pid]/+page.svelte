@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import CareCalendar from '#lib/components/CareCalendar.svelte';
 	import SignupLink from '#lib/components/SignupLink.svelte';
 	import TaskChecklist from '#lib/components/TaskChecklist.svelte';
 	import VaxxList from '#lib/components/VaxxList.svelte';
 	import Timeline from '#lib/components/Timeline.svelte';
+	import { buildFullCalendarEvents, doctorCalendarLinks } from '#lib/care-calendar';
 	import { ageLabel, formatDate, toLive } from '#lib/format';
 	import { byRecent, historyEvents, type HistorySlice, type TimelineEvent } from '#lib/history';
 	import type { PageProps } from './$types';
@@ -24,6 +26,7 @@
 	}
 	const tabs = [
 		['timeline', 'Timeline'],
+		['calendar', 'Calendar'],
 		['consults', 'Consults'],
 		['prescriptions', 'Prescriptions'],
 		['images', 'Images'],
@@ -102,6 +105,28 @@
 			events.sort((a, b) => b.at - a.at);
 		}
 		return events;
+	}
+
+	function calendarEventsFor(loaded: Chart) {
+		return buildFullCalendarEvents({
+			prescriptions: loaded.prescriptions,
+			doseLogs: loaded.doseLogs,
+			monitoringPlans: loaded.monitoringPlans,
+			monitoringEntries: loaded.monitoringEntries,
+			selfReports: loaded.reports,
+			appointments: loaded.appointments,
+			encounters: loaded.encounters,
+			consultations: loaded.consultations,
+			currentDoctorId: data.doctor.id,
+			labs: loaded.labs,
+			imaging: loaded.imaging,
+			vaccinations: loaded.vaccinations,
+			vitals: loaded.vitals,
+			tasks: loaded.tasks,
+			certificates: loaded.certificates,
+			today: data.today,
+			links: doctorCalendarLinks(data.patient.pid)
+		});
 	}
 
 	function prescriptionEventsFor(loaded: Chart) {
@@ -202,12 +227,21 @@
 			<button class="btn" type="submit">Save order</button>
 		</form>
 	{:else if tab === 'tasks'}
-		<p class="mb-3 max-w-2xl text-sm text-[#64748B]">Tests, vaccinations, and monitoring plans ordered during a consultation (plus visible self-started tracking plans). Open health trends to compare progress across check-ins.</p>
+		<p class="mb-3 max-w-2xl text-sm text-[#64748B]">Tests, vaccinations, and monitoring plans ordered during a consultation (plus visible self-started tracking plans). Open tracking data to compare progress across check-ins.</p>
 	{/if}
 	{#await data.chart}
 		<Skeleton count={4} />
 	{:then loaded}
-		{#if tab === 'timeline' || tab === 'consults' || tab === 'images' || tab === 'labs'}
+		{#if tab === 'calendar'}
+			<div class="max-w-4xl">
+				<CareCalendar
+					events={calendarEventsFor(loaded)}
+					today={data.today}
+					title="Chart calendar"
+					subtitle="All consultations, medicines, treatments, tracking check-ins, vitals, labs, scans, tasks, vaccinations, and certificates."
+				/>
+			</div>
+		{:else if tab === 'timeline' || tab === 'consults' || tab === 'images' || tab === 'labs'}
 			<Timeline events={chartEventsFor(loaded)} />
 		{:else if tab === 'prescriptions'}
 			<Timeline events={prescriptionEventsFor(loaded)} />
@@ -222,7 +256,7 @@
 					</div>
 					<a class="btn-sm" href="/doctor/patients/{data.patient.pid}/monitoring">
 						<span class="material-symbols-outlined text-[16px]">stacked_line_chart</span>
-						View health trends
+						View data
 					</a>
 				</div>
 			{/if}
