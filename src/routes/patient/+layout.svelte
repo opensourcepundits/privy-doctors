@@ -31,11 +31,11 @@
 	);
 
 	onMount(() => {
-		if (!data.preview) void pwa.syncOfflineData({ force: true });
+		if (!data.preview) pwa.scheduleSync();
 	});
 
 	afterNavigate(() => {
-		if (!data.preview) void pwa.syncOfflineData();
+		if (!data.preview) pwa.scheduleSync();
 	});
 </script>
 

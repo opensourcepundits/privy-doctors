@@ -113,6 +113,7 @@ export async function updateDoctorProfile(
 		`;
 		if (userId) await sql`UPDATE users SET name = ${name} WHERE id = ${userId}`;
 	});
+	clinicianDirectoryCache = null;
 	return { ok: true as const };
 }
 
@@ -1428,6 +1429,7 @@ export async function claimColleagueInvite(
 			}
 			return user.id as number;
 		});
+		clinicianDirectoryCache = null;
 		return { userId };
 	} catch (error) {
 		if (error instanceof Error && error.message === 'invite-used') {
@@ -3275,10 +3277,18 @@ export async function doctorById(id: number | null) {
 	return doctor ?? null;
 }
 
+const CLINICIAN_DIRECTORY_TTL_MS = 60_000;
+let clinicianDirectoryCache: { at: number; rows: { id: number; name: string; credentials: string }[] } | null = null;
+
 export async function clinicianDirectory() {
-	return client<{ id: number; name: string; credentials: string }[]>`
+	if (clinicianDirectoryCache && Date.now() - clinicianDirectoryCache.at < CLINICIAN_DIRECTORY_TTL_MS) {
+		return clinicianDirectoryCache.rows;
+	}
+	const rows = await client<{ id: number; name: string; credentials: string }[]>`
 		SELECT id, name, credentials FROM doctors ORDER BY name
 	`;
+	clinicianDirectoryCache = { at: Date.now(), rows };
+	return rows;
 }
 
 export async function clinicianById(id: number) {
@@ -5708,8 +5718,15 @@ export async function updateMonitoringPlan(
 	}
 }
 
+const MONITORING_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
+const recentMonitoringSync = new Map<number, number>();
+
 export async function syncMissedMonitoringNotifications(patientId: number, userId: number | null) {
 	if (!userId) return;
+	const nowMs = Date.now();
+	const lastRun = recentMonitoringSync.get(patientId) ?? 0;
+	if (nowMs - lastRun < MONITORING_SYNC_COOLDOWN_MS) return;
+	recentMonitoringSync.set(patientId, nowMs);
 	try {
 		const plans = await monitoringPlansForPatient(patientId);
 		const activeDaily = plans.filter(

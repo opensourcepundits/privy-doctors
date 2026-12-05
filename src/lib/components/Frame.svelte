@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import type { Snippet } from 'svelte';
 	import Bell from '#lib/components/Bell.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -40,16 +40,20 @@
 		children: Snippet;
 	} = $props();
 
+	const isNavigating = $derived(Boolean(navigating.to));
+	const activePath = $derived(navigating.to?.url.pathname ?? path);
+	const activeQuery = $derived(navigating.to?.url.search ?? query);
+
 	function itemMatches(href: string) {
 		const [target, search] = href.split('?');
 		const onPath =
 			target === '/doctor' || target === '/patient'
-				? path === target
-				: path === target || path.startsWith(`${target}/`);
+				? activePath === target
+				: activePath === target || activePath.startsWith(`${target}/`);
 		if (!onPath) return false;
 		if (!search) return true;
 		const wanted = new URLSearchParams(search);
-		const actual = new URLSearchParams(query);
+		const actual = new URLSearchParams(activeQuery);
 		for (const [key, value] of wanted) {
 			if (actual.get(key) !== value) return false;
 		}
@@ -108,18 +112,22 @@
 	<div class="min-h-dvh bg-canvas">
 		<div class="min-h-dvh w-full bg-canvas lg:grid lg:grid-cols-[244px_minmax(0,1fr)]">
 			<aside class="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface lg:flex">
-				<a class="flex min-h-16 items-center border-b border-line px-5 text-lg font-semibold tracking-tight text-ink" href="/{scheme}">
+				<a
+					class="flex min-h-16 items-center border-b border-line px-5 text-lg font-semibold tracking-tight text-ink"
+					href="/{scheme}"
+					data-sveltekit-preload-data="hover"
+				>
 					care<span class="font-mono font-medium text-brand">OS</span>
 				</a>
 				<p class="kicker px-5 pt-5 pb-2">{scheme === 'doctor' ? 'Clinic' : 'Patient portal'}</p>
-				<nav class="flex flex-1 flex-col gap-0.5 px-2.5" aria-label="Primary navigation">
+				<nav class="flex flex-1 flex-col gap-0.5 px-2.5" aria-label="Primary navigation" data-sveltekit-preload-data="hover">
 					{#each nav as item (item.href)}
 						{@const active = current(item.href)}
 						<a
 							href={item.href}
 							aria-current={active ? 'page' : undefined}
 							class={[
-								'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors motion-reduce:transition-none',
+								'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors active:bg-brand-soft motion-reduce:transition-none',
 								active
 									? 'bg-brand-wash font-semibold text-brand-strong'
 									: 'font-medium text-muted hover:bg-surface-subtle hover:text-ink'
@@ -145,7 +153,10 @@
 			</aside>
 			<div class="relative pb-24 lg:min-h-dvh lg:pb-12">
 				<header class="sticky top-0 z-header flex min-h-14 items-center justify-between gap-2 border-b border-line bg-surface/95 px-4 py-1.5 backdrop-blur print:hidden lg:min-h-16 lg:justify-end lg:px-8">
-					<a class="text-lg font-semibold tracking-tight text-ink lg:hidden" href="/{scheme}">care<span class="font-mono font-medium text-brand">OS</span></a>
+					{#if isNavigating}
+						<div class="nav-progress" aria-hidden="true"></div>
+					{/if}
+					<a class="text-lg font-semibold tracking-tight text-ink lg:hidden" href="/{scheme}" data-sveltekit-preload-data="hover">care<span class="font-mono font-medium text-brand">OS</span></a>
 					<div class="flex min-w-0 items-center justify-end gap-2">
 						{#if shown}
 							<div
@@ -169,9 +180,10 @@
 						{/if}
 						{#if quickAction}
 							<a
-								class={['btn-sm shrink-0', path === quickAction.href && 'ring-2 ring-brand/25']}
+								class={['btn-sm shrink-0', activePath === quickAction.href && 'ring-2 ring-brand/25']}
 								href={quickAction.href}
-								aria-current={path === quickAction.href ? 'page' : undefined}
+								data-sveltekit-preload-data="hover"
+								aria-current={activePath === quickAction.href ? 'page' : undefined}
 							>
 								<Icon name={quickAction.icon} class="text-[16px]" />
 								<span class="hidden sm:inline">{quickAction.label}</span>
@@ -193,6 +205,7 @@
 	<nav
 		class="fixed inset-x-0 bottom-0 z-nav border-t border-line bg-surface pb-[max(0.35rem,env(safe-area-inset-bottom))] lg:hidden"
 		aria-label="Mobile navigation"
+		data-sveltekit-preload-data="hover"
 	>
 		<div class="mx-auto grid max-w-2xl grid-cols-5 items-stretch px-1">
 			{#each nav as item (item.href)}
@@ -201,7 +214,7 @@
 					href={item.href}
 					aria-current={active ? 'page' : undefined}
 					class={[
-						'relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center text-[11px] font-medium transition-colors motion-reduce:transition-none',
+						'relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center text-[11px] font-medium transition-transform active:scale-[0.96] motion-reduce:transition-none',
 						item.fab
 							? active
 								? 'my-1 rounded-lg bg-brand-strong font-semibold text-surface'

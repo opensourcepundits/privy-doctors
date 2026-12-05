@@ -9,6 +9,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const DISMISS_KEY = 'careos-pwa-install-dismissed-at';
+const LAST_SYNC_KEY = 'careos-pwa-last-synced-at';
 const DISMISS_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const SYNC_COOLDOWN_MS = 5 * 60 * 1000;
 
@@ -65,6 +66,7 @@ class PwaController {
 	private deferredPrompt = $state.raw<BeforeInstallPromptEvent | null>(null);
 	private initialized = false;
 	private lastSyncedAt = 0;
+	private scheduledSyncTimer: ReturnType<typeof setTimeout> | null = null;
 
 	canPromptInstall = $derived(this.deferredPrompt !== null);
 
@@ -85,6 +87,12 @@ class PwaController {
 		this.installed = detectStandalone();
 		this.online = navigator.onLine;
 		this.dismissed = isDismissedRecently();
+		try {
+			const storedSync = Number(sessionStorage.getItem(LAST_SYNC_KEY) ?? 0);
+			if (Number.isFinite(storedSync) && storedSync > 0) this.lastSyncedAt = storedSync;
+		} catch {
+			// Ignore storage errors
+		}
 		this.ready = true;
 
 		window.addEventListener('beforeinstallprompt', (event) => {
@@ -215,6 +223,11 @@ class PwaController {
 		if (!browser) return;
 		this.offlineMeta = null;
 		this.lastSyncedAt = 0;
+		try {
+			sessionStorage.removeItem(LAST_SYNC_KEY);
+		} catch {
+			// Ignore storage errors
+		}
 		const worker = await this.activeWorker();
 		if (!worker) return;
 		try {
@@ -222,6 +235,21 @@ class PwaController {
 		} catch {
 			// Ignore
 		}
+	}
+
+	scheduleSync(delayMs = 4000) {
+		if (!browser || !navigator.onLine || this.syncing) return;
+		if (Date.now() - this.lastSyncedAt < SYNC_COOLDOWN_MS) return;
+		if (this.scheduledSyncTimer !== null) return;
+		this.scheduledSyncTimer = setTimeout(() => {
+			this.scheduledSyncTimer = null;
+			const run = () => void this.syncOfflineData();
+			if ('requestIdleCallback' in window) {
+				window.requestIdleCallback(run, { timeout: 5000 });
+			} else {
+				run();
+			}
+		}, delayMs);
 	}
 
 	async syncOfflineData(options?: { force?: boolean }) {
@@ -262,6 +290,11 @@ class PwaController {
 			}
 
 			this.lastSyncedAt = Date.now();
+			try {
+				sessionStorage.setItem(LAST_SYNC_KEY, String(this.lastSyncedAt));
+			} catch {
+				// Ignore storage errors
+			}
 			const channel = new MessageChannel();
 			const meta = await new Promise<OfflineMeta | null>((resolve) => {
 				const timer = setTimeout(() => resolve(this.offlineMeta), 45_000);

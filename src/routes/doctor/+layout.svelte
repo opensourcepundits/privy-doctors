@@ -9,6 +9,8 @@
 
 	let { data, children }: LayoutProps = $props();
 	const openConsults = 'doctor:open-consults';
+	const RECHECK_COOLDOWN_MS = 15_000;
+	let lastRecheckAt = 0;
 
 	let cancelDialogOpen = $state(false);
 	let cancelPatientName = $state('');
@@ -16,18 +18,26 @@
 	let confirmedCancelForm: HTMLFormElement | null = null;
 
 	onMount(() => {
-		void pwa.syncOfflineData({ force: true });
+		pwa.scheduleSync();
 	});
 
 	afterNavigate((navigation) => {
-		void pwa.syncOfflineData();
+		pwa.scheduleSync();
 		if (navigation.type === 'enter' || !navigator.onLine) return;
-		invalidate(openConsults);
+		// Only refresh open consults when leaving a consultation flow (ordinary tab switches don't alter open sessions).
+		const fromPath = navigation.from?.url.pathname ?? '';
+		if (fromPath.includes('/consult')) {
+			lastRecheckAt = Date.now();
+			void invalidate(openConsults);
+		}
 	});
 
 	function recheckOpenConsults() {
 		if (document.visibilityState !== 'visible' || !navigator.onLine) return;
-		invalidate(openConsults);
+		const now = Date.now();
+		if (now - lastRecheckAt < RECHECK_COOLDOWN_MS) return;
+		lastRecheckAt = now;
+		void invalidate(openConsults);
 	}
 
 	function handleCancelSubmit(event: SubmitEvent & { currentTarget: HTMLFormElement }, patientName: string) {
