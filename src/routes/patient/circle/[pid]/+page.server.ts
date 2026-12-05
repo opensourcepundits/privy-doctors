@@ -6,7 +6,7 @@ import {
 	prepareTrusteeFile,
 	trusteeDecide,
 	trusteeFor,
-	trusteeVisits
+	trusteeHistory
 } from '#lib/server/circle';
 import { patientForUser, pendingChartRequests } from '#lib/server/clinic';
 
@@ -15,11 +15,12 @@ export async function load({ locals, params }) {
 	if (!actor) redirect(303, '/login');
 	const access = await trusteeFor(actor.id, params.pid);
 	if (!access) error(404, 'That chart is not shared with you');
-	const visits = access.view_chart ? await trusteeVisits(actor.id, params.pid) : null;
+	const history = access.view_chart ? await trusteeHistory(actor.id, params.pid) : null;
 	const requests = access.accept_access ? await pendingChartRequests(access.ownerId) : [];
 	return {
 		access,
-		visits: visits?.visits ?? [],
+		owner: history?.owner ?? null,
+		record: history?.record ?? null,
 		requests,
 		today: isoDate(new Date())
 	};

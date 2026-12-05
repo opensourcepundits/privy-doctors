@@ -1,4 +1,6 @@
 import { error } from '@sveltejs/kit';
+import { eyesOn } from '#lib/eyes';
+import { canTrusteeViewChart } from '#lib/server/circle';
 import { accessStatus, doctorForUser, patientForUser, prescriptionPhotoAccess, prescriptionPhotoBytes } from '#lib/server/clinic';
 
 function downloadName(name: string) {
@@ -12,7 +14,11 @@ export async function GET({ params, locals, url }) {
 	if (!file) error(404, 'Prescription photo not found');
 	if (locals.user.role === 'patient') {
 		const patient = await patientForUser(locals.user.id);
-		if (!patient || patient.id !== file.patient_id) error(403, 'That photo is not on your chart');
+		if (!patient) error(403, 'That photo is not on your chart');
+		if (patient.id !== file.patient_id) {
+			const trusteeAllowed = !eyesOn(file.eyes_only) && (await canTrusteeViewChart(patient.id, file.patient_id));
+			if (!trusteeAllowed) error(403, 'That photo is not on your chart');
+		}
 	} else {
 		const doctor = await doctorForUser(locals.user.id);
 		if (!doctor) error(403, 'Sign in required');

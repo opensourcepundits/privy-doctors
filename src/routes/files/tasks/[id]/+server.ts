@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { openPatientFile } from '#lib/server/chart-crypto';
+import { canTrusteeViewChart } from '#lib/server/circle';
 import { accessStatus, doctorForUser, patientForUser, taskFile } from '#lib/server/clinic';
 import { readTaskPdf } from '#lib/server/uploads';
 
@@ -15,7 +16,11 @@ export async function GET({ params, locals, url }) {
 	if (!task?.stored_name) error(404, 'Result not found');
 	if (locals.user.role === 'patient') {
 		const patient = await patientForUser(locals.user.id);
-		if (!patient || patient.id !== task.patient_id) error(403, 'That result is not on your chart');
+		if (!patient) error(403, 'That result is not on your chart');
+		if (patient.id !== task.patient_id) {
+			const trusteeAllowed = await canTrusteeViewChart(patient.id, task.patient_id);
+			if (!trusteeAllowed) error(403, 'That result is not on your chart');
+		}
 	} else {
 		const doctor = await doctorForUser(locals.user.id);
 		if (!doctor || (await accessStatus(task.patient_id, doctor.id)) !== 'granted') {

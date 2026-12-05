@@ -2315,9 +2315,9 @@ export async function addReportFile(reportId: number, fileName: string, storedNa
 
 export async function reportFileFor(id: number) {
 	const [file] = await client<
-		{ id: number; report_id: number; patient_id: number; file_name: string; stored_name: string; content_type: string }[]
+		{ id: number; report_id: number; patient_id: number; file_name: string; stored_name: string; content_type: string; eyes_only: boolean | null }[]
 	>`
-		SELECT f.id, f.report_id, r.patient_id, f.file_name, f.stored_name, f.content_type
+		SELECT f.id, f.report_id, r.patient_id, f.file_name, f.stored_name, f.content_type, r.eyes_only
 		FROM self_report_files f
 		JOIN self_reports r ON r.id = f.report_id
 		WHERE f.id = ${id}
@@ -4179,9 +4179,9 @@ export async function vaccinationsForConsult(consultId: number) {
 export async function vaccinationProof(id: number) {
 	await ensureVaccinationStore();
 	const [row] = await client<
-		{ id: number; patient_id: number; doctor_id: number | null; proof_name: string; proof_type: string | null }[]
+		{ id: number; patient_id: number; doctor_id: number | null; proof_name: string; proof_type: string | null; eyes_only: boolean | null }[]
 	>`
-		SELECT id, patient_id, doctor_id, proof_name, proof_type
+		SELECT id, patient_id, doctor_id, proof_name, proof_type, eyes_only
 		FROM vaccinations
 		WHERE id = ${id} AND proof_name IS NOT NULL
 	`;
@@ -4195,6 +4195,7 @@ export async function vaccinationProof(id: number) {
 		doctor_id: row.doctor_id,
 		proof_name: opened.proof_name,
 		proof_type: row.proof_type,
+		eyes_only: row.eyes_only,
 		bytes
 	};
 }
@@ -4408,9 +4409,10 @@ export async function prescriptionPhotoAccess(id: number) {
 			content_type: string;
 			patient_id: number;
 			doctor_id: number;
+			eyes_only: boolean | null;
 		}[]
 	>`
-		SELECT p.id, p.stored_name, p.file_name, p.content_type, c.patient_id, c.doctor_id
+		SELECT p.id, p.stored_name, p.file_name, p.content_type, c.patient_id, c.doctor_id, c.eyes_only
 		FROM prescription_photos p
 		JOIN consultations c ON c.id = p.consultation_id
 		WHERE p.id = ${id}

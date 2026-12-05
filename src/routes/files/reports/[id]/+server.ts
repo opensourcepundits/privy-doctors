@@ -1,5 +1,7 @@
 import { error } from '@sveltejs/kit';
+import { eyesOn } from '#lib/eyes';
 import { openPatientFile } from '#lib/server/chart-crypto';
+import { canTrusteeViewChart } from '#lib/server/circle';
 import { accessStatus, doctorForUser, patientForUser, reportAlerted, reportFileFor } from '#lib/server/clinic';
 import { readReportFile } from '#lib/server/uploads';
 
@@ -14,7 +16,11 @@ export async function GET({ params, locals, url }) {
 	if (!file) error(404, 'Document not found');
 	if (locals.user.role === 'patient') {
 		const patient = await patientForUser(locals.user.id);
-		if (!patient || patient.id !== file.patient_id) error(403, 'That document is not on your chart');
+		if (!patient) error(403, 'That document is not on your chart');
+		if (patient.id !== file.patient_id) {
+			const trusteeAllowed = !eyesOn(file.eyes_only) && (await canTrusteeViewChart(patient.id, file.patient_id));
+			if (!trusteeAllowed) error(403, 'That document is not on your chart');
+		}
 	} else {
 		const doctor = await doctorForUser(locals.user.id);
 		if (!doctor) error(403, 'Sign in required');
