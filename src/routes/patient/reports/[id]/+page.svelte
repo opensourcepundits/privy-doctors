@@ -4,12 +4,14 @@
 	import SelfReportForm from '#lib/components/SelfReportForm.svelte';
 	import { eyesOn } from '#lib/eyes';
 	import { isoDate } from '#lib/format';
-	import { parseBpReportTitle, parseMeds } from '#lib/report-form';
+	import { parseBpReportTitle, parseDoctors, parseMeds } from '#lib/report-form';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	const report = $derived(data.report);
 	const parsedBp = $derived(report.kind === 'blood_pressure' ? parseBpReportTitle(report.title) : { systolic: '', diastolic: '', heartRate: '' });
+	let editOverride = $state<boolean | null>(null);
+	const editOpen = $derived(editOverride ?? Boolean(form?.message));
 </script>
 
 {#if !data.preview}
@@ -33,29 +35,43 @@
 
 {#if !data.preview}
 	<section class="mx-4 max-w-xl space-y-4 pb-6 lg:mx-0">
-		{#key report.id}
-			<SelfReportForm
-				today={data.today}
-				message={form?.message ?? ''}
-				kicker="Edit this report"
-				submitLabel="Save changes"
-				action="?/update"
-				values={{
-					kind: form?.kind ?? report.kind ?? '',
-					title: form?.title ?? report.title,
-					occurredOn: form?.occurredOn ?? isoDate(report.occurred_on),
-					endedOn: form?.endedOn ?? isoDate(report.ended_on),
-					location: form?.location ?? report.location ?? '',
-					duration: form?.duration ?? report.duration ?? '',
-					severity: form?.severity ?? report.severity ?? '',
-					meds: form?.meds ?? parseMeds(report.meds_taken),
-					detail: form?.detail ?? report.detail ?? '',
-					ongoing: form?.ongoing ?? report.ongoing,
-					systolic: form?.systolic ?? parsedBp.systolic,
-					diastolic: form?.diastolic ?? parsedBp.diastolic,
-					heartRate: form?.heartRate ?? parsedBp.heartRate
-				}}
-			/>
-		{/key}
+		<div>
+			<button
+				class={editOpen ? 'btn-line' : 'btn'}
+				type="button"
+				aria-expanded={editOpen}
+				onclick={() => (editOverride = !editOpen)}
+			>
+				<span class="material-symbols-outlined text-lg">{editOpen ? 'close' : 'edit'}</span>
+				{editOpen ? 'Close edit' : 'Edit this report'}
+			</button>
+		</div>
+		{#if editOpen}
+			{#key report.id}
+				<SelfReportForm
+					today={data.today}
+					message={form?.message ?? ''}
+					kicker="Edit this report"
+					submitLabel="Save changes"
+					action="?/update"
+					values={{
+						kind: form?.kind ?? report.kind ?? '',
+						title: form?.title ?? report.title,
+						occurredOn: form?.occurredOn ?? isoDate(report.occurred_on),
+						endedOn: form?.endedOn ?? isoDate(report.ended_on),
+						location: form?.location ?? report.location ?? '',
+						doctors: form?.doctors ?? parseDoctors(report.doctors_seen),
+						duration: form?.duration ?? report.duration ?? '',
+						severity: form?.severity ?? report.severity ?? '',
+						meds: form?.meds ?? parseMeds(report.meds_taken),
+						detail: form?.detail ?? report.detail ?? '',
+						ongoing: form?.ongoing ?? report.ongoing,
+						systolic: form?.systolic ?? parsedBp.systolic,
+						diastolic: form?.diastolic ?? parsedBp.diastolic,
+						heartRate: form?.heartRate ?? parsedBp.heartRate
+					}}
+				/>
+			{/key}
+		{/if}
 	</section>
 {/if}

@@ -34,6 +34,7 @@
 	role="Patient portal"
 	notifications={data.notifications}
 	markSeen={data.preview ? '' : '/patient/notifications?/seen'}
+	quickAction={{ href: '/patient/report', label: 'Report something', shortLabel: 'Report', icon: 'edit_note' }}
 >
 	{#if data.patient.shredded}
 		<p class="mx-4 mt-4 rounded-xl bg-[#0F172A] px-3 py-2 text-sm text-white lg:mx-0">

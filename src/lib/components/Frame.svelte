@@ -14,6 +14,7 @@
 		scheme,
 		notifications = [],
 		markSeen = '',
+		quickAction = null,
 		children
 	}: {
 		path: string;
@@ -32,6 +33,7 @@
 			link?: string | null;
 		}[];
 		markSeen?: string;
+		quickAction?: { href: string; label: string; shortLabel?: string; icon: string } | null;
 		children: Snippet;
 	} = $props();
 
@@ -143,6 +145,17 @@
 									<span class="material-symbols-outlined text-[16px]">close</span>
 								</button>
 							</p>
+						{/if}
+						{#if quickAction}
+							<a
+								class="btn-sm shrink-0 {path === quickAction.href ? 'ring-2 ring-brand/25' : ''}"
+								href={quickAction.href}
+								aria-current={path === quickAction.href ? 'page' : undefined}
+							>
+								<span class="material-symbols-outlined text-[16px]">{quickAction.icon}</span>
+								<span class="hidden sm:inline">{quickAction.label}</span>
+								<span class="sm:hidden">{quickAction.shortLabel ?? quickAction.label}</span>
+							</a>
 						{/if}
 						<Bell notes={notifications} {markSeen} />
 					</div>

@@ -2179,6 +2179,7 @@ export async function selfReportsFor(patientId: number) {
 			added_by_patient_id: number | null;
 			kind: string | null;
 			location: string | null;
+			doctors_seen: string | null;
 			ended_on: Date | string | null;
 			eyes_only: boolean | null;
 		}[]
@@ -2271,6 +2272,7 @@ export async function addSelfReport(
 		occurredOn: string;
 		endedOn?: string;
 		location?: string;
+		doctors?: string;
 		detail: string;
 		duration: string;
 		severity: string;
@@ -2282,7 +2284,7 @@ export async function addSelfReport(
 ) {
 	const [row] = await client<{ id: number }[]>`
 		INSERT INTO self_reports (
-			patient_id, occurred_on, ended_on, title, detail, duration, severity, meds_taken, ongoing, created_at, added_by_patient_id, kind, location
+			patient_id, occurred_on, ended_on, title, detail, duration, severity, meds_taken, ongoing, created_at, added_by_patient_id, kind, location, doctors_seen
 		) VALUES (
 			${patientId}, ${input.occurredOn}, ${input.endedOn || null}, ${await sealText(patientId, 'title', input.title)},
 			${await sealText(patientId, 'detail', input.detail || null)},
@@ -2291,7 +2293,8 @@ export async function addSelfReport(
 			${await sealText(patientId, 'meds_taken', input.meds || null)},
 			${input.ongoing}, ${nowLocal().stamp}, ${input.addedBy ?? null},
 			${await sealText(patientId, 'kind', input.kind || null)},
-			${await sealText(patientId, 'location', input.location || null)}
+			${await sealText(patientId, 'location', input.location || null)},
+			${await sealText(patientId, 'doctors_seen', input.doctors || null)}
 		)
 		RETURNING id
 	`;
@@ -2382,6 +2385,7 @@ export async function updateSelfReport(
 		occurredOn: string;
 		endedOn: string;
 		location: string;
+		doctors?: string;
 		detail: string;
 		duration: string;
 		severity: string;
@@ -2398,6 +2402,7 @@ export async function updateSelfReport(
 		occurred_on: isoDate(current.occurred_on),
 		ended_on: isoDate(current.ended_on),
 		location: current.location ?? '',
+		doctors_seen: current.doctors_seen ?? '',
 		detail: current.detail ?? '',
 		duration: current.duration ?? '',
 		severity: current.severity ?? '',
@@ -2411,6 +2416,7 @@ export async function updateSelfReport(
 		occurred_on: input.occurredOn,
 		ended_on: input.endedOn,
 		location: input.location,
+		doctors_seen: input.doctors ?? '',
 		detail: input.detail,
 		duration: input.duration,
 		severity: input.severity,
@@ -2432,7 +2438,8 @@ export async function updateSelfReport(
 			meds_taken = ${await sealText(patientId, 'meds_taken', after.meds_taken || null)},
 			ongoing = ${input.ongoing},
 			kind = ${await sealText(patientId, 'kind', input.kind || null)},
-			location = ${await sealText(patientId, 'location', input.location || null)}
+			location = ${await sealText(patientId, 'location', input.location || null)},
+			doctors_seen = ${await sealText(patientId, 'doctors_seen', after.doctors_seen || null)}
 		WHERE id = ${id} AND patient_id = ${patientId}
 	`;
 	await client`

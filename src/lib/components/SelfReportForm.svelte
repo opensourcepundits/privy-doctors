@@ -33,6 +33,7 @@
 			occurredOn: values.occurredOn,
 			endedOn: values.endedOn,
 			location: values.location,
+			doctors: [...(values.doctors ?? [])],
 			duration: values.duration,
 			severity: values.severity,
 			detail: values.detail,
@@ -53,6 +54,8 @@
 	let occurredOn = $state(draft.occurredOn);
 	let endedOn = $state(draft.endedOn);
 	let location = $state(draft.location);
+	let doctors = $state<string[]>(draft.doctors);
+	let doctorInput = $state('');
 	let ongoing = $state(draft.ongoing);
 	let duration = $state(draft.duration);
 	let severity = $state(draft.severity);
@@ -129,6 +132,19 @@
 		selectedFiles = next;
 		const input = document.getElementById('files') as HTMLInputElement | null;
 		syncInputFiles(input, next);
+	}
+
+	function addDoctor() {
+		const cleaned = doctorInput.replace(/\s+/g, ' ').trim().slice(0, 100);
+		if (!cleaned || doctors.length >= 10) return;
+		if (!doctors.some((item) => item.toLowerCase() === cleaned.toLowerCase())) {
+			doctors = [...doctors, cleaned];
+		}
+		doctorInput = '';
+	}
+
+	function removeDoctor(index: number) {
+		doctors = doctors.filter((_, idx) => idx !== index);
 	}
 
 	const modules = $derived(reportShows(kind));
@@ -221,6 +237,65 @@
 			<input type="checkbox" name="ongoing" value="yes" bind:checked={ongoing} />
 			It is still going on
 		</label>
+	{/if}
+	{#if modules.doctors}
+		<fieldset class="space-y-2">
+			<legend class="text-sm font-semibold">
+				Doctor(s) <span class="font-normal text-[#64748B]">optional</span>
+			</legend>
+			<p class="text-xs font-normal text-[#64748B]">Add one doctor at a time. Click Add doctor or press Enter after each name.</p>
+			{#if doctors.length}
+				<ul class="space-y-1.5">
+					{#each doctors as doc, index (`${doc}-${index}`)}
+						<li class="flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm">
+							<input type="hidden" name="doctor_name" value={doc} />
+							<span class="flex min-w-0 items-center gap-2">
+								<span class="material-symbols-outlined shrink-0 text-[18px] text-brand">stethoscope</span>
+								<span class="truncate font-medium text-ink">{doc}</span>
+							</span>
+							<button
+								class="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-line bg-white px-2 text-xs font-semibold text-[#64748B] hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+								type="button"
+								aria-label="Remove {doc}"
+								onclick={() => removeDoctor(index)}
+							>
+								<span class="material-symbols-outlined text-[15px]">close</span>
+								Remove
+							</button>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			{#if doctors.length < 10}
+				<div class="flex gap-2">
+					<input
+						class="field flex-1"
+						id="doctor-input"
+						name="doctor_pending"
+						maxlength="100"
+						autocomplete="off"
+						bind:value={doctorInput}
+						placeholder="e.g. Dr. Sarah Lin (Cardiology)"
+						aria-label="Doctor name"
+						onkeydown={(event) => {
+							if (event.key === 'Enter') {
+								event.preventDefault();
+								addDoctor();
+							}
+						}}
+					/>
+					<button
+						class="btn-sm shrink-0"
+						type="button"
+						disabled={!doctorInput.trim()}
+						onclick={addDoctor}
+					>
+						<span class="material-symbols-outlined text-[16px]">person_add</span>
+						Add doctor
+					</button>
+				</div>
+			{/if}
+		</fieldset>
 	{/if}
 	{#if modules.location}
 		<label class="block text-sm font-semibold" for="location">
