@@ -9,7 +9,7 @@ import {
 	type MonitoringPlanRecord
 } from '#lib/monitoring';
 import { priorityOf } from '#lib/priority';
-import { medsLabel, reportKindLabel, reportShows } from '#lib/report-form';
+import { doctorsLabel, medsLabel, reportKindLabel, reportShows } from '#lib/report-form';
 
 export type TimelineEvent = {
 	at: number;
@@ -71,6 +71,7 @@ type Report = {
 	meds_taken: string | null;
 	kind?: string | null;
 	location?: string | null;
+	doctors_seen?: string | null;
 	ended_on?: Date | string | null;
 	edits?: ReportEdit[];
 	files?: { id: number; file_name: string; content_type: string }[];
@@ -84,6 +85,7 @@ const reportFields: Record<string, string> = {
 	title: 'Title',
 	occurred_on: 'When it happened',
 	location: 'Where it happened',
+	doctors_seen: 'Doctor(s)',
 	duration: 'How long it lasted',
 	severity: 'How strong it felt',
 	meds_taken: 'Medicines taken',
@@ -98,6 +100,7 @@ function reportValue(field: string, value: string) {
 	if (field === 'severity') return value === 'mild' ? 'Mild' : value === 'moderate' ? 'Moderate' : value === 'severe' ? 'Severe' : 'Not sure';
 	if (field === 'occurred_on' || field === 'ended_on') return value ? formatDate(value) : 'empty';
 	if (field === 'meds_taken') return medsLabel(value) || 'empty';
+	if (field === 'doctors_seen') return doctorsLabel(value) || 'empty';
 	return value || 'empty';
 }
 
@@ -303,13 +306,14 @@ export function historyEvents(
 			const strength = !modules.symptom ? '' : report.severity === 'mild' ? 'Mild' : report.severity === 'moderate' ? 'Moderate' : report.severity === 'severe' ? 'Severe' : '';
 			const alerted = (report.alerted ?? []).join(', ');
 			const ended = modules.range && report.ended_on ? `Until ${formatDate(report.ended_on)}` : '';
+			const doctors = doctorsLabel(report.doctors_seen);
 			items.push({
 				...when,
 				at: when.at + report.id,
 				kind: reportKindLabel(report.kind) ? `Self report · ${reportKindLabel(report.kind)}` : 'Self report',
 				tone: 'bg-rose-600',
 				title: report.title,
-				meta: [report.location, ended, strength, modules.symptom ? report.duration : '', report.ongoing ? 'Still going on' : ''].filter(Boolean).join(' · ') || 'Filed by the patient',
+				meta: [doctors, report.location, ended, strength, modules.symptom ? report.duration : '', report.ongoing ? 'Still going on' : ''].filter(Boolean).join(' · ') || 'Filed by the patient',
 				body: report.detail ?? '',
 				note: [
 					report.meds_taken

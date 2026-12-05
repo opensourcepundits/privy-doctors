@@ -376,7 +376,8 @@ CREATE TABLE self_reports (
   ongoing boolean NOT NULL DEFAULT false,
   created_at timestamp NOT NULL,
   kind text,
-  location text
+  location text,
+  doctors_seen text
 );
 
 CREATE TABLE self_report_edits (
@@ -546,6 +547,7 @@ CREATE TABLE IF NOT EXISTS chart_crypto_state (
 ALTER TABLE self_reports ADD COLUMN IF NOT EXISTS added_by_patient_id int REFERENCES patients(id);
 ALTER TABLE self_reports ADD COLUMN IF NOT EXISTS kind text;
 ALTER TABLE self_reports ADD COLUMN IF NOT EXISTS location text;
+ALTER TABLE self_reports ADD COLUMN IF NOT EXISTS doctors_seen text;
 ALTER TABLE self_reports ADD COLUMN IF NOT EXISTS ended_on date;
 
 UPDATE care_orders

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { formatDate, formatTime } from '#lib/format';
 	import { reportChangeLines, type ReportEdit } from '#lib/history';
-	import { parseBpReportTitle, parseMeds, reportKindLabel, reportShows } from '#lib/report-form';
+	import { parseBpReportTitle, parseDoctors, parseMeds, reportKindLabel, reportShows } from '#lib/report-form';
 
 	let {
 		report,
@@ -18,6 +18,7 @@
 			meds_taken: string | null;
 			kind?: string | null;
 			location?: string | null;
+			doctors_seen?: string | null;
 			ended_on?: Date | string | null;
 			detail: string | null;
 			files: { id: number; file_name: string; content_type: string }[];
@@ -33,6 +34,7 @@
 	const strength = $derived(
 		report.severity === 'mild' ? 'Mild' : report.severity === 'moderate' ? 'Moderate' : report.severity === 'severe' ? 'Severe' : 'Not sure'
 	);
+	const doctors = $derived(parseDoctors(report.doctors_seen));
 	const meds = $derived(parseMeds(report.meds_taken));
 	const lines = $derived(reportChangeLines(report.edits));
 </script>
@@ -59,6 +61,14 @@
 			<p><span class="text-[#64748B]">Until when</span><br />{report.ended_on ? formatDate(report.ended_on) : report.ongoing ? 'Still going on' : '—'}</p>
 		{:else}
 			<p><span class="text-[#64748B]">{modules.bp ? 'Date checked' : 'When it happened'}</span><br />{formatDate(report.occurred_on)}</p>
+		{/if}
+		{#if doctors.length}
+			<p>
+				<span class="text-[#64748B]">Doctor(s)</span><br />
+				{#each doctors as doc, index (`${doc}-${index}`)}
+					<span class="mt-0.5 block">{doc}</span>
+				{/each}
+			</p>
 		{/if}
 		{#if report.location?.trim()}
 			<p><span class="text-[#64748B]">Where it happened</span><br />{report.location}</p>

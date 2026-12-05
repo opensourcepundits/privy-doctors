@@ -37,6 +37,7 @@
 			occurredOn: form?.occurredOn ?? data.today,
 			endedOn: form?.endedOn ?? '',
 			location: form?.location ?? '',
+			doctors: form?.doctors ?? [],
 			duration: form?.duration ?? '',
 			severity: form?.severity ?? '',
 			meds: form?.meds ?? [],

@@ -38,6 +38,7 @@ export type SelfReportDraft = {
 	occurredOn: string;
 	endedOn: string;
 	location: string;
+	doctors?: string[];
 	duration: string;
 	severity: string;
 	meds: MedEntry[];
@@ -79,6 +80,7 @@ export function reportShows(kind: string | null | undefined, legacy = false) {
 		range: kind === 'treatment' || kind === 'medicine',
 		symptom: kind === 'symptom' || (legacy && !kind),
 		bp: kind === 'blood_pressure',
+		doctors: kind === 'third_party_consultation',
 		location:
 			kind === 'third_party_consultation' ||
 			kind === 'scan' ||
@@ -90,6 +92,52 @@ export function reportShows(kind: string | null | undefined, legacy = false) {
 		ongoing: kind !== 'blood_pressure' && kind !== 'third_party_consultation',
 		meds: kind !== 'blood_pressure'
 	};
+}
+
+export function parseDoctors(raw: string | null | undefined): string[] {
+	const text = raw?.trim() ?? '';
+	if (!text) return [];
+	if (text.startsWith('[')) {
+		try {
+			const parsed = JSON.parse(text) as unknown;
+			if (Array.isArray(parsed)) {
+				return parsed
+					.map((item) => (typeof item === 'string' ? item.trim() : ''))
+					.filter(Boolean);
+			}
+		} catch {
+			// Fall back to plain string.
+		}
+	}
+	return [text];
+}
+
+export function doctorsLabel(raw: string | null | undefined) {
+	return parseDoctors(raw).join(', ');
+}
+
+function packDoctors(doctors: string[]) {
+	return doctors.length ? JSON.stringify(doctors) : '';
+}
+
+function readDoctors(data: FormData): { doctors: string[]; message: string } {
+	const entries = [
+		...data.getAll('doctor_name').map((value) => String(value).replace(/\s+/g, ' ').trim()),
+		String(data.get('doctor_pending') ?? '').replace(/\s+/g, ' ').trim()
+	].filter(Boolean);
+	const unique: string[] = [];
+	const seen = new Set<string>();
+	for (const name of entries) {
+		const key = name.toLowerCase();
+		if (seen.has(key)) continue;
+		seen.add(key);
+		unique.push(name);
+	}
+	if (unique.length > 10) return { doctors: unique, message: 'Add at most 10 doctors.' };
+	for (const name of unique) {
+		if (name.length > 100) return { doctors: unique, message: 'Use a shorter doctor name.' };
+	}
+	return { doctors: unique, message: '' };
 }
 
 export function parseMeds(raw: string | null | undefined): MedEntry[] {
@@ -169,6 +217,7 @@ export function readSelfReport(data: FormData) {
 	const diastolic = String(data.get('diastolic') ?? '').trim();
 	const heartRate = String(data.get('heart_rate') ?? '').trim();
 	const read = readMeds(data);
+	const readDocs = readDoctors(data);
 	const modules = reportShows(kind);
 	const entered: SelfReportDraft = {
 		kind,
@@ -176,6 +225,7 @@ export function readSelfReport(data: FormData) {
 		occurredOn,
 		endedOn,
 		location,
+		doctors: readDocs.doctors,
 		duration,
 		severity,
 		meds: read.meds,
@@ -227,6 +277,7 @@ export function readSelfReport(data: FormData) {
 		}
 	}
 	if (modules.location && location.length > 160) return { ...entered, message: 'Use a shorter location.' };
+	if (modules.doctors && readDocs.message) return { ...entered, message: readDocs.message };
 	if (modules.symptom && duration.length > 80) return { ...entered, message: 'Use a shorter length.' };
 	if (modules.symptom && !severities.includes(severity as (typeof severities)[number])) {
 		return { ...entered, message: 'Choose how strong it felt.' };
@@ -242,6 +293,7 @@ export function readSelfReport(data: FormData) {
 			occurredOn,
 			endedOn: storedEnded,
 			location: modules.location ? location.slice(0, 160) : '',
+			doctors: modules.doctors ? packDoctors(readDocs.doctors) : '',
 			detail,
 			duration: modules.symptom ? duration.slice(0, 80) : '',
 			severity: modules.symptom ? severity : '',

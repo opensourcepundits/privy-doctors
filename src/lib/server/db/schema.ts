@@ -426,6 +426,7 @@ export const selfReports = pgTable('self_reports', {
 	addedByPatientId: integer('added_by_patient_id'),
 	kind: text('kind'),
 	location: text('location'),
+	doctorsSeen: text('doctors_seen'),
 	eyesOnly: boolean('eyes_only').notNull().default(false)
 });
 
