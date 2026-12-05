@@ -48,11 +48,11 @@
 
 	function tone(kind: 'approve' | 'decline' | 'reschedule', on: boolean) {
 		const base =
-			'inline-flex min-h-9 items-center justify-center rounded-md px-3 py-1.5 text-sm font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11';
-		if (!on) return `${base} border border-line-strong bg-surface-muted text-ink-secondary hover:border-field-border hover:text-ink`;
-		if (kind === 'approve') return `${base} bg-success text-surface hover:bg-success-fg`;
-		if (kind === 'decline') return `${base} bg-danger text-surface hover:bg-danger-strong`;
-		return `${base} bg-brand text-surface hover:bg-brand-strong`;
+			'inline-flex min-h-9 items-center justify-center rounded-md border px-3 py-1.5 text-sm font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11';
+		if (!on) return `${base} border-line-strong bg-surface-muted text-ink-secondary hover:border-field-border hover:text-ink`;
+		if (kind === 'approve') return `${base} border-transparent bg-success text-surface hover:bg-success-fg`;
+		if (kind === 'decline') return `${base} border-transparent bg-danger text-surface hover:bg-danger-strong`;
+		return `${base} border-transparent bg-brand text-surface hover:bg-brand-strong`;
 	}
 </script>
 

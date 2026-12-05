@@ -40,7 +40,7 @@
 	{/if}
 	{#each data.physicians as doctor (doctor.id)}
 		{@const on = isOn(doctor)}
-		<article class="card flex items-start justify-between gap-4">
+		<article class="card flex items-center justify-between gap-4">
 			<a class="min-w-0 hover:underline" href="/patient/doctors/{doctor.id}">
 				<p class="font-semibold text-ink">{doctor.name}{doctor.credentials ? `, ${doctor.credentials}` : ''}</p>
 				<p class="text-sm text-muted">{doctor.specialty} · {doctor.practice}</p>

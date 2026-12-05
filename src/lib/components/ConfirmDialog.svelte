@@ -74,12 +74,12 @@
 			{@render children()}
 		</div>
 	{/if}
-	<div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-		<button class="btn-line sm:w-auto" type="button" disabled={busy} onclick={close}>
+	<div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+		<button class="btn-line btn-compact sm:w-auto" type="button" disabled={busy} onclick={close}>
 			{cancelLabel}
 		</button>
 		<button
-			class={[tone === 'danger' ? 'btn-danger' : 'btn', 'sm:w-auto']}
+			class={[tone === 'danger' ? 'btn-danger' : 'btn', 'btn-compact sm:w-auto']}
 			type="button"
 			disabled={busy}
 			onclick={() => onconfirm?.()}

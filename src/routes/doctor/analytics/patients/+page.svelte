@@ -19,7 +19,7 @@
 		<span class="sr-only">Search your patients by name, PID, NIC, or passport</span>
 		<Icon name="search" class="field-icon text-muted" />
 		<input class="field field-search" id="analytics-patient-search" name="q" value={data.q} placeholder="Name, PID, NIC, or passport" />
-		<button class="absolute top-1/2 right-1.5 h-8 -translate-y-1/2 rounded-lg bg-brand px-3.5 text-xs font-semibold text-surface hover:bg-brand-strong pointer-coarse:min-h-10" type="submit">Find</button>
+		<button class="field-search-btn" type="submit">Find</button>
 	</label>
 </form>
 
@@ -31,20 +31,22 @@
 	<p class="px-4 text-sm text-muted lg:px-0">{patients.length} {patients.length === 1 ? 'patient' : 'patients'}</p>
 	<section class="cards-2 px-4 py-4 lg:px-0">
 		{#each patients as patient (patient.pid)}
-			<a class="card block hover:border-brand" href="/doctor/patients/{patient.pid}">
+			<a class="card card-fill card-interactive" href="/doctor/patients/{patient.pid}">
 				<div class="flex items-center gap-3">
 					<div class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-soft font-bold text-brand">
 						{initials(patient.first_name, patient.last_name)}
 					</div>
 					<div class="min-w-0">
-						<p class="font-semibold text-ink">{patient.first_name} {patient.last_name}</p>
-						<p class="text-sm text-muted">{[ageLabel(patient.dob), patient.sex, patient.pid].filter(Boolean).join(' · ')}</p>
+						<p class="truncate font-semibold text-ink">{patient.first_name} {patient.last_name}</p>
+						<p class="truncate text-sm text-muted">{[ageLabel(patient.dob), patient.sex, patient.pid].filter(Boolean).join(' · ')}</p>
 					</div>
 				</div>
 				{#if patient.conditions.length}
 					<p class="mt-3 line-clamp-2 text-sm text-muted">{patient.conditions.join(' · ')}</p>
 				{/if}
-				<span class="btn-sm mt-3">Open chart</span>
+				<div class="card-footer">
+					<span class="btn-sm">Open chart</span>
+				</div>
 			</a>
 		{:else}
 			<p class="text-sm text-muted">

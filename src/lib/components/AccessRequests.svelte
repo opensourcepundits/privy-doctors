@@ -24,7 +24,7 @@
 		<p class="mt-2 text-sm text-ink-secondary">Wants to open your full medical history.</p>
 		<p class="nums mt-1 text-xs text-muted">{formatDate(request.created_at)} · {formatTime(request.created_at)}</p>
 		{#if !preview}
-			<div class="mt-3 grid grid-cols-2 gap-2">
+			<div class="mt-4 grid grid-cols-2 gap-2 sm:max-w-md">
 				<form
 					method="POST"
 					action="?/allow"
@@ -40,7 +40,7 @@
 					}}
 				>
 					<input type="hidden" name="id" value={request.id} />
-					<button class="btn" type="submit" disabled={busy}>
+					<button class="btn btn-block" type="submit" disabled={busy}>
 						{pendingId === allowKey ? 'Allowing…' : 'Allow'}
 					</button>
 				</form>
@@ -59,7 +59,7 @@
 					}}
 				>
 					<input type="hidden" name="id" value={request.id} />
-					<button class="btn-line" type="submit" disabled={busy}>
+					<button class="btn-line btn-block" type="submit" disabled={busy}>
 						{pendingId === denyKey ? 'Denying…' : 'Deny'}
 					</button>
 				</form>

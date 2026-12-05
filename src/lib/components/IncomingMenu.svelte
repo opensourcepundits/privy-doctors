@@ -79,7 +79,7 @@
 					{#snippet child({ props })}
 						<a
 							{...props}
-							class="btn-sm w-full justify-center outline-none data-[highlighted]:bg-brand-soft"
+							class="btn-sm w-full justify-center outline-none data-[highlighted]:bg-brand-strong"
 							href="/doctor/referrals"
 						>
 							All incoming referrals

@@ -134,7 +134,7 @@
 			<span class="sr-only">Search patients by name, NIC, passport, or PID</span>
 			<Icon name="search" class="field-icon text-muted" />
 			<input class="field field-search" id="consult-patient-search" name="q" value={data.q} autocomplete="off" placeholder="Search by name, NIC, passport, or PID" />
-			<button class="absolute top-1/2 right-1.5 h-8 -translate-y-1/2 rounded-lg bg-brand px-3.5 text-xs font-semibold text-surface hover:bg-brand-strong pointer-coarse:min-h-10" type="submit">Find</button>
+			<button class="field-search-btn" type="submit">Find</button>
 		</label>
 	</form>
 	{#if form?.message && !form?.offerNew}
@@ -193,7 +193,7 @@
 			<span class="sr-only">Search patients by name, PID, NIC, or passport</span>
 			<Icon name="search" class="field-icon text-muted" />
 			<input class="field field-search" id="directory-patient-search" name="q" value={data.q} placeholder="Name, PID, NIC, or passport" />
-			<button class="absolute top-1/2 right-1.5 h-8 -translate-y-1/2 rounded-lg bg-brand px-3.5 text-xs font-semibold text-surface hover:bg-brand-strong pointer-coarse:min-h-10" type="submit">Find</button>
+			<button class="field-search-btn" type="submit">Find</button>
 		</label>
 	</form>
 
@@ -202,7 +202,7 @@
 			<Skeleton count={4} />
 		{:then patients}
 			{#each patients as patient (patient.pid)}
-				<a class="card block hover:border-brand" href={patient.access === 'granted' ? `/doctor/patients/${patient.pid}` : `/doctor/access/${patient.pid}`}>
+				<a class="card card-fill card-interactive" href={patient.access === 'granted' ? `/doctor/patients/${patient.pid}` : `/doctor/access/${patient.pid}`}>
 					<div class="flex items-center gap-3">
 						<div class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-soft font-bold text-brand">
 							{initials(patient.first_name, patient.last_name)}
