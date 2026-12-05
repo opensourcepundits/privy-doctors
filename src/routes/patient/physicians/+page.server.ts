@@ -1,9 +1,11 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { patientForUser, physiciansFor, pendingChartRequests, setRecordAccess } from '#lib/server/clinic';
+import { actingPatient, patientForUser, physiciansFor, pendingChartRequests, setRecordAccess } from '#lib/server/clinic';
 import { answerChartRequest } from '#lib/server/answers';
 
-export async function load({ parent }) {
-	const { patient } = await parent();
+export async function load({ locals }) {
+	if (!locals.user) redirect(303, '/login');
+	const patient = await actingPatient(locals.user);
+	if (!patient) redirect(303, '/login');
 	const [physicians, requests] = await Promise.all([physiciansFor(patient.id), pendingChartRequests(patient.id)]);
 	return { physicians, requests };
 }

@@ -31,11 +31,17 @@
 	);
 
 	onMount(() => {
-		if (!data.preview) pwa.scheduleSync();
+		if (!data.preview) {
+			pwa.warmTabs(nav.map((item) => item.href));
+			pwa.scheduleSync();
+		}
 	});
 
 	afterNavigate(() => {
-		if (!data.preview) pwa.scheduleSync();
+		if (!data.preview) {
+			pwa.warmTabs(nav.map((item) => item.href));
+			pwa.scheduleSync();
+		}
 	});
 </script>
 
