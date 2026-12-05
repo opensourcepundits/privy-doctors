@@ -87,8 +87,10 @@
 				{#if !data.preview && (order.code === 'OTC-SELF' || order.prescriber === 'Self-reported')}
 					<div>
 						<button
-							class="btn-sm-danger"
+							class="btn-icon-danger"
 							type="button"
+							aria-label="Remove from chart"
+							title="Remove from chart"
 							disabled={removingSelf}
 							onclick={() =>
 								requestRemoveSelf(
@@ -96,8 +98,7 @@
 									order.items.length ? order.items.map((item) => item.name).join(', ') : 'this self-reported supplement'
 								)}
 						>
-							<Icon name="delete_outline" class="text-[15px]" />
-							Remove from chart
+							<Icon name="delete_outline" class="text-[18px]" />
 						</button>
 					</div>
 				{/if}

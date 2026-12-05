@@ -72,27 +72,18 @@
 	let expandedCharts = $state<Record<number, boolean>>({});
 	let editingPlanId = $state<number | null>(null);
 	let deleteDialogOpen = $state(false);
-	let deletePlanTitle = $state('');
-	let pendingDeleteForm = $state<HTMLFormElement | null>(null);
-	let confirmedDeleteForm: HTMLFormElement | null = null;
+	let deletingPlan = $state(false);
+	let pendingDeletePlan = $state<{ id: number; title: string } | null>(null);
+	let deletePlanForm = $state<HTMLFormElement | null>(null);
 
-	function handleDeletePlanSubmit(event: SubmitEvent & { currentTarget: HTMLFormElement }, title: string) {
-		if (confirmedDeleteForm === event.currentTarget) {
-			confirmedDeleteForm = null;
-			return;
-		}
-		event.preventDefault();
-		pendingDeleteForm = event.currentTarget;
-		deletePlanTitle = title;
+	function askDeletePlan(plan: { id: number; title: string }) {
+		pendingDeletePlan = plan;
 		deleteDialogOpen = true;
 	}
 
 	function confirmDeletePlan() {
-		const target = pendingDeleteForm;
-		deleteDialogOpen = false;
-		if (!target) return;
-		confirmedDeleteForm = target;
-		target.requestSubmit();
+		if (!pendingDeletePlan) return;
+		deletePlanForm?.requestSubmit();
 	}
 
 	const activeToday = $derived(browser ? liveDay() : today || liveDay());
@@ -286,17 +277,15 @@
 												</form>
 											{/if}
 											{#if canEditMonitoring && plan.source === 'self'}
-												<form
-													method="POST"
-													action="?/deletePlan"
-													onsubmit={(event) => handleDeletePlanSubmit(event, plan.title)}
+												<button
+													class="btn-icon-danger"
+													type="button"
+													aria-label="Remove from chart"
+													title="Remove from chart"
+													onclick={() => askDeletePlan({ id: plan.id, title: plan.title })}
 												>
-													<input type="hidden" name="plan_id" value={plan.id} />
-													<button class="btn-sm-danger" type="submit">
-														<Icon name="delete_outline" class="text-[15px]" />
-														Remove from chart
-													</button>
-												</form>
+													<Icon name="delete_outline" class="text-[18px]" />
+												</button>
 											{/if}
 										</div>
 
@@ -413,13 +402,35 @@
 	<p class="card text-sm text-muted">No tests, vaccinations, or monitoring plans are on this checklist yet.</p>
 {/if}
 
+<form
+	bind:this={deletePlanForm}
+	class="hidden"
+	method="POST"
+	action="?/deletePlan"
+	use:enhance={() => {
+		deletingPlan = true;
+		return async ({ update }) => {
+			try {
+				await update();
+			} finally {
+				deletingPlan = false;
+				deleteDialogOpen = false;
+				pendingDeletePlan = null;
+			}
+		};
+	}}
+>
+	<input type="hidden" name="plan_id" value={pendingDeletePlan?.id ?? ''} />
+</form>
+
 <ConfirmDialog
 	bind:open={deleteDialogOpen}
 	title="Remove monitoring plan?"
-	description='Remove "{deletePlanTitle}" and all its logged readings from your chart?'
-	confirmLabel="Remove plan"
+	description={pendingDeletePlan ? `Remove "${pendingDeletePlan.title}" and all its logged readings from your chart?` : 'Remove this monitoring plan from your chart?'}
+	confirmLabel="Remove from chart"
 	cancelLabel="Keep plan"
 	tone="danger"
+	busy={deletingPlan}
 	onconfirm={confirmDeletePlan}
-	oncancel={() => (pendingDeleteForm = null)}
+	oncancel={() => (pendingDeletePlan = null)}
 />

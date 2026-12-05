@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
+	import ScreenLoader from '#lib/components/ScreenLoader.svelte';
 	import { pwa } from '#lib/pwa.svelte';
 	import type { LayoutProps } from './$types';
 
@@ -52,4 +53,5 @@
 	<meta name="theme-color" content={themeColor} />
 </svelte:head>
 
+<ScreenLoader />
 {@render children()}

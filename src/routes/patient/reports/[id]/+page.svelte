@@ -53,9 +53,14 @@
 				<Icon name={editOpen ? 'close' : 'edit'} class="text-lg" />
 				{editOpen ? 'Close edit' : 'Edit this report'}
 			</button>
-			<button class="btn-danger" type="button" onclick={() => (removeOpen = true)}>
-				<Icon name="delete_outline" class="text-lg" />
-				Remove from chart
+			<button
+				class="btn-icon-danger h-12 w-12"
+				type="button"
+				aria-label="Remove from chart"
+				title="Remove from chart"
+				onclick={() => (removeOpen = true)}
+			>
+				<Icon name="delete_outline" class="text-[20px]" />
 			</button>
 			<form
 				bind:this={removeForm}

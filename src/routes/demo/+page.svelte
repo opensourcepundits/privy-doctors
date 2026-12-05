@@ -142,7 +142,7 @@
 				</div>
 			</div>
 
-			<nav class="mt-6 flex gap-2 overflow-x-auto border-t border-line pt-4 lg:hidden" aria-label="Jump to feature">
+			<nav class="no-scrollbar mt-6 flex gap-2 overflow-x-auto border-t border-line pt-4 lg:hidden" aria-label="Jump to feature">
 				{#each activeFeatures as feature (feature.id)}
 					<a
 						class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface-subtle px-3 py-1.5 text-xs font-semibold text-ink hover:border-brand hover:text-brand pointer-coarse:min-h-11"

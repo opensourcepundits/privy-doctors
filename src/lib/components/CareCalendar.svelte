@@ -185,7 +185,7 @@
 
 		<!-- Optional internal category filter pills (only when page has no external filters) -->
 		{#if showFilters && availableCategories.length > 1}
-			<div class="mt-3 flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter calendar">
+			<div class="no-scrollbar mt-3 flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter calendar">
 				<button
 					class="shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold {activeCategory === 'all'
 						? 'border-brand bg-brand text-white'

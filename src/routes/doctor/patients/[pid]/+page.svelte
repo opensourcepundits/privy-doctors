@@ -272,7 +272,7 @@
 </header>
 
 <div class="mt-4 flex flex-wrap items-center justify-between gap-2 px-4 lg:px-0">
-	<nav class="flex gap-2 overflow-x-auto pb-0.5" aria-label="Chart sections">
+	<nav class="no-scrollbar flex gap-2 overflow-x-auto pb-0.5" aria-label="Chart sections">
 		{#each tabs as [id, label] (id)}
 			<a
 				class={[

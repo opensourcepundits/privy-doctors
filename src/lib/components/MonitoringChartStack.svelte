@@ -441,7 +441,7 @@
 		<!-- Top control bar -->
 		<div class="card space-y-3">
 			<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-				<div class="flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Time range">
+				<div class="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Time range">
 					{#each [['plan', 'Task range'], ['7d', '7 days'], ['14d', '14 days'], ['30d', '30 days'], ['all', 'All']] as [key, label] (key)}
 						<button
 							class="shrink-0 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition {range === key

@@ -325,7 +325,7 @@
 						{data.consult.entries.length} items recorded
 					</span>
 				</div>
-				<div class="mt-3 flex gap-2 overflow-x-auto pb-0.5">
+				<div class="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-0.5">
 					{#each chips as chip (chip)}
 						<button
 							class={[

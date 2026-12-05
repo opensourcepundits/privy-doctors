@@ -112,7 +112,7 @@
 		</div>
 
 		{#if bpRows.length}
-			<div class="overflow-x-auto pb-1">
+			<div class="no-scrollbar overflow-x-auto pb-1">
 				<svg
 					class="block select-none"
 					style:width="{svgW > chartWidth ? `${svgW}px` : '100%'}"
@@ -250,9 +250,15 @@
 							}}
 						>
 							<input type="hidden" name="id" value={selected.id} />
-							<button class="btn-sm-danger" type="button" disabled={removing} onclick={() => (confirmRemoveOpen = true)}>
-								<Icon name="delete_outline" class="text-[15px]" />
-								Remove from chart
+							<button
+								class="btn-icon-danger"
+								type="button"
+								aria-label="Remove from chart"
+								title="Remove from chart"
+								disabled={removing}
+								onclick={() => (confirmRemoveOpen = true)}
+							>
+								<Icon name="delete_outline" class="text-[18px]" />
 							</button>
 						</form>
 					{/if}
