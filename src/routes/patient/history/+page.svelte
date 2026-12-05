@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import CareCalendar from '#lib/components/CareCalendar.svelte';
 	import SegmentedControl from '#lib/components/SegmentedControl.svelte';
@@ -38,6 +38,14 @@
 		{ value: 'calendar', label: 'Calendar', icon: 'calendar_month' }
 	] as const;
 
+	function setDisplayMode(next: 'timeline' | 'calendar') {
+		modeOverride = next;
+		const url = new URL(page.url.href);
+		if (next === 'calendar') url.searchParams.set('mode', 'calendar');
+		else url.searchParams.delete('mode');
+		goto(`${url.pathname}${url.search}${url.hash}`, { replaceState: true, shallow: true, state: page.state });
+	}
+
 	function filterHref(id: string) {
 		return displayMode === 'calendar' ? `?view=${id}&mode=calendar` : `?view=${id}`;
 	}
@@ -58,7 +66,7 @@
 			ariaLabel="History display mode"
 			options={modeOptions}
 			value={displayMode}
-			onchange={(next) => (modeOverride = next)}
+			onchange={setDisplayMode}
 		/>
 	</div>
 	<p class="mt-3 max-w-3xl text-sm text-muted">

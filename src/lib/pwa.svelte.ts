@@ -10,7 +10,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 const DISMISS_KEY = 'careos-pwa-install-dismissed-at';
 const DISMISS_TTL_MS = 14 * 24 * 60 * 60 * 1000;
-const SYNC_COOLDOWN_MS = 60 * 1000;
+const SYNC_COOLDOWN_MS = 5 * 60 * 1000;
 
 function detectPlatform(): { platform: MobilePlatform; isIosSafari: boolean } {
 	if (!browser) return { platform: 'other', isIosSafari: false };

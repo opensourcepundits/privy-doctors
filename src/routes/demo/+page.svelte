@@ -230,27 +230,22 @@
 							</div>
 
 							<div class="mt-4">
-								{#if activeView === 'web'}
-									<div class="overflow-hidden rounded-lg border border-line-strong bg-surface shadow-sm">
-										<div class="flex items-center justify-between border-b border-line bg-surface-subtle px-3.5 py-2">
-											<div class="flex items-center gap-1.5" aria-hidden="true">
-												<span class="h-2.5 w-2.5 rounded-full bg-line-strong"></span>
-												<span class="h-2.5 w-2.5 rounded-full bg-line-strong"></span>
-												<span class="h-2.5 w-2.5 rounded-full bg-line-strong"></span>
+								{#if activeMedia.src}
+									{#if activeView === 'web'}
+										<div class="overflow-hidden rounded-lg border border-line-strong bg-surface shadow-sm">
+											<div class="flex items-center justify-between border-b border-line bg-surface-subtle px-3.5 py-2">
+												<div class="flex items-center gap-1.5" aria-hidden="true">
+													<span class="h-2.5 w-2.5 rounded-full bg-line-strong"></span>
+													<span class="h-2.5 w-2.5 rounded-full bg-line-strong"></span>
+													<span class="h-2.5 w-2.5 rounded-full bg-line-strong"></span>
+												</div>
+												<span class="rounded border border-line bg-surface px-2.5 py-0.5 text-xs font-medium text-muted">
+													careOS · desktop
+												</span>
+												<span class="w-10" aria-hidden="true"></span>
 											</div>
-											<span class="rounded border border-line bg-surface px-2.5 py-0.5 text-xs font-medium text-muted">
-												careOS · desktop
-											</span>
-											<span class="w-10" aria-hidden="true"></span>
-										</div>
 
-										<div
-											class={[
-												'relative flex aspect-video w-full flex-col items-center justify-center bg-brand-wash text-center',
-												!activeMedia.src && 'p-6'
-											]}
-										>
-											{#if activeMedia.src}
+											<div class="relative flex aspect-video w-full items-center justify-center bg-brand-wash">
 												<!-- svelte-ignore a11y_media_has_caption -->
 												<video
 													class="h-full w-full bg-ink object-contain"
@@ -260,35 +255,18 @@
 													src={activeMedia.src}
 													poster={activeMedia.poster}
 												></video>
-											{:else}
-												<div class="flex h-14 w-14 items-center justify-center rounded-full border border-brand-tint bg-surface text-brand shadow-sm">
-													<Icon name="play_arrow" filled class="text-[30px]" />
-												</div>
-												<p class="mt-4 text-sm font-semibold text-ink">Web walkthrough video space</p>
-												<p class="mt-1 max-w-md text-sm leading-relaxed text-muted">{activeMedia.caption}</p>
-												<span class="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3 py-1 text-xs font-medium text-muted">
-													<span class="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true"></span>
-													Recording not yet attached
-												</span>
-											{/if}
-										</div>
-									</div>
-								{:else}
-									<div class="flex justify-center rounded-lg border border-dashed border-line-strong bg-surface px-4 py-6 sm:py-8">
-										<div class="w-full max-w-[17.5rem] overflow-hidden rounded-[2rem] border-[6px] border-ink bg-ink shadow-md">
-											<div class="flex items-center justify-between bg-ink px-5 pt-2.5 pb-2 text-[11px] font-medium text-surface/75">
-												<span class="nums">9:41</span>
-												<span class="h-1.5 w-12 rounded-full bg-surface/20" aria-hidden="true"></span>
-												<span class="w-6" aria-hidden="true"></span>
 											</div>
+										</div>
+									{:else}
+										<div class="flex justify-center rounded-lg border border-line bg-surface px-4 py-6 sm:py-8">
+											<div class="w-full max-w-[17.5rem] overflow-hidden rounded-[2rem] border-[6px] border-ink bg-ink shadow-md">
+												<div class="flex items-center justify-between bg-ink px-5 pt-2.5 pb-2 text-[11px] font-medium text-surface/75">
+													<span class="nums">9:41</span>
+													<span class="h-1.5 w-12 rounded-full bg-surface/20" aria-hidden="true"></span>
+													<span class="w-6" aria-hidden="true"></span>
+												</div>
 
-											<div
-												class={[
-													'relative flex aspect-[9/17] w-full flex-col items-center justify-center overflow-hidden rounded-[1.4rem] bg-brand-wash text-center',
-													!activeMedia.src && 'p-5'
-												]}
-											>
-												{#if activeMedia.src}
+												<div class="relative flex aspect-[9/17] w-full items-center justify-center overflow-hidden rounded-[1.4rem] bg-brand-wash">
 													<!-- svelte-ignore a11y_media_has_caption -->
 													<video
 														class="h-full w-full rounded-[1.1rem] bg-ink object-cover"
@@ -298,23 +276,31 @@
 														src={activeMedia.src}
 														poster={activeMedia.poster}
 													></video>
-												{:else}
-													<div class="flex h-12 w-12 items-center justify-center rounded-full border border-brand-tint bg-surface text-brand shadow-sm">
-														<Icon name="play_arrow" filled class="text-[26px]" />
-													</div>
-													<p class="mt-3.5 text-sm font-semibold text-ink">Mobile video space</p>
-													<p class="mt-1 text-xs leading-relaxed text-muted">{activeMedia.caption}</p>
-													<span class="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-muted">
-														<span class="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true"></span>
-														Recording pending
-													</span>
-												{/if}
-											</div>
+												</div>
 
-											<div class="flex justify-center bg-ink py-2" aria-hidden="true">
-												<span class="h-1 w-20 rounded-full bg-surface/30"></span>
+												<div class="flex justify-center bg-ink py-2" aria-hidden="true">
+													<span class="h-1 w-20 rounded-full bg-surface/30"></span>
+												</div>
 											</div>
 										</div>
+									{/if}
+								{:else}
+									<div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-brand-wash px-4 py-3.5">
+										<div class="flex min-w-0 items-start gap-3">
+											<span class="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-brand-tint bg-surface text-brand">
+												<Icon name={activeView === 'web' ? 'computer' : 'smartphone'} class="text-[20px]" />
+											</span>
+											<div class="min-w-0">
+												<p class="text-sm font-semibold text-ink">
+													{activeView === 'web' ? 'Desktop walkthrough video' : 'Mobile walkthrough video'}
+												</p>
+												<p class="mt-0.5 text-xs leading-relaxed text-muted">{activeMedia.caption}</p>
+											</div>
+										</div>
+										<span class="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-line-strong bg-surface px-2.5 py-1 font-mono text-[11px] font-medium text-muted">
+											<span class="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true"></span>
+											Recording coming soon
+										</span>
 									</div>
 								{/if}
 							</div>

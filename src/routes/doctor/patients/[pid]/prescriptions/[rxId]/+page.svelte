@@ -36,7 +36,7 @@
 	</article>
 	{#each order.photos as photo (photo.id)}
 		<a class="card block overflow-hidden hover:border-brand" href="/files/prescriptions/{photo.id}" target="_blank" rel="noreferrer">
-			<img class="max-h-80 w-full object-contain" src="/files/prescriptions/{photo.id}" alt={photo.file_name} />
+			<img class="max-h-80 w-full object-contain" src="/files/prescriptions/{photo.id}" alt={photo.file_name} loading="lazy" decoding="async" />
 			<p class="mt-2 text-xs text-muted">{photo.file_name}</p>
 		</a>
 	{/each}

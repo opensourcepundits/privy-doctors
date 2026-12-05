@@ -306,7 +306,7 @@
 	}
 </script>
 
-<header class="sticky top-14 z-20 space-y-2 border-b border-line bg-canvas px-4 py-3 lg:top-16 lg:bg-shell-desk lg:px-0">
+<header class="sticky top-14 z-20 space-y-2 border-b border-line bg-canvas px-4 py-3 print:static print:border-b print:bg-white lg:top-16 lg:bg-shell-desk lg:px-0">
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div class="flex min-w-0 items-center gap-2">
 			<a
@@ -577,7 +577,7 @@
 				{#each data.photos as photo (photo.id)}
 					<div class="flex items-start justify-between gap-2 rounded-xl border border-line bg-surface-subtle p-2.5">
 						<a href="/files/prescriptions/{photo.id}" target="_blank" rel="noreferrer">
-							<img class="max-h-48 rounded-lg border border-line bg-surface object-contain" src="/files/prescriptions/{photo.id}" alt={photo.file_name} />
+							<img class="max-h-48 rounded-lg border border-line bg-surface object-contain" src="/files/prescriptions/{photo.id}" alt={photo.file_name} loading="lazy" decoding="async" />
 							<span class="mt-1 block text-xs text-muted">{photo.file_name}</span>
 						</a>
 						<form
@@ -906,7 +906,7 @@
 						{/if}
 						{#if shot?.proof_name}
 							<a class="mt-2 block overflow-hidden rounded-lg border border-line" href="/files/vaccinations/{shot.id}" target="_blank" rel="noreferrer">
-								<img class="max-h-40 w-full bg-surface object-contain" src="/files/vaccinations/{shot.id}" alt="Proof for {order.title}" />
+								<img class="max-h-40 w-full bg-surface object-contain" src="/files/vaccinations/{shot.id}" alt="Proof for {order.title}" loading="lazy" decoding="async" />
 							</a>
 						{/if}
 					</div>
@@ -1235,7 +1235,7 @@
 		</article>
 	</div>
 
-	<section id="section-finalize" class="scroll-mt-52 rounded-2xl border border-line bg-surface p-4 lg:scroll-mt-56">
+	<section id="section-finalize" class="scroll-mt-52 rounded-2xl border border-line bg-surface p-4 print:hidden lg:scroll-mt-56">
 		<div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
 			<span class="font-medium text-muted">Ready for final sign-off</span>
 			<span class="nums font-semibold text-success-fg">{dispositionSummary}</span>
@@ -1277,3 +1277,16 @@
 	onconfirm={executeConfirmedForm}
 	oncancel={() => (pendingConfirmForm = null)}
 />
+
+<style>
+	@media print {
+		header :global(a),
+		header :global(form),
+		header :global(button),
+		section :global(form),
+		section :global(button),
+		:global([role='timer']) {
+			display: none !important;
+		}
+	}
+</style>

@@ -70,7 +70,7 @@
 							>
 								<Icon
 									name={exporting === key ? 'progress_activity' : 'ios_share'}
-									class={['text-[18px]', exporting === key && 'animate-spin']}
+									class={['text-[18px]', exporting === key && 'animate-spin motion-reduce:animate-none']}
 								/>
 							</button>
 						</div>

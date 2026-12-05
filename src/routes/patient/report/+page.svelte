@@ -13,7 +13,7 @@
 	</a>
 	<h1 class="display mt-1 text-2xl font-bold text-ink lg:text-3xl">Report something</h1>
 	<p class="mt-1 max-w-2xl text-sm text-muted">
-		File a 3rd-party consultation, symptom, blood pressure check, treatment, medicine, scan, or another event. You can attach a document and tell a physician who already has access to your record.
+		File an outside clinic visit, symptom, blood pressure check, treatment, medicine, scan, or another event. You can attach a document and tell a physician who already has access to your record.
 	</p>
 </header>
 

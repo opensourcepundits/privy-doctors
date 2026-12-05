@@ -341,7 +341,7 @@
 		{#each data.consult.photos as photo (photo.id)}
 			<div class="flex items-start justify-between gap-2 rounded-xl border border-line bg-surface-subtle p-2.5">
 				<a href="/files/prescriptions/{photo.id}" target="_blank" rel="noreferrer">
-					<img class="max-h-48 rounded-lg border border-line bg-surface object-contain" src="/files/prescriptions/{photo.id}" alt={photo.file_name} />
+					<img class="max-h-48 rounded-lg border border-line bg-surface object-contain" src="/files/prescriptions/{photo.id}" alt={photo.file_name} loading="lazy" decoding="async" />
 					<span class="mt-1 block text-xs text-muted">{photo.file_name}</span>
 				</a>
 				<form

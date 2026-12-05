@@ -24,6 +24,11 @@
 		{ href: '/patient/history', label: 'History', icon: 'clinical_notes' },
 		{ href: '/patient/profile', label: 'Profile', icon: 'person' }
 	];
+	const quickAction = $derived(
+		path === '/patient'
+			? null
+			: { href: '/patient/report', label: 'Report something', shortLabel: 'Report', icon: 'edit_note' }
+	);
 
 	onMount(() => {
 		if (!data.preview) void pwa.syncOfflineData({ force: true });
@@ -44,16 +49,16 @@
 	role="Patient portal"
 	notifications={data.notifications}
 	markSeen={data.preview ? '' : '/patient/notifications?/seen'}
-	quickAction={{ href: '/patient/report', label: 'Report something', shortLabel: 'Report', icon: 'edit_note' }}
+	{quickAction}
 >
 	{#if data.patient.shredded}
-		<p class="mx-4 mt-4 rounded-xl bg-[#0F172A] px-3 py-2 text-sm text-white lg:mx-0">
+		<p class="mx-4 mt-4 rounded-lg bg-ink px-3.5 py-2.5 text-sm text-surface print:hidden lg:mx-0">
 			This medical record was deleted. Clinical notes, results, and files can no longer be opened.
 		</p>
 	{/if}
 	{#if data.preview}
-		<p class="mx-4 mt-4 rounded-xl bg-[#0F172A] px-3 py-2 text-sm text-white lg:mx-0">
-			Viewing the patient portal as {data.patient.first_name} {data.patient.last_name}. <a class="underline" href="/doctor">Return to the clinic</a>
+		<p class="mx-4 mt-4 rounded-lg bg-ink px-3.5 py-2.5 text-sm text-surface print:hidden lg:mx-0">
+			Viewing the patient portal as {data.patient.first_name} {data.patient.last_name}. <a class="font-semibold underline" href="/doctor">Return to the clinic</a>
 		</p>
 	{/if}
 	{@render children()}

@@ -46,6 +46,14 @@
 		goto(`${next.pathname}${next.search}${next.hash}`, { shallow: true, replace: true });
 	}
 
+	function setDisplayMode(next: 'timeline' | 'calendar') {
+		modeOverride = next;
+		const url = new URL(visibleUrl.href);
+		if (next === 'calendar') url.searchParams.set('mode', 'calendar');
+		else url.searchParams.delete('mode');
+		goto(`${url.pathname}${url.search}${url.hash}`, { shallow: true, replace: true });
+	}
+
 	function handleCancelSubmit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
 		if (confirmedCancelForm === event.currentTarget) {
 			confirmedCancelForm = null;
@@ -284,7 +292,7 @@
 		options={displayModeOptions}
 		value={displayMode}
 		ariaLabel="Chart display mode"
-		onchange={(next) => (modeOverride = next)}
+		onchange={setDisplayMode}
 	/>
 </div>
 

@@ -36,8 +36,16 @@
 
 	function phoneSecureUrl() {
 		if (window.isSecureContext) return '';
-		const port = Number(location.port || '80');
-		return `https://${location.hostname}:${port + 1}${location.pathname}${location.search}${location.hash}`;
+		const host = location.hostname;
+		const isLocalDev =
+			host === 'localhost' ||
+			host === '127.0.0.1' ||
+			/^10\./.test(host) ||
+			/^192\.168\./.test(host) ||
+			/^172\.(1[6-9]|2\d|3[0-1])\./.test(host);
+		if (!isLocalDev || !location.port) return '';
+		const port = Number(location.port);
+		return `https://${host}:${port + 1}${location.pathname}${location.search}${location.hash}`;
 	}
 
 	function cameraMessage(error: unknown) {
@@ -160,7 +168,11 @@
 </script>
 
 <header class="px-4 pt-6 lg:px-0">
-	<p class="kicker">Record access</p>
+	<a class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand hover:underline pointer-coarse:min-h-11" href="/doctor">
+		<Icon name="arrow_back" class="text-[18px]" />
+		Back to schedule
+	</a>
+	<p class="kicker mt-2">Record access</p>
 	<h1 class="display text-2xl font-bold text-ink lg:text-3xl">Scan a patient code</h1>
 	<p class="mt-1 max-w-2xl text-sm text-muted">Point the camera at the QR code on the patient's profile. The chart opens as soon as the code is read. An access code works when the camera cannot.</p>
 </header>

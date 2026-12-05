@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import { isoDate } from '#lib/format';
 
 	type Shot = {
@@ -24,6 +26,30 @@
 		removable?: boolean;
 	} = $props();
 
+	let confirmOpen = $state(false);
+	let confirmShotName = $state('');
+	let pendingForm = $state<HTMLFormElement | null>(null);
+	let confirmedForm: HTMLFormElement | null = null;
+
+	function handleRemoveSubmit(event: SubmitEvent & { currentTarget: HTMLFormElement }, name: string) {
+		if (confirmedForm === event.currentTarget) {
+			confirmedForm = null;
+			return;
+		}
+		event.preventDefault();
+		pendingForm = event.currentTarget;
+		confirmShotName = name;
+		confirmOpen = true;
+	}
+
+	function confirmRemove() {
+		const target = pendingForm;
+		confirmOpen = false;
+		if (!target) return;
+		confirmedForm = target;
+		target.requestSubmit();
+	}
+
 	function calendarDate(value: Date | string | null) {
 		const iso = isoDate(value);
 		if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
@@ -45,22 +71,24 @@
 			<li class="card">
 				<div class="flex items-start justify-between gap-3">
 					<div>
-						<p class="font-semibold">{shot.name}</p>
-						<p class="text-sm text-[#64748B]">{sourceLabel(shot.source)}{#if shot.given_on} · {calendarDate(shot.given_on)}{/if}</p>
+						<p class="font-semibold text-ink">{shot.name}</p>
+						<p class="text-sm text-muted">
+							{sourceLabel(shot.source)}{#if shot.given_on} · <span class="nums">{calendarDate(shot.given_on)}</span>{/if}
+						</p>
 					</div>
-					<span class="material-symbols-outlined text-brand">vaccines</span>
+					<Icon name="vaccines" class="text-brand" />
 				</div>
 				{#if shot.doctor_name}
-					<p class="mt-2 text-sm">{shot.doctor_name}{shot.credentials ? `, ${shot.credentials}` : ''}</p>
+					<p class="mt-2 text-sm text-ink">{shot.doctor_name}{shot.credentials ? `, ${shot.credentials}` : ''}</p>
 				{/if}
 				{#if shot.site || shot.lot}
-					<p class="mt-1 text-sm text-[#64748B]">{[shot.site, shot.lot ? `Lot ${shot.lot}` : ''].filter(Boolean).join(' · ')}</p>
+					<p class="nums mt-1 text-sm text-muted">{[shot.site, shot.lot ? `Lot ${shot.lot}` : ''].filter(Boolean).join(' · ')}</p>
 				{/if}
-				{#if shot.note}<p class="mt-1 text-sm">{shot.note}</p>{/if}
+				{#if shot.note}<p class="mt-1 text-sm text-ink-secondary">{shot.note}</p>{/if}
 				{#if shot.proof_name}
-					<a class="mt-3 block overflow-hidden rounded-xl border border-[#E2E8F0]" href="/files/vaccinations/{shot.id}" target="_blank" rel="noreferrer">
-						<img class="max-h-64 w-full bg-white object-contain" src="/files/vaccinations/{shot.id}" alt="Proof for {shot.name}" />
-						<span class="block px-3 py-2 text-xs text-[#64748B]">{shot.proof_name}</span>
+					<a class="mt-3 block overflow-hidden rounded-lg border border-line" href="/files/vaccinations/{shot.id}" target="_blank" rel="noreferrer">
+						<img class="max-h-64 w-full bg-surface object-contain" src="/files/vaccinations/{shot.id}" alt="Proof for {shot.name}" loading="lazy" decoding="async" />
+						<span class="block px-3 py-2 text-xs text-muted">{shot.proof_name}</span>
 					</a>
 				{/if}
 				{#if removable && shot.source === 'self'}
@@ -68,13 +96,11 @@
 						class="mt-3"
 						method="POST"
 						action="?/remove"
-						onsubmit={(event) => {
-							if (!confirm(`Remove ${shot.name} from your chart?`)) event.preventDefault();
-						}}
+						onsubmit={(event) => handleRemoveSubmit(event, shot.name)}
 					>
 						<input type="hidden" name="id" value={shot.id} />
 						<button class="btn-sm-danger" type="submit">
-							<span class="material-symbols-outlined text-[15px]">delete_outline</span>
+							<Icon name="delete_outline" class="text-[15px]" />
 							Remove from chart
 						</button>
 					</form>
@@ -83,5 +109,16 @@
 		{/each}
 	</ul>
 {:else}
-	<p class="text-sm text-[#64748B]">No vaccinations recorded yet.</p>
+	<p class="text-sm text-muted">No vaccinations recorded yet.</p>
 {/if}
+
+<ConfirmDialog
+	bind:open={confirmOpen}
+	title="Remove vaccination record?"
+	description="Remove {confirmShotName} from your chart?"
+	confirmLabel="Remove"
+	cancelLabel="Keep"
+	tone="danger"
+	onconfirm={confirmRemove}
+	oncancel={() => (pendingForm = null)}
+/>

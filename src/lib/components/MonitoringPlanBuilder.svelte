@@ -45,9 +45,6 @@
 	} = $props();
 
 	const initialPreset = MONITORING_PRESETS[0];
-	function blankSlotsFormula(source: MonitoringFormula): MonitoringFormula {
-		return { ...cloneFormula(source), slots: [] };
-	}
 	function seedState() {
 		const localToday = browser ? liveDay() : today;
 		if (initialPlan) {
@@ -72,7 +69,7 @@
 			startsOn: localToday,
 			endsOn: initialPreset.defaultDays ? addDays(localToday, initialPreset.defaultDays - 1) : '',
 			durationDays: initialPreset.defaultDays,
-			formula: blankSlotsFormula(initialPreset.formula)
+			formula: cloneFormula(initialPreset.formula)
 		};
 	}
 	const seed = seedState();
@@ -97,7 +94,7 @@
 		const preset = presetById(id);
 		presetId = preset.id;
 		title = preset.defaultTitle;
-		formula = preset.id === 'medicine' ? cloneFormula(preset.formula) : blankSlotsFormula(preset.formula);
+		formula = cloneFormula(preset.formula);
 		durationDays = preset.defaultDays;
 		endsOn = preset.defaultDays ? addDays(startsOn || activeToday, preset.defaultDays - 1) : '';
 		showMetricEditor = preset.id === 'custom';
