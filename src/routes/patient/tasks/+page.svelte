@@ -1,24 +1,16 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { invalidateAll } from '$app/navigation';
-	import { page } from '$app/state';
 	import BookingActions from '#lib/components/BookingActions.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Mention from '#lib/components/Mention.svelte';
-	import MonitoringPlanBuilder from '#lib/components/MonitoringPlanBuilder.svelte';
 	import TaskChecklist from '#lib/components/TaskChecklist.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { dayRelation, formatLongDate, formatTime, liveDay } from '#lib/format';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	let builderOverride = $state<boolean | null>(null);
 	const activeToday = $derived(browser ? liveDay() : data.today);
-	const builderOpen = $derived(
-		builderOverride ??
-			(Boolean(form && 'monitoringBuilder' in form && form.monitoringBuilder) ||
-				page.url.searchParams.get('new') === 'monitoring')
-	);
 </script>
 
 <header class="flex flex-col gap-3 px-4 pt-5 lg:flex-row lg:items-end lg:justify-between lg:px-0">
@@ -31,14 +23,10 @@
 	</div>
 	<div class="flex flex-wrap gap-2">
 		{#if !data.preview}
-			<button
-				class="btn-sm"
-				type="button"
-				onclick={() => (builderOverride = !builderOpen)}
-			>
-				<Icon name={builderOpen ? 'close' : 'add_task'} class="text-[16px]" />
-				{builderOpen ? 'Close builder' : 'Add tracking plan'}
-			</button>
+			<a class="btn-sm" href="/patient/tasks/new">
+				<Icon name="add_task" class="text-[16px]" />
+				Start tracking task
+			</a>
 		{/if}
 		<a class="btn-sm-line" href="/patient/monitoring">
 			<Icon name="stacked_line_chart" class="text-[16px]" />
@@ -46,20 +34,6 @@
 		</a>
 	</div>
 </header>
-
-{#if builderOpen && !data.preview}
-	<section class="px-4 pt-4 lg:px-0">
-		<MonitoringPlanBuilder
-			action="?/createMonitoring"
-			today={activeToday}
-			role="patient"
-			submitLabel="Add tracking plan to my to-do list"
-			message={form && 'monitoringBuilder' in form && form.monitoringBuilder && form.message ? form.message : ''}
-			oncancel={() => (builderOverride = false)}
-			onsaved={() => (builderOverride = false)}
-		/>
-	</section>
-{/if}
 
 <section id="visits" class="px-4 pt-4 lg:px-0">
 	<h2 class="display text-lg font-semibold text-ink">Upcoming consultations</h2>

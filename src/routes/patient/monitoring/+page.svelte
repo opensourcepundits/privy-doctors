@@ -17,8 +17,7 @@
 	import { describeMonitoringPlan } from '#lib/monitoring';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
-	let builderOverride = $state<boolean | null>(null);
+	let { data }: PageProps = $props();
 	let editingPlanId = $state<number | null>(null);
 	let tabOverride = $state<'tracking' | 'meds' | 'calendar' | null>(null);
 	let expandedOverrides = $state<Record<number, boolean>>({});
@@ -30,9 +29,6 @@
 
 	const activeTab = $derived(tabOverride ?? data.initialView);
 	const activeToday = $derived(browser ? liveDay() : data.today);
-	const builderOpen = $derived(
-		builderOverride ?? Boolean(form && 'monitoringBuilder' in form && form.monitoringBuilder)
-	);
 	const requestedPlanId = $derived.by(() => {
 		const raw = Number(page.url.searchParams.get('plan'));
 		return Number.isInteger(raw) && raw > 0 ? raw : null;
@@ -98,27 +94,15 @@
 			onchange={(next) => (tabOverride = next)}
 		/>
 		{#if !data.preview}
-			<button class="btn-sm shrink-0" type="button" onclick={() => (builderOverride = !builderOpen)}>
-				<Icon name={builderOpen ? 'close' : 'add_task'} class="text-[16px]" />
-				{builderOpen ? 'Close builder' : 'New tracking plan'}
-			</button>
+			<a class="btn-sm shrink-0" href="/patient/tasks/new?from=monitoring">
+				<Icon name="add_task" class="text-[16px]" />
+				Start tracking task
+			</a>
 		{/if}
 	</div>
 </header>
 
 <section class="space-y-4 px-4 py-4 pb-8 lg:px-0">
-	{#if builderOpen && !data.preview}
-		<MonitoringPlanBuilder
-			action="?/createMonitoring"
-			today={activeToday}
-			role="patient"
-			submitLabel="Create tracking plan"
-			message={form && 'monitoringBuilder' in form && form.monitoringBuilder && form.message ? form.message : ''}
-			oncancel={() => (builderOverride = false)}
-			onsaved={() => (builderOverride = false)}
-		/>
-	{/if}
-
 	{#if activeTab === 'meds'}
 		<MedGraphs
 			series={data.medGraphs.series}
@@ -299,10 +283,10 @@
 			<article class="card space-y-3 text-sm text-muted">
 				<p>You don’t have any monitoring plans yet. Start one for blood pressure &amp; heart rate, blood glucose, temperature, pain, weight, rehab exercises, or any custom routine.</p>
 				{#if !data.preview}
-					<button class="btn" type="button" onclick={() => (builderOverride = true)}>
+					<a class="btn" href="/patient/tasks/new?from=monitoring">
 						<Icon name="add_task" class="text-lg" />
-						Start a monitoring plan
-					</button>
+						Start tracking task
+					</a>
 				{/if}
 			</article>
 		{/if}

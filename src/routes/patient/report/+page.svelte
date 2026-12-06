@@ -24,7 +24,7 @@
 			<p class="mt-0.5 text-sm font-semibold text-ink">Following a routine like blood pressure or medicine 3× a day?</p>
 			<p class="text-xs text-muted">Set up a structured tracking task with daily check-in slots, date ranges, and My tracking graphs.</p>
 		</div>
-		<a class="btn-sm shrink-0" href="/patient/tasks?new=monitoring">
+		<a class="btn-sm shrink-0" href="/patient/tasks/new">
 			<Icon name="monitoring" class="text-[16px]" />
 			Start tracking task
 		</a>
