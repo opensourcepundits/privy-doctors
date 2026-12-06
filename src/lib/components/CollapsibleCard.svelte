@@ -39,7 +39,7 @@
 <svelte:element
 	this={as}
 	class={[
-		'card overflow-hidden p-0',
+		'card w-full overflow-hidden p-0',
 		tone === 'danger' && 'border-danger-border',
 		className
 	]}
