@@ -4897,7 +4897,7 @@ type AccessSource = 'primary' | 'appointment' | 'referral' | 'qr' | 'code' | 're
 
 const codeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-function normalizeAccessCode(raw: string) {
+export function normalizeAccessCode(raw: string) {
 	const compact = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
 	if (compact.length !== 8) return null;
 	return `${compact.slice(0, 4)}-${compact.slice(4)}`;
@@ -4907,7 +4907,7 @@ export function recordPayload(token: string) {
 	return `careos:${token}`;
 }
 
-function tokenFromPayload(raw: string) {
+export function tokenFromPayload(raw: string) {
 	const match = raw.trim().match(/^careos:([a-f0-9]{48})$/i);
 	return match?.[1]?.toLowerCase() ?? null;
 }

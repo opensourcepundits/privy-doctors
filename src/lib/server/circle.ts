@@ -10,11 +10,13 @@ import {
 	labsFor,
 	monitoringEntriesForPatient,
 	monitoringPlansForPatient,
+	normalizeAccessCode,
 	patientByPid,
 	pendingChartRequests,
 	prescriptionsFor,
 	selfReportsFor,
 	tasksForPatient,
+	tokenFromPayload,
 	vaccinationsForPatient,
 	vitalsFor
 } from './clinic';
@@ -115,64 +117,15 @@ export async function circleLists(ownerId: number) {
 	return { trustees, sharedWithMe };
 }
 
-export async function pidPrefixes() {
-	const rows = await client<{ pid: string }[]>`SELECT DISTINCT pid FROM patients WHERE pid IS NOT NULL`;
-	const found = new Set<string>();
-	for (const row of rows) {
-		const match = String(row.pid ?? '').trim().match(/^([A-Za-z]+-)/);
-		if (match?.[1]) found.add(match[1].toUpperCase());
-	}
-	if (!found.size) found.add('PID-');
-	return [...found].sort((a, b) => {
-		if (a === 'PID-') return -1;
-		if (b === 'PID-') return 1;
-		return a.localeCompare(b);
-	});
-}
+type CandidateRow = {
+	id: number;
+	pid: string;
+	first_name: string;
+	last_name: string;
+	dob: Date | string | null;
+};
 
-export async function lookupTrusteeCandidate(ownerId: number, prefix: string, rawCode: string) {
-	const mode = prefix.trim().toUpperCase();
-	const trimmed = rawCode.trim();
-	if (!trimmed) {
-		return { error: mode === 'EMAIL' ? ('Enter an email address.' as const) : ('Enter the patient number.' as const) };
-	}
-
-	let match: { id: number; pid: string; first_name: string; last_name: string; dob: Date | string | null } | undefined;
-	if (mode === 'EMAIL') {
-		[match] = await client<
-			{ id: number; pid: string; first_name: string; last_name: string; dob: Date | string | null }[]
-		>`
-			SELECT p.id, p.pid, p.first_name, p.last_name, p.dob
-			FROM patients p
-			JOIN users u ON u.id = p.user_id AND u.role = 'patient'
-			WHERE lower(u.email) = lower(${trimmed})
-			LIMIT 1
-		`;
-	} else {
-		const normalizedPrefix = mode.endsWith('-') ? mode : `${mode}-`;
-		const stripped = trimmed.toUpperCase().startsWith(normalizedPrefix)
-			? trimmed.slice(normalizedPrefix.length).trim()
-			: trimmed;
-		if (!stripped) return { error: 'Enter the patient number.' as const };
-		const fullPid = `${normalizedPrefix}${stripped}`;
-		[match] = await client<
-			{ id: number; pid: string; first_name: string; last_name: string; dob: Date | string | null }[]
-		>`
-			SELECT p.id, p.pid, p.first_name, p.last_name, p.dob
-			FROM patients p
-			WHERE lower(p.pid) = lower(${fullPid})
-			LIMIT 1
-		`;
-	}
-
-	if (!match) {
-		return {
-			error:
-				mode === 'EMAIL'
-					? ('No patient account matches that email.' as const)
-					: ('No patient account matches that PID.' as const)
-		};
-	}
+async function presentTrusteeCandidate(ownerId: number, match: CandidateRow) {
 	if (match.id === ownerId) {
 		return { error: 'You cannot add yourself to your circle.' as const };
 	}
@@ -192,33 +145,105 @@ export async function lookupTrusteeCandidate(ownerId: number, prefix: string, ra
 	};
 }
 
-export async function addTrustee(ownerId: number, query: string) {
-	const needle = query.trim();
-	if (!needle) return { error: 'Enter a PID or an email address.' as const };
-	const [match] = await client<{ id: number }[]>`
-		SELECT p.id
-		FROM patients p
-		LEFT JOIN users u ON u.id = p.user_id AND u.role = 'patient'
-		WHERE p.id <> ${ownerId}
-		  AND (lower(p.pid) = lower(${needle}) OR lower(u.email) = lower(${needle}))
+export async function lookupTrusteeByQr(ownerId: number, payload: string) {
+	const token = tokenFromPayload(payload);
+	if (!token) return { error: 'That QR code is not a careOS patient code.' as const };
+	const [match] = await client<CandidateRow[]>`
+		SELECT id, pid, first_name, last_name, dob
+		FROM patients
+		WHERE record_token = ${token}
 		LIMIT 1
 	`;
-	if (!match) return { error: 'No patient account matches that PID or email.' as const };
+	if (!match) return { error: 'That QR code is not a careOS patient code.' as const };
+	return presentTrusteeCandidate(ownerId, match);
+}
+
+export async function lookupTrusteeByCode(ownerId: number, rawCode: string) {
+	const code = normalizeAccessCode(rawCode);
+	if (!code) return { error: 'Enter the 8-character access code from their profile.' as const };
+	const stamp = clockNow().stamp;
+	const [match] = await client<CandidateRow[]>`
+		SELECT p.id, p.pid, p.first_name, p.last_name, p.dob
+		FROM access_codes ac
+		JOIN patients p ON p.id = ac.patient_id
+		WHERE ac.code = ${code} AND ac.used_at IS NULL AND ac.expires_at > ${stamp}
+		LIMIT 1
+	`;
+	if (!match) {
+		return {
+			error: 'That access code is not active. Ask them to generate a new code on their profile.' as const
+		};
+	}
+	const result = await presentTrusteeCandidate(ownerId, match);
+	if ('error' in result) return result;
+	return { ...result, code };
+}
+
+async function grantCircleTrustee(ownerId: number, trusteePatientId: number) {
+	await client`
+		INSERT INTO patient_trustees (
+			patient_id, trustee_patient_id, view_chart, accept_access, add_records, created_at
+		) VALUES (${ownerId}, ${trusteePatientId}, true, false, false, ${clockNow().stamp})
+	`;
+	const [owner, trustee] = await Promise.all([personName(ownerId), personName(trusteePatientId)]);
+	if (owner && trustee) {
+		await notifyPerson(trustee.userId, trusteePatientId, 'Added to a circle', `${owner.name} added you to their circle.`);
+	}
+	return { saved: true as const };
+}
+
+export async function addTrusteeByQr(ownerId: number, payload: string) {
+	const token = tokenFromPayload(payload);
+	if (!token) return { error: 'That QR code is not a careOS patient code.' as const };
+	const [match] = await client<{ id: number }[]>`
+		SELECT id FROM patients WHERE record_token = ${token} LIMIT 1
+	`;
+	if (!match) return { error: 'That QR code is not a careOS patient code.' as const };
+	if (match.id === ownerId) return { error: 'You cannot add yourself to your circle.' as const };
 	const [existing] = await client<{ id: number }[]>`
 		SELECT id FROM patient_trustees
 		WHERE patient_id = ${ownerId} AND trustee_patient_id = ${match.id}
 	`;
 	if (existing) return { error: 'That person is already in your circle.' as const };
-	await client`
-		INSERT INTO patient_trustees (
-			patient_id, trustee_patient_id, view_chart, accept_access, add_records, created_at
-		) VALUES (${ownerId}, ${match.id}, true, false, false, ${clockNow().stamp})
+	return grantCircleTrustee(ownerId, match.id);
+}
+
+export async function addTrusteeByCode(ownerId: number, rawCode: string) {
+	const code = normalizeAccessCode(rawCode);
+	if (!code) return { error: 'Enter the 8-character access code from their profile.' as const };
+	const stamp = clockNow().stamp;
+	const [active] = await client<{ patient_id: number }[]>`
+		SELECT patient_id
+		FROM access_codes
+		WHERE code = ${code} AND used_at IS NULL AND expires_at > ${stamp}
+		LIMIT 1
 	`;
-	const [owner, trustee] = await Promise.all([personName(ownerId), personName(match.id)]);
-	if (owner && trustee) {
-		await notifyPerson(trustee.userId, match.id, 'Added to a circle', `${owner.name} added you to their circle.`);
+	if (!active) {
+		return {
+			error: 'That access code is not active. Ask them to generate a new code on their profile.' as const
+		};
 	}
-	return { saved: true as const };
+	if (active.patient_id === ownerId) {
+		return { error: 'You cannot add yourself to your circle.' as const };
+	}
+	const [existing] = await client<{ id: number }[]>`
+		SELECT id FROM patient_trustees
+		WHERE patient_id = ${ownerId} AND trustee_patient_id = ${active.patient_id}
+	`;
+	if (existing) return { error: 'That person is already in your circle.' as const };
+
+	const [claimed] = await client<{ patient_id: number }[]>`
+		UPDATE access_codes
+		SET used_at = ${stamp}
+		WHERE code = ${code} AND used_at IS NULL AND expires_at > ${stamp}
+		RETURNING patient_id
+	`;
+	if (!claimed) {
+		return {
+			error: 'That access code is not active. Ask them to generate a new code on their profile.' as const
+		};
+	}
+	return grantCircleTrustee(ownerId, claimed.patient_id);
 }
 
 export async function setTrusteePower(ownerId: number, trusteeRowId: number, power: string, allow: boolean) {

@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
+	import Badge from '#lib/components/Badge.svelte';
+	import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import InviteColleague from '#lib/components/InviteColleague.svelte';
@@ -41,6 +44,15 @@
 	let savingDetails = $state(false);
 	let savingClinic = $state(false);
 	let savingHome = $state(false);
+	let notificationsOpen = $derived(
+		page.url.searchParams.get('notice') === 'Notification preferences saved' ||
+			Boolean(form && 'notifications' in form && form.notifications)
+	);
+	let detailsOpen = $derived(
+		page.url.searchParams.get('notice') === 'Profile saved' || Boolean(form?.details)
+	);
+	let clinicHoursOpen = $derived(Boolean(form && 'kind' in form && form.kind === 'clinic'));
+	let homeHoursOpen = $derived(Boolean(form && 'kind' in form && form.kind === 'home'));
 
 	let removeDialogOpen = $state(false);
 	let removeDescription = $state('');
@@ -141,30 +153,51 @@
 	<p class="mx-4 mt-4 rounded-xl border border-danger-border bg-danger-soft px-4 py-3 text-sm text-danger-fg lg:mx-0" role="alert">{form.message}</p>
 {/if}
 
-<section class="grid gap-4 px-4 py-4 lg:grid-cols-2 lg:px-0">
+<section class="grid items-start gap-4 px-4 py-4 lg:grid-cols-2 lg:px-0">
 	{#await data.pushSettings}
-		<article class="card lg:col-span-2">
-			<p class="kicker">Notifications</p>
-			<h2 class="display mt-0.5 text-base font-semibold text-ink">Push notification settings</h2>
-			<div class="mt-3"><Skeleton count={2} /></div>
-		</article>
+		<CollapsibleCard
+			as="article"
+			class="lg:col-span-2"
+			kicker="Notifications"
+			title="Push notification settings"
+			bind:open={notificationsOpen}
+		>
+			<Skeleton count={2} />
+		</CollapsibleCard>
 	{:then pushSettings}
 		{#if pushSettings}
 			<NotificationSettingsCard
 				scheme="doctor"
 				settings={pushSettings}
 				formMessage={form && 'notifications' in form && form.notifications && 'message' in form && typeof form.message === 'string' ? form.message : ''}
-				testMessage={form && 'testPush' in form && form.testPush && 'testMessage' in form && typeof form.testMessage === 'string' ? form.testMessage : ''}
+				bind:open={notificationsOpen}
 			/>
 		{/if}
 	{:catch}
-		<article class="card flex flex-wrap items-center justify-between gap-3 lg:col-span-2">
-			<p class="text-sm text-muted">Notification settings could not be loaded.</p>
-			<button class="btn-sm-line" type="button" onclick={() => void invalidateAll()}>Try again</button>
-		</article>
+		<CollapsibleCard
+			as="article"
+			class="lg:col-span-2"
+			kicker="Notifications"
+			title="Push notification settings"
+			bind:open={notificationsOpen}
+		>
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<p class="text-sm text-muted">Notification settings could not be loaded.</p>
+				<button class="btn-sm-line" type="button" onclick={() => void invalidateAll()}>Try again</button>
+			</div>
+		</CollapsibleCard>
 	{/await}
+
 	<OfflineStatusCard scheme="doctor" />
-	<article class="card space-y-2 text-sm lg:col-span-2">
+
+	<CollapsibleCard
+		as="article"
+		class="lg:col-span-2"
+		title="Practice details"
+		subtitle="{data.doctor.practice} · {data.doctor.location}"
+		bodyClass="space-y-2 text-sm"
+		bind:open={detailsOpen}
+	>
 		<p><span class="text-muted">Practice</span><br />{data.doctor.practice}</p>
 		<p><span class="text-muted">Location</span><br />{data.doctor.location}</p>
 		<p><span class="text-muted">Concierge line</span><br />{data.doctor.phone || '—'}</p>
@@ -215,7 +248,7 @@
 				</div>
 			</form>
 		{/if}
-	</article>
+	</CollapsibleCard>
 
 	{#if hoursFailed}
 		<div class="card flex flex-wrap items-center justify-between gap-3 text-sm text-muted lg:col-span-2" role="alert">
@@ -225,9 +258,20 @@
 	{:else if !hours}
 		<div class="lg:col-span-2"><Skeleton count={2} /></div>
 	{:else}
-		<article class="card">
-			<p class="kicker">Clinic consultation hours</p>
-			<p class="mt-1 text-sm text-muted">Patients book office visits inside these hours. A day can have one, two, or three separate ranges, such as 8:00–12:00, 2:00–5:00, and 8:00–9:00. Each visit is 30 minutes.</p>
+		<CollapsibleCard
+			as="article"
+			kicker="Schedule"
+			title="Clinic consultation hours"
+			subtitle="Office visit availability (30-minute slots)"
+			bind:open={clinicHoursOpen}
+		>
+			{#snippet badge()}
+				<Badge tone={clinicDays.length ? 'brand' : 'muted'}>
+					{clinicDays.length} {clinicDays.length === 1 ? 'day' : 'days'}
+				</Badge>
+			{/snippet}
+
+			<p class="text-sm text-muted">Patients book office visits inside these hours. A day can have one, two, or three separate ranges, such as 8:00–12:00, 2:00–5:00, and 8:00–9:00. Each visit is 30 minutes.</p>
 			<ul class="mt-3 space-y-2 text-sm">
 				{#each clinicDays as day (day.weekday)}
 					<li class="rounded-xl border border-line bg-surface-subtle px-3 py-2">
@@ -295,11 +339,22 @@
 				<p class="text-xs text-muted">Saving replaces the ranges already stored for this day.</p>
 				<button class="btn btn-block" type="submit" disabled={savingClinic}>{savingClinic ? 'Saving…' : 'Save clinic hours'}</button>
 			</form>
-		</article>
+		</CollapsibleCard>
 
-		<article class="card">
-			<p class="kicker">At-home visitation</p>
-			<p class="mt-1 text-sm text-muted">A day can have one, two, or three separate ranges for home visits.</p>
+		<CollapsibleCard
+			as="article"
+			kicker="Schedule"
+			title="At-home visitation"
+			subtitle="Home visit booking ranges"
+			bind:open={homeHoursOpen}
+		>
+			{#snippet badge()}
+				<Badge tone={homeDays.length ? 'brand' : 'muted'}>
+					{homeDays.length} {homeDays.length === 1 ? 'day' : 'days'}
+				</Badge>
+			{/snippet}
+
+			<p class="text-sm text-muted">A day can have one, two, or three separate ranges for home visits.</p>
 			<ul class="mt-3 space-y-2 text-sm">
 				{#each homeDays as day (day.weekday)}
 					<li class="rounded-xl border border-line bg-surface-subtle px-3 py-2">
@@ -367,7 +422,7 @@
 				<p class="text-xs text-muted">Saving replaces the ranges already stored for this day.</p>
 				<button class="btn btn-block" type="submit" disabled={savingHome}>{savingHome ? 'Saving…' : 'Save visitation hours'}</button>
 			</form>
-		</article>
+		</CollapsibleCard>
 	{/if}
 </section>
 
