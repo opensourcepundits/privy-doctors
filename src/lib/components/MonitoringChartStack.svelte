@@ -100,7 +100,7 @@
 	let showLog = $state(false);
 
 	const activeToday = $derived(browser ? liveDay() : today || liveDay());
-	const isEveningNow = $derived(new Date().getHours() >= 18);
+	const isEveningNow = $derived(browser ? new Date().getHours() >= 18 : false);
 
 	const selectedPlanIds = $derived.by(() => {
 		if (customPlanIds && customPlanIds.length) {

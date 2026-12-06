@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { enhance, type SubmitFunction } from '$app/forms';
+	import type { Snippet } from 'svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import { formatDate, isoDate, liveDay } from '#lib/format';
 	import {
@@ -20,13 +22,15 @@
 		entries,
 		today,
 		action = '?/logMonitoring',
-		compact = false
+		compact = false,
+		secondaryActions
 	}: {
 		plan: MonitoringPlanRecord;
 		entries: MonitoringEntryRecord[];
 		today: string;
 		action?: string;
 		compact?: boolean;
+		secondaryActions?: Snippet;
 	} = $props();
 
 	const uid = $props.id();
@@ -54,7 +58,7 @@
 	const planEnd = $derived(isoDate(plan.ends_on));
 	const planRangeLabel = $derived(formatDateRange(plan.starts_on, plan.ends_on));
 	const isMedicine = $derived(isMedicinePlan(plan.formula));
-	const isEveningNow = $derived(new Date().getHours() >= 18);
+	const isEveningNow = $derived(browser ? new Date().getHours() >= 18 : false);
 	const isBeforeStart = $derived(Boolean(planStart && activeToday < planStart));
 	const isAfterEnd = $derived(Boolean(planEnd && activeToday > planEnd));
 	const isTodayInRange = $derived(!isBeforeStart && !isAfterEnd);
@@ -180,8 +184,8 @@
 
 <div class="space-y-2.5">
 	{#if plan.formula.slots.length}
-		<div class="space-y-1.5">
-			<p class="text-[11px] font-semibold text-[#64748B]">
+		<div class="space-y-2">
+			<p class="text-xs font-semibold text-muted">
 				{#if isTodayInRange}
 					Today · <span class="nums">{formatDate(activeToday)}</span>
 				{:else if isBeforeStart}
@@ -190,37 +194,39 @@
 					Prescribed window ended <span class="nums">{formatDate(planEnd)}</span>
 				{/if}
 			</p>
-			<div class="flex flex-wrap items-center gap-1.5">
+			<div class="flex flex-wrap items-center gap-2">
 				{#each plan.formula.slots as slot (slot.id)}
 					{@const logged = entryForSlot(slot.id)}
 					{@const skipped = logged ? isSkippedDose(logged) : false}
 					{@const isOpen = formOpen && chosenSlotId === slot.id && recordedDate === defaultLogDate}
 					{@const missedEvening = isTodayInRange && isEveningNow && !logged && plan.status === 'active'}
 					<button
-						class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition {isOpen
-							? 'border-brand bg-brand text-white'
+						class="inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11 {isOpen
+							? 'border-brand bg-brand text-surface'
 							: logged && !skipped
-								? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:border-emerald-400'
+								? 'border-success-border bg-success-soft text-success-fg hover:border-success'
 								: logged && skipped
-									? 'border-slate-300 bg-slate-100 text-slate-700 hover:border-slate-400'
+									? 'border-line-strong bg-surface-muted text-ink-secondary hover:border-field-border'
 									: missedEvening
-										? 'border-amber-300 bg-amber-50 text-amber-950 hover:border-amber-400'
-										: 'border-line bg-white text-ink hover:border-brand'}"
+										? 'border-warning-border bg-warning-soft text-warning-fg hover:border-warning-fg'
+										: 'border-line-strong bg-surface text-ink hover:border-brand hover:bg-brand-wash'}"
 						type="button"
+						aria-pressed={isOpen}
 						onclick={() => openForSlot(slot.id)}
 					>
 						<span
 							class="h-2 w-2 shrink-0 rounded-full"
-							style:background={isOpen ? 'white' : logged && !skipped ? '#059669' : logged && skipped ? '#64748B' : missedEvening ? '#d97706' : slot.color}
+							aria-hidden="true"
+							style:background={isOpen ? 'white' : logged && !skipped ? 'var(--color-success)' : logged && skipped ? 'var(--color-muted)' : missedEvening ? 'var(--color-warning-fg)' : slot.color}
 						></span>
 						<span>{slot.label}</span>
 						{#if logged}
-							<span class="nums font-normal opacity-80">· {pillSummary(logged)}</span>
-							<span class="material-symbols-outlined text-[15px]">{skipped ? 'do_not_disturb_on' : 'check_circle'}</span>
+							<span class="nums font-normal opacity-85">· {pillSummary(logged)}</span>
+							<Icon name={skipped ? 'do_not_disturb_on' : 'check_circle'} class="text-[16px]" />
 						{:else if missedEvening}
-							<span class="font-normal text-amber-800">· Not recorded</span>
+							<span class="font-normal">· Not recorded</span>
 						{:else}
-							<span class="material-symbols-outlined text-[15px] opacity-60">add_circle</span>
+							<Icon name="add_circle" class="text-[16px] opacity-65" />
 						{/if}
 					</button>
 				{/each}
@@ -228,15 +234,19 @@
 		</div>
 	{/if}
 
-	<div>
+	<div class={[secondaryActions ? 'flex flex-col gap-2 border-t border-line pt-3 sm:flex-row sm:flex-wrap sm:items-center' : '']}>
 		<button
-			class={formOpen ? 'btn-sm-line' : 'btn-sm'}
+			class={[formOpen ? 'btn-sm-line' : 'btn-sm', secondaryActions ? 'w-full sm:w-auto' : '']}
 			type="button"
+			aria-expanded={formOpen}
 			onclick={openForNewReading}
 		>
-			<span class="material-symbols-outlined text-[16px]">{formOpen ? 'close' : 'add'}</span>
+			<Icon name={formOpen ? 'close' : 'add'} class="text-[17px]" />
 			{formOpen ? 'Close entry' : isMedicine ? 'Log dose' : 'Log new reading'}
 		</button>
+		{#if secondaryActions}
+			{@render secondaryActions()}
+		{/if}
 	</div>
 
 	{#if missingRecent.length && !formOpen}

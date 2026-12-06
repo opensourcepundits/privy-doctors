@@ -25,7 +25,22 @@
 		document.documentElement.classList.toggle('scheme-doctor', !isPatientRoute);
 	});
 
+	function syncBrowserTimeZoneCookie() {
+		try {
+			const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+			const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+			if (tz) {
+				document.cookie = `careos_tz=${encodeURIComponent(tz)}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+			}
+			const offsetMin = -new Date().getTimezoneOffset();
+			document.cookie = `careos_tz_offset=${offsetMin}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+		} catch {
+			// Ignore cookie storage errors in restricted contexts
+		}
+	}
+
 	onMount(() => {
+		syncBrowserTimeZoneCookie();
 		pwa.init();
 	});
 

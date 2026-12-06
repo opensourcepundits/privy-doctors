@@ -1,6 +1,7 @@
 import { eyesOn } from '#lib/eyes';
-import { isoDate } from '#lib/format';
+import { isoDate, liveDay } from '#lib/format';
 import { openPatientFile, presentChart, sealPatientFile, sealText } from './chart-crypto';
+import { clockNow } from './clock';
 import {
 	addSelfReport,
 	decideChartAccess,
@@ -63,7 +64,7 @@ async function notifyPerson(userId: number | null, patientId: number, title: str
 			${userId}, ${patientId},
 			${await sealText(patientId, 'title', title)},
 			${await sealText(patientId, 'body', body)},
-			${new Date()}
+			${clockNow().stamp}
 		)
 	`;
 }
@@ -211,7 +212,7 @@ export async function addTrustee(ownerId: number, query: string) {
 	await client`
 		INSERT INTO patient_trustees (
 			patient_id, trustee_patient_id, view_chart, accept_access, add_records, created_at
-		) VALUES (${ownerId}, ${match.id}, true, false, false, ${new Date()})
+		) VALUES (${ownerId}, ${match.id}, true, false, false, ${clockNow().stamp})
 	`;
 	const [owner, trustee] = await Promise.all([personName(ownerId), personName(match.id)]);
 	if (owner && trustee) {
@@ -374,7 +375,7 @@ export async function canTrusteeViewChart(actorId: number, patientId: number) {
 function onDate(value: string) {
 	const text = value.trim();
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
-	if (text > isoDate(new Date())) return null;
+	if (text > liveDay()) return null;
 	return text;
 }
 

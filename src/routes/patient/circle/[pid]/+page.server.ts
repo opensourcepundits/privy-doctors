@@ -1,5 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { isoDate } from '#lib/format';
+import { liveDay } from '#lib/format';
 import {
 	addTrusteeScan,
 	addTrusteeTreatment,
@@ -22,7 +22,7 @@ export async function load({ locals, params }) {
 		owner: history?.owner ?? null,
 		record: history?.record ?? null,
 		requests,
-		today: isoDate(new Date())
+		today: liveDay()
 	};
 }
 

@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { isoDate } from '#lib/format';
+import { liveDay } from '#lib/format';
 import { readSelfReport } from '#lib/report-form';
 import { sealPatientFile } from '#lib/server/chart-crypto';
 import { addReportFile, addSelfReport, alertClinicians, alertReportDoctors, patientForUser } from '#lib/server/clinic';
@@ -7,7 +7,7 @@ import { saveReportFile, sniffDocument } from '#lib/server/uploads';
 
 export async function load({ parent }: { parent: () => Promise<{ patient: { id: number } }> }) {
 	const { patient } = await parent();
-	return { today: isoDate(new Date()), clinicians: await alertClinicians(patient.id) };
+	return { today: liveDay(), clinicians: await alertClinicians(patient.id) };
 }
 
 export const actions = {

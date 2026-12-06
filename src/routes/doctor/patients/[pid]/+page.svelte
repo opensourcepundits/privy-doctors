@@ -12,7 +12,7 @@
 	import VaxxList from '#lib/components/VaxxList.svelte';
 	import Timeline from '#lib/components/Timeline.svelte';
 	import { buildFullCalendarEvents, doctorCalendarLinks, filterCalendarEventsBySlice } from '#lib/care-calendar';
-	import { ageLabel, formatDate } from '#lib/format';
+	import { ageLabel, asDate, formatDate } from '#lib/format';
 	import { historyEvents, type HistorySlice, type TimelineEvent } from '#lib/history';
 	import type { PageProps } from './$types';
 
@@ -130,7 +130,7 @@
 			for (const consult of loaded.consultations) {
 				if (covered.has(consult.id)) continue;
 				if (loaded.encounters.some((visit) => visit.focus === 'Signed consultation' && consult.narrative && visit.findings === consult.narrative)) continue;
-				const date = consult.started_at instanceof Date ? consult.started_at : new Date(consult.started_at);
+				const date = asDate(consult.started_at);
 				const note = (consult.narrative ?? '').trim();
 				const live = consult.status === 'in_session' && consult.doctor_id === data.doctor.id;
 				events.push({
@@ -179,7 +179,7 @@
 
 	function prescriptionEventsFor(loaded: Chart) {
 		return loaded.prescriptions.map((order) => {
-			const date = order.ordered_at instanceof Date ? order.ordered_at : new Date(order.ordered_at);
+			const date = asDate(order.ordered_at);
 			return {
 				at: date.getTime(),
 				day: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(date),

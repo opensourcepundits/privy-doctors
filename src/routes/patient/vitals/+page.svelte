@@ -3,6 +3,7 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { formatDate, formatTime } from '#lib/format';
+	import { localStamp } from '#lib/schedule';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -282,7 +283,8 @@
 		class="card space-y-3"
 		method="POST"
 		action="?/log"
-		use:enhance={() => {
+		use:enhance={({ formData }) => {
+			formData.set('recorded_at', localStamp(new Date()));
 			saving = true;
 			return async ({ update }) => {
 				saving = false;

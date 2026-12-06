@@ -1,4 +1,4 @@
-import { isoDate } from '#lib/format';
+import { liveDay } from '#lib/format';
 
 const severities = ['', 'mild', 'moderate', 'severe'] as const;
 
@@ -178,7 +178,7 @@ function calendarDate(value: string) {
 }
 
 function pastDate(value: string) {
-	return calendarDate(value) && value <= isoDate(new Date());
+	return calendarDate(value) && value <= liveDay();
 }
 
 function readMeds(data: FormData): { meds: MedEntry[]; message: string } {
