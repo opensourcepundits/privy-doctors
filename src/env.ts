@@ -40,5 +40,17 @@ export const variables = defineEnvVars({
 		description:
 			'Sender address for password reset email, such as careOS <reset@example.com>. The address must be allowed by Resend.',
 		schema: optional
+	},
+	VAPID_PUBLIC_KEY: {
+		description: 'URL-safe base64 VAPID public key for Web Push notifications. Set in Vercel project environment variables.',
+		schema: optional
+	},
+	VAPID_PRIVATE_KEY: {
+		description: 'URL-safe base64 VAPID private key for Web Push notifications. Keep secret; set in Vercel project environment variables.',
+		schema: optional
+	},
+	VAPID_SUBJECT: {
+		description: 'VAPID contact URI (mailto: or https:// URL) sent to push services, such as mailto:notifications@careos.app.',
+		schema: optional
 	}
 });

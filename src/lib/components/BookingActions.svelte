@@ -30,21 +30,23 @@
 	});
 
 	let day = $state('');
-	let submitting = $state<'accept' | 'decline' | 'reschedule' | ''>('');
+	let submitting = $state<'accept' | 'decline' | 'cancel' | 'reschedule' | ''>('');
 	const chosen = $derived(days.some((item) => item.value === day) ? day : (days[0]?.value ?? ''));
 	const times = $derived(slots.filter((slot) => slot.startsAt.slice(0, 10) === chosen));
 
-	let override = $state<'decline' | 'reschedule' | '' | null>(null);
+	let override = $state<'decline' | 'cancel' | 'reschedule' | '' | null>(null);
 	const picked = $derived(
 		override ?? (status === 'rescheduled' ? 'reschedule' : status === 'declined' ? 'decline' : '')
 	);
 
-	function choose(kind: 'decline' | 'reschedule') {
+	function choose(kind: 'decline' | 'cancel' | 'reschedule') {
 		override = picked === kind ? '' : kind;
 	}
 
 	const approved = $derived(status === 'accepted' || status === 'confirmed');
 	const movable = $derived(approved || status === 'rescheduled');
+	const cancelable = $derived(status !== 'declined' && status !== 'cancelled');
+	const doctorCancelLabel = $derived(status === 'requested' ? 'Decline' : 'Cancel visit');
 
 	function tone(kind: 'approve' | 'decline' | 'reschedule', on: boolean) {
 		const base =
@@ -102,15 +104,46 @@
 	</form>
 {/snippet}
 
-{#if mode === 'patient' && movable}
-	<div class="mt-3">
-		<button class={tone('reschedule', picked === 'reschedule')} type="button" aria-expanded={picked === 'reschedule'} onclick={() => choose('reschedule')}>
-			Reschedule
-		</button>
-		{#if picked === 'reschedule'}
-			{@render rescheduleForm()}
+{#if mode === 'patient' && cancelable}
+	<div class="mt-3 flex flex-wrap items-center gap-2">
+		{#if movable}
+			<button class={tone('reschedule', picked === 'reschedule')} type="button" aria-expanded={picked === 'reschedule'} onclick={() => choose('reschedule')}>
+				Reschedule
+			</button>
 		{/if}
+		<button class={tone('decline', picked === 'cancel')} type="button" aria-expanded={picked === 'cancel'} onclick={() => choose('cancel')}>
+			Cancel visit
+		</button>
 	</div>
+	{#if picked === 'reschedule' && movable}
+		{@render rescheduleForm()}
+	{/if}
+	{#if picked === 'cancel'}
+		<form
+			class="mt-3 grid gap-2"
+			method="POST"
+			action="?/cancel"
+			use:enhance={() => {
+				submitting = 'cancel';
+				return async ({ update }) => {
+					try {
+						await update();
+					} finally {
+						submitting = '';
+					}
+				};
+			}}
+		>
+			<input name="id" type="hidden" value={id} />
+			<label class="grid gap-1 text-sm font-medium text-ink-secondary">
+				Note for the clinic
+				<textarea class="field min-h-16" name="note" maxlength="240" placeholder="Optional"></textarea>
+			</label>
+			<button class="btn-sm-danger justify-self-start" type="submit" disabled={submitting !== ''}>
+				{submitting === 'cancel' ? 'Cancelling…' : 'Confirm cancellation'}
+			</button>
+		</form>
+	{/if}
 {:else if mode === 'doctor' && status !== 'declined' && status !== 'cancelled'}
 	<div class="mt-3 flex flex-wrap items-center gap-2">
 		{#if approved}
@@ -137,7 +170,7 @@
 			</form>
 		{/if}
 		<button class={tone('decline', picked === 'decline')} type="button" aria-expanded={picked === 'decline'} onclick={() => choose('decline')}>
-			Decline
+			{doctorCancelLabel}
 		</button>
 		<button class={tone('reschedule', picked === 'reschedule')} type="button" aria-expanded={picked === 'reschedule'} onclick={() => choose('reschedule')}>
 			Reschedule
@@ -165,7 +198,13 @@
 				<textarea class="field min-h-16" name="note" maxlength="240" placeholder="Optional"></textarea>
 			</label>
 			<button class="btn-sm-danger justify-self-start" type="submit" disabled={submitting !== ''}>
-				{submitting === 'decline' ? 'Declining…' : 'Decline visit'}
+				{submitting === 'decline'
+					? status === 'requested'
+						? 'Declining…'
+						: 'Cancelling…'
+					: status === 'requested'
+						? 'Decline visit'
+						: 'Cancel visit'}
 			</button>
 		</form>
 	{/if}

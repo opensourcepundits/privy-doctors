@@ -21,7 +21,7 @@ import {
 	type MonitoringPlanRecord
 } from '#lib/monitoring';
 import { medsLabel, parseMeds } from '#lib/report-form';
-import { CLINIC_DAY, asDate, formatDate, formatLongDate, formatTime, isoDate, liveDay } from '#lib/format';
+import { CLINIC_DAY, asDate, formatDate, formatLongDate, formatTime, isoDate, liveDay, money } from '#lib/format';
 import { priorityOf } from '#lib/priority';
 import { addDays, localStamp, openSlots, parseClock, type WindowRow } from '#lib/schedule';
 import {
@@ -37,6 +37,8 @@ import {
 	shredPatient as shredPatientRecord
 } from './chart-crypto';
 import { client, type ClinicSql } from './db';
+import type { PushCategory } from '#lib/notifications';
+import { sendPushNotification } from './push';
 import { resolveImagePaths } from './storage';
 import {
 	deletePrescriptionPhoto,
@@ -497,15 +499,31 @@ export async function bookAppointment(
 	const reason = input.reason.trim().slice(0, 240) || 'Requested from the patient portal';
 	const title = input.kind === 'home' ? 'At-home visit' : 'Clinic consultation';
 	const location = input.kind === 'home' ? "At the patient's home" : doctor.location;
-	await client`
+	const [created] = await client<{ id: number }[]>`
 		INSERT INTO appointments (
 			patient_id, doctor_id, starts_at, duration_min, title, reason, status, location, last_visit_label
 		) VALUES (
 			${patientId}, ${doctor.id}, ${input.startsAt}, 30, ${title}, ${reason}, 'requested',
 			${location}, 'Booked from the patient portal'
 		)
+		RETURNING id
 	`;
 	await grantAccess(patientId, doctor.id, 'appointment');
+	const [[doctorAccount], [patientRow]] = await Promise.all([
+		client<{ user_id: number | null }[]>`SELECT user_id FROM doctors WHERE id = ${doctor.id}`,
+		client<{ first_name: string; last_name: string }[]>`SELECT first_name, last_name FROM patients WHERE id = ${patientId}`
+	]);
+	if (doctorAccount?.user_id && patientRow) {
+		const open = await presentChart(patientId, patientRow);
+		const when = `${formatLongDate(input.startsAt)} at ${formatTime(input.startsAt)}`;
+		await notify(
+			doctorAccount.user_id,
+			'Appointment request',
+			`${open.first_name} ${open.last_name} sent a ${input.kind === 'home' ? 'home visit' : 'clinic consultation'} request for ${when}.`,
+			patientId,
+			{ category: 'appointment_requested', url: '/doctor', tag: `appt-req-${created.id}` }
+		);
+	}
 	return { ok: true as const };
 }
 
@@ -555,23 +573,32 @@ export async function respondToAppointment(
 			UPDATE appointments SET status = 'accepted', responded_at = ${nowLocal().stamp}
 			WHERE id = ${id}
 		`;
-		await notify(row.user_id, 'Appointment approved', `${row.doctor_name} approved your visit on ${when}.`, row.patient_id);
-		return { ok: true as const };
+		await notify(
+			row.user_id,
+			'Appointment approved',
+			`${row.doctor_name} approved your visit on ${when}.`,
+			row.patient_id,
+			{ category: 'appointment_approved', url: '/patient/tasks#visits', tag: `appt-${id}` }
+		);
+		return { ok: true as const, status: 'accepted' as const };
 	}
 	if (action === 'decline') {
 		const note = (input.note ?? '').trim().slice(0, 240);
+		const wasRequested = row.status === 'requested';
+		const nextStatus = wasRequested ? 'declined' : 'cancelled';
 		await client`
 			UPDATE appointments
-			SET status = 'declined', response_note = ${note || null}, responded_at = ${nowLocal().stamp}
+			SET status = ${nextStatus}, response_note = ${note || null}, responded_at = ${nowLocal().stamp}
 			WHERE id = ${id}
 		`;
 		await notify(
 			row.user_id,
-			'Appointment declined',
-			`${row.doctor_name} declined your visit on ${when}.${note ? ` ${note}` : ''}`,
-			row.patient_id
+			wasRequested ? 'Appointment declined' : 'Appointment cancelled',
+			`${row.doctor_name} ${wasRequested ? 'declined' : 'cancelled'} your visit on ${when}.${note ? ` ${note}` : ''}`,
+			row.patient_id,
+			{ category: 'appointment_cancelled', url: '/patient/tasks#visits', tag: `appt-${id}` }
 		);
-		return { ok: true as const };
+		return { ok: true as const, status: nextStatus };
 	}
 	const startsAt = input.startsAt ?? '';
 	if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(startsAt)) return { error: 'Choose a new time.' };
@@ -587,7 +614,53 @@ export async function respondToAppointment(
 		WHERE id = ${id}
 	`;
 	const next = `${formatLongDate(startsAt)} at ${formatTime(startsAt)}`;
-	await notify(row.user_id, 'Appointment rescheduled', `${row.doctor_name} moved your visit from ${when} to ${next}.`, row.patient_id);
+	await notify(
+		row.user_id,
+		'Appointment rescheduled',
+		`${row.doctor_name} moved your visit from ${when} to ${next}.`,
+		row.patient_id,
+		{ category: 'appointment_approved', url: '/patient/tasks#visits', tag: `appt-${id}` }
+	);
+	return { ok: true as const, status: 'rescheduled' as const };
+}
+
+export async function cancelOwnAppointment(patientId: number, id: number, noteInput = '') {
+	const [row] = await client<
+		{
+			id: number;
+			starts_at: Date | string;
+			status: string;
+			doctor_user_id: number | null;
+			first_name: string;
+			last_name: string;
+		}[]
+	>`
+		SELECT a.id, a.starts_at, a.status, d.user_id AS doctor_user_id,
+			p.first_name, p.last_name
+		FROM appointments a
+		JOIN doctors d ON d.id = a.doctor_id
+		JOIN patients p ON p.id = a.patient_id
+		WHERE a.id = ${id} AND a.patient_id = ${patientId}
+	`;
+	if (!row) return { error: 'That visit is not on your list.' };
+	if (row.status === 'cancelled' || row.status === 'declined') {
+		return { error: 'This visit is already closed.' };
+	}
+	const note = noteInput.trim().slice(0, 240);
+	await client`
+		UPDATE appointments
+		SET status = 'cancelled', response_note = ${note || null}, responded_at = ${nowLocal().stamp}
+		WHERE id = ${id}
+	`;
+	const open = await presentChart(patientId, row);
+	const when = `${formatLongDate(row.starts_at)} at ${formatTime(row.starts_at)}`;
+	await notify(
+		row.doctor_user_id,
+		'Appointment cancelled',
+		`${open.first_name} ${open.last_name} cancelled their visit on ${when}.${note ? ` ${note}` : ''}`,
+		patientId,
+		{ category: 'appointment_cancelled', url: '/doctor', tag: `appt-${id}` }
+	);
 	return { ok: true as const };
 }
 
@@ -635,7 +708,8 @@ export async function rescheduleOwnAppointment(patientId: number, id: number, st
 		row.doctor_user_id,
 		'Appointment rescheduled',
 		`${open.first_name} ${open.last_name} moved ${approved ? 'an approved visit' : 'a visit'} from ${when} to ${next}.`,
-		patientId
+		patientId,
+		{ category: 'appointment_cancelled', url: '/doctor', tag: `appt-${id}` }
 	);
 	return { ok: true as const };
 }
@@ -1336,7 +1410,7 @@ export async function claimColleagueInvite(
 		return { error: 'Enter a phone number using digits, spaces, and + ( ) - .' as const };
 	}
 	try {
-		const userId = await client.begin(async (sql) => {
+		const claimedResult = await client.begin(async (sql) => {
 			const [invite] = await sql<{ doctor_id: number; claimed_at: Date | null; inviter_user_id: number | null }[]>`
 				SELECT i.doctor_id, i.claimed_at, d.user_id AS inviter_user_id
 				FROM colleague_invites i
@@ -1376,10 +1450,19 @@ export async function claimColleagueInvite(
 					)
 				`;
 			}
-			return user.id as number;
+			return { userId: user.id as number, inviterUserId: invite.inviter_user_id };
 		});
 		clinicianDirectoryCache = null;
-		return { userId };
+		if (claimedResult.inviterUserId) {
+			await sendPushNotification(claimedResult.inviterUserId, {
+				title: 'Colleague joined',
+				body: `${name} joined careOS from your invite.`,
+				url: '/doctor/profile',
+				tag: `colleague-${claimedResult.userId}`,
+				category: 'colleague_joined'
+			});
+		}
+		return { userId: claimedResult.userId };
 	} catch (error) {
 		if (error instanceof Error && error.message === 'invite-used') {
 			return { error: 'This invite link has already been used. Ask your colleague for a new one.' as const };
@@ -2260,7 +2343,12 @@ export async function alertReportDoctors(
 			doctor.user_id,
 			'Patient self report',
 			`${patient.first_name} ${patient.last_name} (${patient.pid}) filed “${title}”.`,
-			report?.patient_id
+			report?.patient_id,
+			{
+				category: 'self_report_alert',
+				url: `/doctor/patients/${patient.pid}/reports/${reportId}`,
+				tag: `self-report-${reportId}`
+			}
 		);
 		names.push(doctor.name);
 	}
@@ -2565,14 +2653,20 @@ function notificationLink(role: string, title: string, pid: string | null) {
 				return '/patient/physicians';
 			case 'Appointment approved':
 			case 'Appointment declined':
+			case 'Appointment cancelled':
 			case 'Appointment rescheduled':
 				return '/patient/tasks#visits';
+			case 'New task assigned':
 			case 'Vaccination ordered':
+			case 'Monitoring plan ordered':
 				return '/patient/tasks';
 			case 'Vaccination recorded':
 				return '/patient/vaccinations';
 			case 'Medical certificate issued':
 				return '/patient/certificates';
+			case 'New invoice issued':
+				return '/patient/billing';
+			case 'Consultation finalized':
 			case 'Consultation removed':
 				return '/patient/history';
 			default:
@@ -2584,6 +2678,9 @@ function notificationLink(role: string, title: string, pid: string | null) {
 		case 'Referral withdrawn':
 		case 'Consultation removed':
 			return '/doctor/referrals';
+		case 'Appointment request':
+		case 'Appointment confirmed':
+		case 'Appointment cancelled':
 		case 'Appointment rescheduled':
 			return '/doctor';
 		case 'Colleague joined':
@@ -3538,10 +3635,20 @@ export async function addConsultOrder(
 	completesOn: string | null = null,
 	tags = ''
 ) {
-	const [consult] = await client<{ patient_id: number; doctor_id: number; uid: string | null; pid: string }[]>`
-		SELECT c.patient_id, c.doctor_id, c.uid, p.pid
+	const [consult] = await client<
+		{
+			patient_id: number;
+			doctor_id: number;
+			uid: string | null;
+			pid: string;
+			user_id: number | null;
+			doctor_name: string;
+		}[]
+	>`
+		SELECT c.patient_id, c.doctor_id, c.uid, p.pid, p.user_id, d.name AS doctor_name
 		FROM consultations c
 		JOIN patients p ON p.id = c.patient_id
+		JOIN doctors d ON d.id = c.doctor_id
 		WHERE c.id = ${consultId}
 	`;
 	if (!consult) return;
@@ -3594,6 +3701,13 @@ export async function addConsultOrder(
 				`;
 			}
 		}
+		await notify(
+			consult.user_id,
+			'New task assigned',
+			`${consult.doctor_name} added "${label}" to your to-do list.`,
+			consult.patient_id,
+			{ category: 'tasks_assigned', url: '/patient/tasks', tag: `task-${task.id}` }
+		);
 	}
 }
 
@@ -3751,7 +3865,13 @@ export async function orderVaccination(consultId: number, nameInput: string, not
 			)
 		`;
 	});
-	await notify(consult.user_id, 'Vaccination ordered', `${consult.doctor_name} ordered ${name}. It is on your to-do list.`, consult.patient_id);
+	await notify(
+		consult.user_id,
+		'Vaccination ordered',
+		`${consult.doctor_name} ordered ${name}. It is on your to-do list.`,
+		consult.patient_id,
+		{ category: 'tasks_assigned', url: '/patient/tasks', tag: `task-vaccine-${consultId}` }
+	);
 	return { saved: true as const };
 }
 
@@ -3957,7 +4077,13 @@ export async function referralForFollowUp(consultId: number) {
 	return row ? presentChart(row.patient_id, row) : null;
 }
 
-async function notify(userId: number | null, title: string, body: string, patientId?: number) {
+async function notify(
+	userId: number | null,
+	title: string,
+	body: string,
+	patientId?: number,
+	push?: { category: PushCategory; url?: string | null; tag?: string }
+) {
 	if (!userId) return;
 	const storedTitle = patientId ? await sealText(patientId, 'title', title) : title;
 	const storedBody = patientId ? await sealText(patientId, 'body', body) : body;
@@ -3965,6 +4091,15 @@ async function notify(userId: number | null, title: string, body: string, patien
 		INSERT INTO notifications (user_id, patient_id, title, body, created_at)
 		VALUES (${userId}, ${patientId ?? null}, ${storedTitle}, ${storedBody}, ${nowLocal().stamp})
 	`;
+	if (push) {
+		await sendPushNotification(userId, {
+			title,
+			body,
+			url: push.url,
+			tag: push.tag,
+			category: push.category
+		});
+	}
 }
 
 export async function addReferral(consultId: number, fromDoctorId: number, toDoctorId: number, note: string) {
@@ -4507,7 +4642,7 @@ export async function finalizeConsult(
 	const rxCode = chartCode('RX', Number(consult.doctor_id), chart.pid, Number(consult.id));
 	const billCode = chartCode('INV', Number(consult.doctor_id), chart.pid, Number(consult.id));
 	const { date, stamp } = nowLocal();
-	await client`
+	const [encounter] = await client<{ id: number }[]>`
 		INSERT INTO encounters (patient_id, doctor_name, doctor_role, practice, occurred_on, kind, focus, findings, plan, location, status, consultation_id)
 		VALUES (
 			${consult.patient_id}, ${doctor.name}, ${doctor.specialty}, ${doctor.practice},
@@ -4517,6 +4652,7 @@ export async function finalizeConsult(
 			${await sealText(consult.patient_id, 'plan', 'Orders authorized and transmitted.')},
 			${doctor.location}, 'finalized', ${consult.id}
 		)
+		RETURNING id
 	`;
 	if (meds.length) {
 		const [rx] = await client`
@@ -4592,6 +4728,35 @@ export async function finalizeConsult(
 	const [photoCount] = await client<{ count: number }[]>`
 		SELECT COUNT(*)::int AS count FROM prescription_photos WHERE consultation_id = ${consultId}
 	`;
+	const summaryExtras = [
+		meds.length ? `${meds.length} ${meds.length === 1 ? 'prescription' : 'prescriptions'}` : photoCount.count ? 'a prescription photo' : '',
+		certificate ? 'a medical certificate' : ''
+	].filter(Boolean);
+	const consultBody = summaryExtras.length
+		? `${doctor.name} finalized your consultation "${focus}" with ${summaryExtras.join(' and ')}.`
+		: `${doctor.name} finalized your consultation "${focus}".`;
+	await notify(
+		chart.user_id,
+		'Consultation finalized',
+		consultBody,
+		consult.patient_id,
+		{
+			category: 'consultation_finalized',
+			url: encounter?.id ? `/patient/visits/${encounter.id}` : '/patient/history',
+			tag: `consult-${consultId}`
+		}
+	);
+	await notify(
+		chart.user_id,
+		'New invoice issued',
+		`${doctor.name} issued invoice ${billCode} (${money(fee)}) for "${focus}".`,
+		consult.patient_id,
+		{
+			category: 'invoice_issued',
+			url: '/patient/billing',
+			tag: `invoice-${invoice.id}`
+		}
+	);
 	if (certificate) {
 		await notify(
 			chart.user_id,
@@ -4618,10 +4783,29 @@ export async function logVital(patientId: number, systolic: number, diastolic: n
 }
 
 export async function confirmAppointment(id: number, patientId: number) {
-	await client`
-		UPDATE appointments SET status = 'confirmed'
-		WHERE id = ${id} AND patient_id = ${patientId}
+	const [row] = await client<
+		{ starts_at: Date | string; doctor_user_id: number | null; first_name: string; last_name: string }[]
+	>`
+		UPDATE appointments a
+		SET status = 'confirmed'
+		FROM doctors d, patients p
+		WHERE a.id = ${id}
+		  AND a.patient_id = ${patientId}
+		  AND d.id = a.doctor_id
+		  AND p.id = a.patient_id
+		RETURNING a.starts_at, d.user_id AS doctor_user_id, p.first_name, p.last_name
 	`;
+	if (row?.doctor_user_id) {
+		const open = await presentChart(patientId, row);
+		const when = `${formatLongDate(row.starts_at)} at ${formatTime(row.starts_at)}`;
+		await notify(
+			row.doctor_user_id,
+			'Appointment confirmed',
+			`${open.first_name} ${open.last_name} confirmed their visit on ${when}.`,
+			patientId,
+			{ category: 'appointment_approved', url: '/doctor', tag: `appt-${id}` }
+		);
+	}
 }
 
 export async function payInvoice(id: number, patientId: number, method: string) {
@@ -4766,7 +4950,12 @@ export async function requestChartAccess(patientId: number, doctorId: number) {
 		patient.user_id,
 		'Record access request',
 		`${doctor?.name ?? 'A clinician'} is asking to open your medical record. Allow or deny this from your home page or My physicians.`,
-		patientId
+		patientId,
+		{
+			category: 'chart_access_requested',
+			url: '/patient/physicians#requests',
+			tag: `access-req-${doctorId}`
+		}
 	);
 	return 'requested' as const;
 }
@@ -4792,7 +4981,14 @@ export async function decideChartAccess(patientId: number, accessId: number, all
 		doctor?.user_id ?? null,
 		allow ? 'Record access allowed' : 'Record access declined',
 		actor ? `${actor} ${decided} access to ${who}'s medical record.` : allow ? `${who} allowed you to open their medical record.` : `${who} declined access to their medical record.`,
-		patientId
+		patientId,
+		allow
+			? {
+					category: 'chart_access_approved',
+					url: `/doctor/patients/${open.pid}`,
+					tag: `access-approved-${patientId}`
+				}
+			: undefined
 	);
 	if (actor) {
 		const [owner] = await client<{ user_id: number | null }[]>`SELECT user_id FROM patients WHERE id = ${patientId}`;
@@ -4833,7 +5029,14 @@ export async function setRecordAccess(patientId: number, doctorId: number, allow
 		allow
 			? `${who} turned your access to their medical record back on.`
 			: `${who} turned off your access to their medical record. Scan their QR code or enter their access code to open it again.`,
-		patientId
+		patientId,
+		allow
+			? {
+					category: 'chart_access_approved',
+					url: `/doctor/patients/${open.pid}`,
+					tag: `access-approved-${patientId}`
+				}
+			: undefined
 	);
 	return { ok: true as const, name: doctor?.name ?? 'This clinician' };
 }
@@ -5172,7 +5375,8 @@ export async function orderMonitoringPlan(
 		consult.user_id,
 		'Monitoring plan ordered',
 		`${consult.doctor_name} ordered "${input.title}" (${summary}). It is on your to-do list.`,
-		consult.patient_id
+		consult.patient_id,
+		{ category: 'tasks_assigned', url: '/patient/tasks', tag: `task-monitoring-${consultId}` }
 	);
 	return { saved: true as const };
 }

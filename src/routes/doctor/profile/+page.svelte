@@ -4,6 +4,7 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import InviteColleague from '#lib/components/InviteColleague.svelte';
+	import NotificationSettingsCard from '#lib/components/NotificationSettingsCard.svelte';
 	import OfflineStatusCard from '#lib/components/OfflineStatusCard.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import { pwa } from '#lib/pwa.svelte';
@@ -113,7 +114,14 @@
 		<h1 class="display text-2xl font-bold text-ink">{data.doctor.name}</h1>
 		<p class="text-sm text-muted">{data.doctor.credentials} · {data.doctor.specialty}</p>
 	</div>
-	<form method="POST" action="/logout" onsubmit={() => void pwa.clearOfflineData()}>
+	<form
+		method="POST"
+		action="/logout"
+		onsubmit={() => {
+			void pwa.clearOfflineData();
+			void pwa.unsubscribePush();
+		}}
+	>
 		<button class="btn-sm-line shrink-0" type="submit">
 			<Icon name="logout" class="text-[16px]" />
 			Sign out
@@ -129,11 +137,32 @@
 	</a>
 </div>
 
-{#if form?.message}
+{#if form && 'message' in form && form.message && !('notifications' in form && form.notifications)}
 	<p class="mx-4 mt-4 rounded-xl border border-danger-border bg-danger-soft px-4 py-3 text-sm text-danger-fg lg:mx-0" role="alert">{form.message}</p>
 {/if}
 
 <section class="grid gap-4 px-4 py-4 lg:grid-cols-2 lg:px-0">
+	{#await data.pushSettings}
+		<article class="card lg:col-span-2">
+			<p class="kicker">Notifications</p>
+			<h2 class="display mt-0.5 text-base font-semibold text-ink">Push notification settings</h2>
+			<div class="mt-3"><Skeleton count={2} /></div>
+		</article>
+	{:then pushSettings}
+		{#if pushSettings}
+			<NotificationSettingsCard
+				scheme="doctor"
+				settings={pushSettings}
+				formMessage={form && 'notifications' in form && form.notifications && 'message' in form && typeof form.message === 'string' ? form.message : ''}
+				testMessage={form && 'testPush' in form && form.testPush && 'testMessage' in form && typeof form.testMessage === 'string' ? form.testMessage : ''}
+			/>
+		{/if}
+	{:catch}
+		<article class="card flex flex-wrap items-center justify-between gap-3 lg:col-span-2">
+			<p class="text-sm text-muted">Notification settings could not be loaded.</p>
+			<button class="btn-sm-line" type="button" onclick={() => void invalidateAll()}>Try again</button>
+		</article>
+	{/await}
 	<OfflineStatusCard scheme="doctor" />
 	<article class="card space-y-2 text-sm lg:col-span-2">
 		<p><span class="text-muted">Practice</span><br />{data.doctor.practice}</p>

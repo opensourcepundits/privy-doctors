@@ -42,7 +42,7 @@
 				{#if !pwa.online}
 					Currently offline. Showing your saved snapshot from this device.
 				{:else if pwa.syncing}
-					Updating your offline copy in the background…
+					Downloading your offline copy to this device…
 				{:else if meta}
 					{#if meta.summary.role === 'doctor'}
 						Saved {meta.summary.todayCount} today, {meta.summary.upcomingCount} upcoming, and {meta.summary.patientChartsCount} patient {meta.summary.patientChartsCount === 1 ? 'chart' : 'charts'}{#if syncedLabel} · Last synced {syncedLabel}{/if}.
@@ -52,9 +52,9 @@
 					Cleared automatically when you sign out.
 				{:else}
 					{#if scheme === 'patient'}
-						Your visits, prescriptions, labs, imaging, tasks, and profile are cached while signed in so you can read them offline.
+						Download a copy of your visits, prescriptions, labs, imaging, tasks, and profile to this device whenever you want offline access.
 					{:else}
-						Today&apos;s visits, upcoming appointments, incoming referrals, and upcoming patient charts are cached while signed in so you can review them offline.
+						Download today&apos;s visits, upcoming appointments, incoming referrals, and upcoming patient charts to this device whenever you want offline access.
 					{/if}
 				{/if}
 			</p>
@@ -64,10 +64,10 @@
 				class="btn-sm-line"
 				type="button"
 				disabled={!pwa.online || pwa.syncing}
-				onclick={() => pwa.syncOfflineData({ force: true })}
+				onclick={() => void pwa.syncOfflineData()}
 			>
 				<Icon name="sync" class="text-[16px]" />
-				{pwa.syncing ? 'Syncing…' : 'Refresh offline copy'}
+				{pwa.syncing ? 'Syncing…' : meta ? 'Refresh offline copy' : 'Download offline copy'}
 			</button>
 			{#if canReopenInstall}
 				<button

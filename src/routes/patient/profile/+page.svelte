@@ -6,6 +6,7 @@
 	import { describeMonitoringPlan, formatEntrySummary } from '#lib/monitoring';
 	import Badge from '#lib/components/Badge.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import NotificationSettingsCard from '#lib/components/NotificationSettingsCard.svelte';
 	import OfflineStatusCard from '#lib/components/OfflineStatusCard.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
@@ -280,7 +281,14 @@
 				{censored ? 'Show screen' : 'Hide screen'}
 			</button>
 			{#if !data.preview}
-				<form method="POST" action="/logout" onsubmit={() => void pwa.clearOfflineData()}>
+				<form
+					method="POST"
+					action="/logout"
+					onsubmit={() => {
+						void pwa.clearOfflineData();
+						void pwa.unsubscribePush();
+					}}
+				>
 					<button class="btn-sm-line shrink-0" type="submit">
 						<Icon name="logout" class="text-[16px]" />
 						Sign out
@@ -569,6 +577,28 @@
 	</div>
 
 	{#if !data.preview}
+		{#await data.pushSettings}
+			<article class="card span-2">
+				<p class="kicker">Notifications</p>
+				<h2 class="display mt-0.5 text-base font-semibold text-ink">Push notification settings</h2>
+				<div class="mt-3"><Skeleton count={2} /></div>
+			</article>
+		{:then pushSettings}
+			{#if pushSettings}
+				<NotificationSettingsCard
+					scheme="patient"
+					settings={pushSettings}
+					formMessage={form && 'notifications' in form && form.notifications && 'message' in form && typeof form.message === 'string' ? form.message : ''}
+					testMessage={form && 'testPush' in form && form.testPush && 'testMessage' in form && typeof form.testMessage === 'string' ? form.testMessage : ''}
+				/>
+			{/if}
+		{:catch}
+			<article class="card span-2 flex flex-wrap items-center justify-between gap-3">
+				<p class="text-sm text-muted">Notification settings could not be loaded.</p>
+				<button class="btn-sm-line" type="button" onclick={() => void invalidateAll()}>Try again</button>
+			</article>
+		{/await}
+
 		<OfflineStatusCard scheme="patient" />
 	{/if}
 

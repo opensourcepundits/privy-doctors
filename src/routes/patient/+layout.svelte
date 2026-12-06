@@ -1,9 +1,7 @@
 <script lang="ts">
-	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { onMount, setContext } from 'svelte';
+	import { setContext } from 'svelte';
 	import Frame from '#lib/components/Frame.svelte';
-	import { pwa } from '#lib/pwa.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -29,20 +27,6 @@
 			? null
 			: { href: '/patient/report', label: 'Report something', shortLabel: 'Report', icon: 'edit_note' }
 	);
-
-	onMount(() => {
-		if (!data.preview) {
-			pwa.warmTabs(nav.map((item) => item.href));
-			pwa.scheduleSync();
-		}
-	});
-
-	afterNavigate(() => {
-		if (!data.preview) {
-			pwa.warmTabs(nav.map((item) => item.href));
-			pwa.scheduleSync();
-		}
-	});
 </script>
 
 <Frame
