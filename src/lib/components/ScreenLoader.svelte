@@ -2,18 +2,46 @@
 	import { navigating } from '$app/state';
 	import { pwa } from '#lib/pwa.svelte';
 
+	const MESSAGES = [
+		'Decrypting your records safely…',
+		'Unsealing your private vault…',
+		'Turning the cipher keys…',
+		'Unscrambling your encrypted chart…',
+		'Decoding secret doctor handwriting…',
+		'Unlocking your health vault…',
+		'Verifying your privacy seal…',
+		'Unwrapping your encrypted notes…'
+	] as const;
+
 	let visible = $state(false);
+	let messageIndex = $state(0);
 	let shownAt = 0;
 
 	const isNavigating = $derived(Boolean(navigating.to) && !pwa.silentRefreshing);
+	const label = $derived(MESSAGES[messageIndex]);
+
+	function nextMessageIndex(current: number) {
+		if (MESSAGES.length <= 1) return 0;
+		let next = Math.floor(Math.random() * MESSAGES.length);
+		if (next === current) next = (current + 1) % MESSAGES.length;
+		return next;
+	}
 
 	$effect(() => {
 		if (isNavigating) {
+			let rotateTimer: ReturnType<typeof setInterval> | null = null;
 			const showTimer = setTimeout(() => {
 				shownAt = Date.now();
+				messageIndex = nextMessageIndex(messageIndex);
 				visible = true;
+				rotateTimer = setInterval(() => {
+					messageIndex = nextMessageIndex(messageIndex);
+				}, 2200);
 			}, 180);
-			return () => clearTimeout(showTimer);
+			return () => {
+				clearTimeout(showTimer);
+				if (rotateTimer) clearInterval(rotateTimer);
+			};
 		}
 
 		if (!visible) return;
@@ -31,9 +59,9 @@
 		class="screen-loader-backdrop pointer-events-none fixed inset-0 z-toast flex items-center justify-center bg-canvas/40 backdrop-blur-[1.5px] print:hidden"
 		role="status"
 		aria-live="polite"
-		aria-label="Loading screen"
+		aria-label={label}
 	>
-		<div class="screen-loader-card flex flex-col items-center gap-2.5 rounded-xl border border-line bg-surface/95 px-6 py-4 shadow-lg">
+		<div class="screen-loader-card flex max-w-[calc(100vw-2rem)] flex-col items-center gap-2.5 rounded-xl border border-line bg-surface/95 px-6 py-4 shadow-lg">
 			<div class="relative flex items-center justify-center">
 				<svg
 					class="h-11 w-40 overflow-visible"
@@ -60,10 +88,10 @@
 					/>
 				</svg>
 			</div>
-			<div class="flex items-center gap-2">
-				<span class="ecg-dot h-2 w-2 rounded-full bg-brand" aria-hidden="true"></span>
-				<span class="font-mono text-[11px] font-medium tracking-[0.08em] text-muted uppercase">
-					Loading view
+			<div class="flex items-center justify-center gap-2 text-center">
+				<span class="ecg-dot h-2 w-2 shrink-0 rounded-full bg-brand" aria-hidden="true"></span>
+				<span class="font-mono text-[11px] font-medium tracking-[0.06em] text-muted uppercase">
+					{label}
 				</span>
 			</div>
 		</div>
