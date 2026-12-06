@@ -1,4 +1,4 @@
-import { formatDate, isoDate } from '#lib/format';
+import { asDate, formatDate, isoDate } from '#lib/format';
 import { addDays } from '#lib/schedule';
 
 export type MonitoringCadence = 'daily' | 'weekly' | 'as_needed';
@@ -1064,14 +1064,12 @@ export function entryIsoDate(entry: Pick<MonitoringEntryRecord, 'recorded_date' 
 }
 
 export function entryTimeMs(entry: Pick<MonitoringEntryRecord, 'recorded_at' | 'recorded_date'>) {
-	if (entry.recorded_at instanceof Date) return entry.recorded_at.getTime();
-	const raw = String(entry.recorded_at ?? '').trim();
-	if (raw) {
-		const parsed = Date.parse(raw.includes('T') ? raw : raw.replace(' ', 'T'));
-		if (!Number.isNaN(parsed)) return parsed;
+	if (entry.recorded_at) {
+		const ms = asDate(entry.recorded_at).getTime();
+		if (!Number.isNaN(ms)) return ms;
 	}
 	const day = isoDate(entry.recorded_date);
-	return day ? Date.parse(`${day}T12:00:00`) : 0;
+	return day ? asDate(`${day} 12:00:00`).getTime() : 0;
 }
 
 export type SlotMetricStat = {

@@ -37,6 +37,7 @@ import {
 	shredPatient as shredPatientRecord
 } from './chart-crypto';
 import { client, type ClinicSql } from './db';
+import { clockNow } from './clock';
 import type { PushCategory } from '#lib/notifications';
 import { sendPushNotification } from './push';
 import { resolveImagePaths } from './storage';
@@ -2945,7 +2946,7 @@ export async function consultHistory(doctorId: number) {
 			href: `/doctor/patients/${visit.pid}/visits/${visit.id}`
 		}))
 	];
-	rows.sort((a, b) => new Date(b.when).getTime() - new Date(a.when).getTime());
+	rows.sort((a, b) => asDate(b.when).getTime() - asDate(a.when).getTime());
 	return rows;
 }
 
@@ -4582,8 +4583,8 @@ export async function removeConsultOrder(id: number, consultId?: number) {
 }
 
 function nowLocal() {
-	const stamp = localStamp(new Date());
-	return { date: stamp.slice(0, 10), stamp };
+	const { date, stamp } = clockNow();
+	return { date, stamp };
 }
 
 export async function finalizeConsult(
@@ -4768,11 +4769,24 @@ export async function finalizeConsult(
 	return { medications: meds.length, photos: photoCount.count, certificate: Boolean(certificate) };
 }
 
-export async function logVital(patientId: number, systolic: number, diastolic: number, heartRate: number, source: string) {
+export async function logVital(
+	patientId: number,
+	systolic: number,
+	diastolic: number,
+	heartRate: number,
+	source: string,
+	recordedAt?: string | null
+) {
+	const cleaned = (recordedAt ?? '').trim().replace('T', ' ');
+	const stamp = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(cleaned)
+		? cleaned.length === 16
+			? `${cleaned}:00`
+			: cleaned.slice(0, 19)
+		: nowLocal().stamp;
 	await client`
 		INSERT INTO vitals (patient_id, recorded_at, systolic, diastolic, heart_rate, source, note)
 		VALUES (
-			${patientId}, ${nowLocal().stamp},
+			${patientId}, ${stamp},
 			${await sealText(patientId, 'systolic', String(systolic))},
 			${await sealText(patientId, 'diastolic', String(diastolic))},
 			${await sealText(patientId, 'heart_rate', String(heartRate))},
@@ -5065,7 +5079,7 @@ export async function activeAccessCode(patientId: number) {
 
 export async function createAccessCode(patientId: number) {
 	const stamp = nowLocal().stamp;
-	const expires = localStamp(new Date(Date.now() + 24 * 60 * 60 * 1000));
+	const expires = clockNow(new Date(Date.now() + 24 * 60 * 60 * 1000)).stamp;
 	await client`
 		UPDATE access_codes SET used_at = ${stamp}
 		WHERE patient_id = ${patientId} AND used_at IS NULL
@@ -5615,11 +5629,12 @@ export async function syncMissedMonitoringNotifications(patientId: number, userI
 		);
 		if (!activeDaily.length) return;
 
-		const now = new Date();
-		const { date: today } = nowLocal();
+		const current = clockNow();
+		const today = current.date;
 		const yesterday = addDays(today, -1);
-		const isEvening = now.getHours() >= 18;
+		const isEvening = current.hour >= 18;
 		const checkDays = isEvening ? [yesterday, today] : [yesterday];
+		const recentCutoff = clockNow(new Date(Date.now() - 4 * 86_400_000)).stamp;
 
 		const planIds = activeDaily.map((plan) => plan.id);
 		const rawEntries = await client<Record<string, unknown>[]>`
@@ -5637,7 +5652,7 @@ export async function syncMissedMonitoringNotifications(patientId: number, userI
 			patientId,
 			await client<{ title: string }[]>`
 				SELECT title FROM notifications
-				WHERE user_id = ${userId} AND created_at >= NOW() - INTERVAL '4 days'
+				WHERE user_id = ${userId} AND created_at >= ${recentCutoff}
 			`
 		);
 		const existingTitles = new Set(recentNotes.map((row) => String(row.title ?? '').trim()));

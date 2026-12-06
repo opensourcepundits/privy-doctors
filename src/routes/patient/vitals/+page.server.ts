@@ -19,7 +19,8 @@ export const actions = {
 		const diastolic = Number(data.get('diastolic'));
 		const heartRate = Number(data.get('heartRate'));
 		if (!systolic || !diastolic || !heartRate) return { message: 'Enter blood pressure and heart rate.' };
-		await logVital(patient.id, systolic, diastolic, heartRate, 'Self-reported');
+		const recordedAt = String(data.get('recorded_at') ?? '').trim();
+		await logVital(patient.id, systolic, diastolic, heartRate, 'Self-reported', recordedAt || null);
 		redirect(303, '/patient/vitals?notice=Reading saved and transmitted');
 	},
 	remove: async ({ request, locals }) => {

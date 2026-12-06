@@ -1,5 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { isoDate } from '#lib/format';
+import { isoDate, liveDay } from '#lib/format';
 import { readSelfReport } from '#lib/report-form';
 import { deleteSelfReport, patientForUser, selfReportById, updateSelfReport } from '#lib/server/clinic';
 
@@ -10,7 +10,7 @@ export async function load({ params, parent }) {
 	return {
 		report,
 		occurredOn: isoDate(report.occurred_on),
-		today: isoDate(new Date()),
+		today: liveDay(),
 		preview
 	};
 }

@@ -2,15 +2,76 @@ export const CLINIC_DAY = '2024-11-17';
 
 const demoMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+export type ClockContext = {
+	timeZone: string | null;
+	offsetMinutes: number | null;
+};
+
+let clockProvider: (() => ClockContext | null) | null = null;
+
+export function setClockProvider(provider: (() => ClockContext | null) | null) {
+	clockProvider = provider;
+}
+
+function activeClock(): ClockContext | null {
+	return clockProvider ? clockProvider() : null;
+}
+
+function isWallClockValue(value: Date | string) {
+	if (typeof value !== 'string') return false;
+	const trimmed = value.trim();
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return true;
+	return (
+		/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?$/.test(trimmed) &&
+		!/(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(trimmed)
+	);
+}
+
+function formatInActiveClock(
+	value: Date | string,
+	options: Intl.DateTimeFormatOptions,
+	locale = 'en-US'
+) {
+	const date = toLive(value);
+	if (isWallClockValue(value)) {
+		return new Intl.DateTimeFormat(locale, options).format(date);
+	}
+	const clock = activeClock();
+	if (clock?.timeZone) {
+		return new Intl.DateTimeFormat(locale, { ...options, timeZone: clock.timeZone }).format(date);
+	}
+	if (clock?.offsetMinutes != null) {
+		const shifted = new Date(date.getTime() + clock.offsetMinutes * 60_000);
+		return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(shifted);
+	}
+	return new Intl.DateTimeFormat(locale, options).format(date);
+}
+
 export function liveDay() {
 	const now = new Date();
+	const clock = activeClock();
+	if (clock?.timeZone) {
+		const parts = new Intl.DateTimeFormat('en-CA', {
+			timeZone: clock.timeZone,
+			year: 'numeric',
+			month: '2-digit',
+			day: '2-digit'
+		}).formatToParts(now);
+		const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '01';
+		return `${get('year')}-${get('month')}-${get('day')}`;
+	}
+	if (clock?.offsetMinutes != null) {
+		const shifted = new Date(now.getTime() + clock.offsetMinutes * 60_000);
+		const pad = (part: number) => String(part).padStart(2, '0');
+		return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`;
+	}
 	const pad = (part: number) => String(part).padStart(2, '0');
 	return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 function shiftDays() {
-	const now = new Date();
-	const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+	const [year, month, day] = liveDay().split('-').map(Number);
+	const today = Date.UTC(year, month - 1, day);
 	const seed = asDate(CLINIC_DAY);
 	const anchor = Date.UTC(seed.getFullYear(), seed.getMonth(), seed.getDate());
 	return Math.round((today - anchor) / 86_400_000);
@@ -78,18 +139,36 @@ export function asDate(value: Date | string) {
 
 export function formatDate(value: Date | string | null | undefined) {
 	if (!value) return '';
-	return new Intl.DateTimeFormat('en-US', {
+	return formatInActiveClock(value, {
 		month: 'short',
 		day: 'numeric',
 		year: 'numeric'
-	}).format(toLive(value));
+	});
 }
 
 export function isoDate(value: Date | string | null | undefined) {
 	if (!value) return '';
-	if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
+	if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) && isWallClockValue(value)) {
+		return value.slice(0, 10);
+	}
 	const date = value instanceof Date ? value : new Date(value);
 	if (Number.isNaN(date.getTime())) return '';
+	const clock = activeClock();
+	if (clock?.timeZone) {
+		const parts = new Intl.DateTimeFormat('en-CA', {
+			timeZone: clock.timeZone,
+			year: 'numeric',
+			month: '2-digit',
+			day: '2-digit'
+		}).formatToParts(date);
+		const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '01';
+		return `${get('year')}-${get('month')}-${get('day')}`;
+	}
+	if (clock?.offsetMinutes != null) {
+		const shifted = new Date(date.getTime() + clock.offsetMinutes * 60_000);
+		const pad = (part: number) => String(part).padStart(2, '0');
+		return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`;
+	}
 	const pad = (part: number) => String(part).padStart(2, '0');
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
@@ -110,27 +189,31 @@ export function certificateActive(from: Date | string | null | undefined, until:
 }
 
 export function formatLongDate(value: Date | string) {
-	return new Intl.DateTimeFormat('en-US', {
+	return formatInActiveClock(value, {
 		weekday: 'long',
 		month: 'short',
 		day: 'numeric',
 		year: 'numeric'
-	}).format(toLive(value));
+	});
 }
 
 export function formatClinicDay(value: Date | string = CLINIC_DAY) {
-	return new Intl.DateTimeFormat('en-GB', {
-		day: 'numeric',
-		month: 'long',
-		year: 'numeric'
-	}).format(toLive(value));
+	return formatInActiveClock(
+		value,
+		{
+			day: 'numeric',
+			month: 'long',
+			year: 'numeric'
+		},
+		'en-GB'
+	);
 }
 
 export function formatTime(value: Date | string) {
-	return new Intl.DateTimeFormat('en-US', {
+	return formatInActiveClock(value, {
 		hour: 'numeric',
 		minute: '2-digit'
-	}).format(toLive(value));
+	});
 }
 
 export function ageOn(dob: Date | string | null | undefined, today = liveDay()) {
