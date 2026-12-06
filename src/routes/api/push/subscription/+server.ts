@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import {
+	hasPushSubscription,
 	pushSettingsForUser,
 	removeAllPushSubscriptions,
 	removePushSubscription,
@@ -9,12 +10,16 @@ import {
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
 
-export const GET: RequestHandler = async ({ locals }) => {
+export const GET: RequestHandler = async ({ locals, url }) => {
 	if (!locals.user) {
 		return json({ error: 'Sign in required.' }, { status: 401, headers: NO_STORE });
 	}
-	const settings = await pushSettingsForUser(locals.user.id);
-	return json(settings, { headers: NO_STORE });
+	const endpoint = url.searchParams.get('endpoint')?.trim() ?? '';
+	const [settings, subscribed] = await Promise.all([
+		pushSettingsForUser(locals.user.id),
+		endpoint ? hasPushSubscription(locals.user.id, endpoint) : Promise.resolve(false)
+	]);
+	return json({ ...settings, subscribed }, { headers: NO_STORE });
 };
 
 export const POST: RequestHandler = async ({ locals, request }) => {

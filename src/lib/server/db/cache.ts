@@ -79,7 +79,7 @@ function isRead(text: string) {
 	if (/\b(insert|update|delete|alter|drop|truncate|create|grant|revoke)\b/i.test(text)) return false;
 	if (/\bfor\s+update\b/i.test(text)) return false;
 	if (/password_hash/i.test(text)) return false;
-	// Session checks compare expires_at with now(), and a cached row would keep a signed-out user in.
-	if (/\bnow\s*\(|\bsessions\b/i.test(text)) return false;
+	// Session and Web Push tables must always be read fresh across serverless instances.
+	if (/\bnow\s*\(|\bsessions\b|\bpush_subscriptions\b|\bnotification_preferences\b/i.test(text)) return false;
 	return true;
 }

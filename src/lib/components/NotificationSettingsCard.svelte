@@ -128,6 +128,16 @@
 		return output;
 	}
 
+	function keysEqual(a: ArrayBuffer | null | undefined, b: Uint8Array) {
+		if (!a) return false;
+		const view = new Uint8Array(a);
+		if (view.length !== b.length) return false;
+		for (let i = 0; i < view.length; i += 1) {
+			if (view[i] !== b[i]) return false;
+		}
+		return true;
+	}
+
 	async function inspectSubscription() {
 		if (!browser) return;
 		const hasApis =
@@ -140,8 +150,33 @@
 		permission = Notification.permission;
 		try {
 			const registration = await navigator.serviceWorker.getRegistration();
+			if (registration) {
+				void registration.update().catch(() => null);
+			}
 			const existing = await registration?.pushManager.getSubscription();
-			deviceSubscribed = Boolean(existing);
+			if (!existing || !settings.publicKey) {
+				deviceSubscribed = false;
+				return;
+			}
+			const expectedKey = urlBase64ToUint8Array(settings.publicKey);
+			const keyMatches = keysEqual(existing.options?.applicationServerKey, expectedKey);
+			if (!keyMatches) {
+				deviceSubscribed = false;
+				return;
+			}
+			const check = await fetch(
+				`/api/push/subscription?endpoint=${encodeURIComponent(existing.endpoint)}`,
+				{ credentials: 'same-origin', cache: 'no-store' }
+			).catch(() => null);
+			if (check?.ok) {
+				const data = (await check.json().catch(() => null)) as
+					| { subscribed?: boolean; deviceCount?: number }
+					| null;
+				deviceSubscribed = Boolean(data?.subscribed);
+				if (typeof data?.deviceCount === 'number') deviceCountOverride = data.deviceCount;
+			} else {
+				deviceSubscribed = settings.deviceCount > 0;
+			}
 		} catch {
 			deviceSubscribed = false;
 		} finally {
@@ -169,11 +204,22 @@
 				return;
 			}
 			const registration = await navigator.serviceWorker.ready;
+			await registration.update().catch(() => null);
+			const expectedKey = urlBase64ToUint8Array(settings.publicKey);
 			let subscription = await registration.pushManager.getSubscription();
+			if (subscription) {
+				const jsonExisting = subscription.toJSON();
+				const validKeys = Boolean(jsonExisting.keys?.p256dh && jsonExisting.keys?.auth);
+				const sameAppKey = keysEqual(subscription.options?.applicationServerKey, expectedKey);
+				if (!validKeys || !sameAppKey) {
+					await subscription.unsubscribe().catch(() => null);
+					subscription = null;
+				}
+			}
 			if (!subscription) {
 				subscription = await registration.pushManager.subscribe({
 					userVisibleOnly: true,
-					applicationServerKey: urlBase64ToUint8Array(settings.publicKey)
+					applicationServerKey: expectedKey
 				});
 			}
 			const json = subscription.toJSON();
