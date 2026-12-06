@@ -455,7 +455,7 @@
 									<iframe class="mt-2 h-72 w-full rounded-lg border border-line bg-surface" title="{task.title} result" src="/files/tasks/{task.id}" loading="lazy"></iframe>
 									<div class="action-row mt-3">
 										<a class="btn" href="/files/tasks/{task.id}" target="_blank" rel="noreferrer">Open PDF</a>
-										<a class="btn-line" href="/files/tasks/{task.id}?download">Download PDF</a>
+										<a class="btn-line" href="/files/tasks/{task.id}?download" download data-sveltekit-preload-data="off">Download PDF</a>
 									</div>
 									{#if upload}
 										<form class="mt-3 space-y-2" method="POST" action="?/upload" enctype="multipart/form-data" use:enhance={uploaded(task.id)}>

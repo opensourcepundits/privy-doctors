@@ -71,7 +71,7 @@
 											<img class="h-28 max-w-xs rounded-lg border border-line object-contain" src={file.href} alt="" loading="lazy" decoding="async" />
 										</a>
 									{:else}
-										<a class="btn-sm" href="{file.href}?download">{file.name}</a>
+										<a class="btn-sm" href="{file.href}?download" download data-sveltekit-preload-data="off">{file.name}</a>
 									{/if}
 								</li>
 							{/each}
@@ -114,6 +114,8 @@
 								<a
 									class="pointer-events-auto relative z-raised grid h-9 w-9 shrink-0 place-items-center rounded-md border border-line bg-surface text-brand hover:bg-brand-soft pointer-coarse:h-11 pointer-coarse:w-11"
 									href={event.download}
+									download
+									data-sveltekit-preload-data="off"
 									aria-label="Download report"
 									title="Download report"
 								>

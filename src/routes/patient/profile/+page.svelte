@@ -591,6 +591,8 @@
 						<a
 							class="btn {!reportId ? 'pointer-events-none opacity-50' : ''}"
 							href={reportId ? `/patient/visits/${reportId}/report` : undefined}
+							download={reportId ? '' : undefined}
+							data-sveltekit-preload-data="off"
 							aria-disabled={!reportId}
 							onclick={(event) => {
 								if (!reportId) event.preventDefault();

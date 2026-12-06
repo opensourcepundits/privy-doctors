@@ -112,7 +112,7 @@
 	{#if hasHeaderActions}
 		<div class="action-row mt-4">
 			{#if reportHref}
-				<a class="btn" href={reportHref}>
+				<a class="btn" href={reportHref} download data-sveltekit-preload-data="off">
 					<Icon name="download" class="text-lg" />
 					Generate report
 				</a>

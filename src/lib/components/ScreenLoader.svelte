@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { afterNavigate } from '$app/navigation';
 	import { navigating } from '$app/state';
+	import { onMount, untrack } from 'svelte';
 	import { pwa } from '#lib/pwa.svelte';
 
 	const MESSAGES = [
@@ -13,11 +15,17 @@
 		'Unwrapping your encrypted notes…'
 	] as const;
 
+	const MAX_VISIBLE_MS = 15_000;
+
 	let visible = $state(false);
 	let messageIndex = $state(0);
 	let shownAt = 0;
 
-	const isNavigating = $derived(Boolean(navigating.to) && !pwa.silentRefreshing);
+	const isNavigating = $derived(
+		Boolean(navigating.to?.route.id) &&
+			navigating.type !== 'leave' &&
+			!pwa.silentRefreshing
+	);
 	const label = $derived(MESSAGES[messageIndex]);
 
 	function nextMessageIndex(current: number) {
@@ -27,24 +35,47 @@
 		return next;
 	}
 
+	afterNavigate(() => {
+		visible = false;
+	});
+
+	onMount(() => {
+		const reset = () => {
+			visible = false;
+		};
+		window.addEventListener('pageshow', reset);
+		return () => {
+			window.removeEventListener('pageshow', reset);
+		};
+	});
+
 	$effect(() => {
 		if (isNavigating) {
 			let rotateTimer: ReturnType<typeof setInterval> | null = null;
+			let safetyTimer: ReturnType<typeof setTimeout> | null = null;
 			const showTimer = setTimeout(() => {
 				shownAt = Date.now();
-				messageIndex = nextMessageIndex(messageIndex);
+				messageIndex = nextMessageIndex(untrack(() => messageIndex));
 				visible = true;
 				rotateTimer = setInterval(() => {
-					messageIndex = nextMessageIndex(messageIndex);
+					messageIndex = nextMessageIndex(untrack(() => messageIndex));
 				}, 2200);
+				safetyTimer = setTimeout(() => {
+					visible = false;
+					if (rotateTimer) {
+						clearInterval(rotateTimer);
+						rotateTimer = null;
+					}
+				}, MAX_VISIBLE_MS);
 			}, 180);
 			return () => {
 				clearTimeout(showTimer);
 				if (rotateTimer) clearInterval(rotateTimer);
+				if (safetyTimer) clearTimeout(safetyTimer);
 			};
 		}
 
-		if (!visible) return;
+		if (!untrack(() => visible)) return;
 		const elapsed = Date.now() - shownAt;
 		const remaining = Math.max(0, 220 - elapsed);
 		const hideTimer = setTimeout(() => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import ReportMedCards from '#lib/components/ReportMedCards.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import DatePicker from '#lib/components/ui/DatePicker.svelte';
@@ -73,6 +74,7 @@
 		}))
 	);
 	let showPhysicians = $state(false);
+	let submitting = $state(false);
 	let selectedFiles = $state<File[]>([]);
 	let fileError = $state('');
 	let draggingFiles = $state(false);
@@ -164,7 +166,22 @@
 	);
 </script>
 
-<form class="card space-y-3" method="POST" action={action || undefined} enctype={attachments ? 'multipart/form-data' : undefined}>
+<form
+	class="card space-y-3"
+	method="POST"
+	action={action || undefined}
+	enctype={attachments ? 'multipart/form-data' : undefined}
+	use:enhance={() => {
+		submitting = true;
+		return async ({ result, update }) => {
+			try {
+				await update({ reset: result.type === 'redirect' });
+			} finally {
+				submitting = false;
+			}
+		};
+	}}
+>
 	{#if kicker}
 		<p class="kicker">{kicker}</p>
 	{/if}
@@ -445,10 +462,10 @@
 			</div>
 		</div>
 	{/if}
-	<button class="btn" type="submit">
+	<button class="btn" type="submit" disabled={submitting}>
 		{#if submitIcon}
 			<span class="material-symbols-outlined text-lg">{submitIcon}</span>
 		{/if}
-		{submitLabel}
+		{submitting ? 'Saving…' : submitLabel}
 	</button>
 </form>
