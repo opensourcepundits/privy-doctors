@@ -521,3 +521,34 @@ export const colleagueInvites = pgTable('colleague_invites', {
 	claimedAt: timestamp('claimed_at'),
 	claimedDoctorId: integer('claimed_doctor_id').references(() => doctors.id, { onDelete: 'set null' })
 });
+
+export const pushSubscriptions = pgTable('push_subscriptions', {
+	id: serial('id').primaryKey(),
+	userId: integer('user_id')
+		.notNull()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	endpoint: text('endpoint').notNull().unique(),
+	p256dh: text('p256dh').notNull(),
+	auth: text('auth').notNull(),
+	userAgent: text('user_agent'),
+	createdAt: timestamp('created_at').notNull().defaultNow(),
+	updatedAt: timestamp('updated_at').notNull().defaultNow()
+});
+
+export const notificationPreferences = pgTable('notification_preferences', {
+	userId: integer('user_id')
+		.primaryKey()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	pushEnabled: boolean('push_enabled').notNull().default(true),
+	tasksAssigned: boolean('tasks_assigned').notNull().default(true),
+	appointmentRequested: boolean('appointment_requested').notNull().default(true),
+	appointmentApproved: boolean('appointment_approved').notNull().default(true),
+	appointmentCancelled: boolean('appointment_cancelled').notNull().default(true),
+	chartAccessRequested: boolean('chart_access_requested').notNull().default(true),
+	invoiceIssued: boolean('invoice_issued').notNull().default(true),
+	consultationFinalized: boolean('consultation_finalized').notNull().default(true),
+	chartAccessApproved: boolean('chart_access_approved').notNull().default(true),
+	selfReportAlert: boolean('self_report_alert').notNull().default(true),
+	colleagueJoined: boolean('colleague_joined').notNull().default(true),
+	updatedAt: timestamp('updated_at').notNull().defaultNow()
+});

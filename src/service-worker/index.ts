@@ -19,16 +19,12 @@ const FULL_SNAPSHOT_HEADER = 'X-CareOS-Full';
 const SWR_MAX_AGE_MS = 3 * 60 * 1000;
 const SWR_MIN_REVALIDATE_MS = 15_000;
 
-// Background sync is best-effort: it yields to the user and stops after a fixed budget.
-const SYNC_QUIET_MS = 2500;
-const WARM_QUIET_MS = 900;
+// Manual offline sync runs only when triggered from the profile page.
 const SYNC_BUDGET_MS = 4 * 60 * 1000;
 const ROUTE_FRESH_MS = 30 * 60 * 1000;
 const MAX_SYNC_ROUTES = 30;
 const MAX_SYNC_FILES = 20;
 
-// Any fetch event is page activity (the worker's own fetches never reach this handler).
-let lastActivityAt = 0;
 // Any POST/PUT/PATCH/DELETE bumps this so post-mutation navigations always fetch fresh data.
 let lastMutationAt = 0;
 
@@ -65,14 +61,6 @@ function normalizedDataUrl(url: URL) {
 	const normalized = new URL(url.href);
 	normalized.searchParams.delete('notice');
 	return normalized;
-}
-
-function warmDataUrl(route: string) {
-	const parsed = new URL(route, self.location.origin);
-	parsed.pathname = toDataPathname(parsed.pathname);
-	parsed.searchParams.delete('notice');
-	parsed.searchParams.set('x-sveltekit-invalidated', '001');
-	return parsed.href;
 }
 
 function isFullDataRequest(url: URL) {
@@ -162,56 +150,6 @@ async function clearUserCacheAndNotify() {
 	await broadcast({ type: 'CACHE_CLEARED' });
 }
 
-function sleep(ms: number) {
-	return new Promise<void>((resolve) => setTimeout(resolve, ms));
-}
-
-// Resolves true once the page has been quiet for quietMs, false if the deadline passes first.
-async function waitForQuiet(deadline: number, quietMs = SYNC_QUIET_MS) {
-	while (Date.now() - lastActivityAt < quietMs) {
-		if (Date.now() > deadline) return false;
-		await sleep(300);
-	}
-	return Date.now() <= deadline;
-}
-
-let activeWarm: Promise<void> | null = null;
-
-async function warmPortalRoutes(routes: string[]) {
-	const cache = await caches.open(USER_CACHE);
-	const deadline = Date.now() + 20_000;
-	const unique = [...new Set(routes)].filter((route) => {
-		try {
-			const parsed = new URL(route, self.location.origin);
-			return parsed.origin === self.location.origin && isCacheablePortalPath(parsed.pathname);
-		} catch {
-			return false;
-		}
-	});
-
-	for (const route of unique.slice(0, 6)) {
-		if (Date.now() > deadline) return;
-		const target = warmDataUrl(route);
-		const clean = stripSvelteKitParams(new URL(target)).href;
-		const existing = (await cache.match(target)) ?? (await cache.match(clean));
-		if (isFreshForSwr(existing)) continue;
-
-		if (!(await waitForQuiet(deadline, WARM_QUIET_MS))) return;
-		const res = await fetch(target, {
-			credentials: 'same-origin',
-			headers: { Accept: 'application/json' }
-		}).catch(() => null);
-		if (
-			res &&
-			res.ok &&
-			!res.redirected &&
-			res.headers.get('content-type')?.includes('application/json')
-		) {
-			await storeDataResponse(cache, target, res, false).catch(() => null);
-		}
-	}
-}
-
 async function runPool<T>(items: T[], limit: number, worker: (item: T) => Promise<void>) {
 	let index = 0;
 	const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
@@ -244,8 +182,8 @@ async function syncUserData(manifest: OfflineManifest): Promise<OfflineMeta | nu
 	const previousTimes = sameUser ? (existing?.routeTimes ?? {}) : {};
 	const routeTimes: Record<string, number> = {};
 
-	// One request at a time, only while the page is quiet. Core routes come first in the manifest.
-	await runPool(manifest.routes.slice(0, MAX_SYNC_ROUTES), 1, async (route) => {
+	// Core routes come first in the manifest.
+	await runPool(manifest.routes.slice(0, MAX_SYNC_ROUTES), 2, async (route) => {
 		if (Date.now() > deadline) return;
 		const routeUrl = canonicalUrl(route);
 		const dataUrl = canonicalUrl(toDataPathname(route));
@@ -258,7 +196,6 @@ async function syncUserData(manifest: OfflineManifest): Promise<OfflineMeta | nu
 			return;
 		}
 
-		if (!(await waitForQuiet(deadline))) return;
 		const htmlRes = await fetch(routeUrl, {
 			credentials: 'same-origin',
 			headers: { Accept: 'text/html' }
@@ -273,7 +210,6 @@ async function syncUserData(manifest: OfflineManifest): Promise<OfflineMeta | nu
 			stored = true;
 		}
 
-		if (!(await waitForQuiet(deadline))) return;
 		const dataRes = await fetch(dataUrl, {
 			credentials: 'same-origin',
 			headers: { Accept: 'application/json' }
@@ -295,14 +231,13 @@ async function syncUserData(manifest: OfflineManifest): Promise<OfflineMeta | nu
 	});
 
 	// Record files never change once saved, so only fetch the ones this device doesn't have yet.
-	await runPool(manifest.files.slice(0, MAX_SYNC_FILES), 1, async (filePath) => {
+	await runPool(manifest.files.slice(0, MAX_SYNC_FILES), 2, async (filePath) => {
 		if (Date.now() > deadline) return;
 		const fileUrl = canonicalUrl(filePath);
 		if (await cache.match(fileUrl)) {
 			cachedFiles += 1;
 			return;
 		}
-		if (!(await waitForQuiet(deadline))) return;
 		const res = await fetch(fileUrl, { credentials: 'same-origin' }).catch(() => null);
 		if (!res || !res.ok || res.redirected) return;
 		const length = Number(res.headers.get('content-length') ?? 0);
@@ -416,7 +351,6 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
 	const data = event.data as
 		| { type: 'SYNC_USER_DATA'; manifest: OfflineManifest }
-		| { type: 'WARM_ROUTES'; routes: string[] }
 		| { type: 'CLEAR_USER_CACHE' }
 		| { type: 'GET_OFFLINE_META' }
 		| { type: 'SKIP_WAITING' }
@@ -453,20 +387,6 @@ self.addEventListener('message', (event) => {
 		return;
 	}
 
-	if (data.type === 'WARM_ROUTES' && Array.isArray(data.routes)) {
-		event.waitUntil(
-			(async () => {
-				if (!activeWarm) {
-					activeWarm = warmPortalRoutes(data.routes).finally(() => {
-						activeWarm = null;
-					});
-				}
-				await activeWarm;
-			})()
-		);
-		return;
-	}
-
 	if (data.type === 'SYNC_USER_DATA' && data.manifest) {
 		event.waitUntil(
 			(async () => {
@@ -485,7 +405,6 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
 	const { request } = event;
 	const url = new URL(request.url);
-	if (url.origin === self.location.origin) lastActivityAt = Date.now();
 
 	// Track mutations so SWR never serves stale data after any write, and purge cache on sign-out/shred
 	if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -542,8 +461,8 @@ self.addEventListener('fetch', (event) => {
 
 	if (url.origin !== self.location.origin) return;
 
-	// Always hit network for the live offline manifest check
-	if (url.pathname === '/api/offline/manifest') return;
+	// Always hit network for live API checks (offline manifest and push subscriptions)
+	if (url.pathname === '/api/offline/manifest' || url.pathname.startsWith('/api/push/')) return;
 
 	// Static & immutable app shell assets: cache-first
 	if (STATIC_ASSET_SET.has(url.pathname) || url.pathname.startsWith('/_app/immutable/')) {
@@ -714,4 +633,80 @@ self.addEventListener('fetch', (event) => {
 			})()
 		);
 	}
+});
+
+self.addEventListener('push', (event) => {
+	let title = 'careOS';
+	let body = 'You have a new update in careOS.';
+	let url = '/';
+	let tag = 'careos';
+
+	if (event.data) {
+		try {
+			const data = event.data.json() as {
+				title?: unknown;
+				body?: unknown;
+				url?: unknown;
+				tag?: unknown;
+			};
+			if (typeof data.title === 'string' && data.title.trim()) title = data.title.trim();
+			if (typeof data.body === 'string' && data.body.trim()) body = data.body.trim();
+			if (typeof data.url === 'string' && data.url.startsWith('/') && !data.url.startsWith('//')) {
+				url = data.url;
+			}
+			if (typeof data.tag === 'string' && data.tag.trim()) tag = data.tag.trim();
+		} catch {
+			const text = event.data.text().trim();
+			if (text) body = text;
+		}
+	}
+
+	event.waitUntil(
+		(async () => {
+			await self.registration.showNotification(title, {
+				body,
+				icon: '/icons/icon-192.png',
+				badge: '/icons/icon-192.png',
+				tag,
+				data: { url }
+			});
+			await broadcast({ type: 'PUSH_RECEIVED', url });
+		})()
+	);
+});
+
+self.addEventListener('notificationclick', (event) => {
+	event.notification.close();
+	const rawUrl = (event.notification.data as { url?: unknown } | undefined)?.url;
+	const safePath =
+		typeof rawUrl === 'string' && rawUrl.startsWith('/') && !rawUrl.startsWith('//') ? rawUrl : '/';
+	const targetUrl = new URL(safePath, self.location.origin).href;
+
+	event.waitUntil(
+		(async () => {
+			const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+			for (const client of clients) {
+				if (client.url === targetUrl && 'focus' in client) {
+					await client.focus();
+					return;
+				}
+			}
+			for (const client of clients) {
+				if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+					if ('navigate' in client) {
+						try {
+							await client.navigate(targetUrl);
+						} catch {
+							// Fall back to focusing existing window if navigation is rejected
+						}
+					}
+					await client.focus();
+					return;
+				}
+			}
+			if (self.clients.openWindow) {
+				await self.clients.openWindow(targetUrl);
+			}
+		})()
+	);
 });

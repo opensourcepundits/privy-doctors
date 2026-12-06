@@ -635,3 +635,40 @@ CREATE INDEX IF NOT EXISTS monitoring_entries_plan_time_idx
 
 CREATE INDEX IF NOT EXISTS monitoring_entries_patient_time_idx
   ON monitoring_entries (patient_id, recorded_at DESC);
+
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id serial PRIMARY KEY,
+  user_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  endpoint text NOT NULL UNIQUE,
+  p256dh text NOT NULL,
+  auth text NOT NULL,
+  user_agent text,
+  created_at timestamp NOT NULL DEFAULT now(),
+  updated_at timestamp NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS push_subscriptions_user_idx
+  ON push_subscriptions (user_id);
+
+CREATE TABLE IF NOT EXISTS notification_preferences (
+  user_id int PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  push_enabled boolean NOT NULL DEFAULT true,
+  tasks_assigned boolean NOT NULL DEFAULT true,
+  appointment_requested boolean NOT NULL DEFAULT true,
+  appointment_approved boolean NOT NULL DEFAULT true,
+  appointment_cancelled boolean NOT NULL DEFAULT true,
+  chart_access_requested boolean NOT NULL DEFAULT true,
+  invoice_issued boolean NOT NULL DEFAULT true,
+  consultation_finalized boolean NOT NULL DEFAULT true,
+  chart_access_approved boolean NOT NULL DEFAULT true,
+  self_report_alert boolean NOT NULL DEFAULT true,
+  colleague_joined boolean NOT NULL DEFAULT true,
+  updated_at timestamp NOT NULL DEFAULT now()
+);
+
+ALTER TABLE notification_preferences ADD COLUMN IF NOT EXISTS chart_access_requested boolean NOT NULL DEFAULT true;
+ALTER TABLE notification_preferences ADD COLUMN IF NOT EXISTS invoice_issued boolean NOT NULL DEFAULT true;
+ALTER TABLE notification_preferences ADD COLUMN IF NOT EXISTS consultation_finalized boolean NOT NULL DEFAULT true;
+ALTER TABLE notification_preferences ADD COLUMN IF NOT EXISTS chart_access_approved boolean NOT NULL DEFAULT true;
+ALTER TABLE notification_preferences ADD COLUMN IF NOT EXISTS self_report_alert boolean NOT NULL DEFAULT true;
+ALTER TABLE notification_preferences ADD COLUMN IF NOT EXISTS colleague_joined boolean NOT NULL DEFAULT true;

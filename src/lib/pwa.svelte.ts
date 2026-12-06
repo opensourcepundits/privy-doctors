@@ -12,18 +12,7 @@ interface BeforeInstallPromptEvent extends Event {
 const DISMISS_KEY = 'careos-pwa-install-dismissed-at';
 const LAST_SYNC_KEY = 'careos-pwa-last-synced-at';
 const DISMISS_TTL_MS = 14 * 24 * 60 * 60 * 1000;
-const SYNC_COOLDOWN_MS = 30 * 60 * 1000;
-const SYNC_START_DELAY_MS = 20_000;
-const TAB_WARM_COOLDOWN_MS = 2 * 60 * 1000;
-const TAB_WARM_DELAY_MS = 1200;
 const SILENT_REFRESH_COOLDOWN_MS = 5000;
-
-// Skip background downloads on data saver or very slow connections.
-function constrainedConnection(): boolean {
-	const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } })
-		.connection;
-	return Boolean(connection?.saveData) || connection?.effectiveType === 'slow-2g' || connection?.effectiveType === '2g';
-}
 
 function detectPlatform(): { platform: MobilePlatform; isIosSafari: boolean } {
 	if (!browser) return { platform: 'other', isIosSafari: false };
@@ -78,11 +67,7 @@ class PwaController {
 	offlineMeta = $state<OfflineMeta | null>(null);
 	private deferredPrompt = $state.raw<BeforeInstallPromptEvent | null>(null);
 	private initialized = false;
-	private lastSyncedAt = 0;
-	private lastWarmedAt = 0;
 	private lastSilentRefreshAt = 0;
-	private scheduledSyncTimer: ReturnType<typeof setTimeout> | null = null;
-	private scheduledWarmTimer: ReturnType<typeof setTimeout> | null = null;
 
 	canPromptInstall = $derived(this.deferredPrompt !== null);
 
@@ -103,12 +88,6 @@ class PwaController {
 		this.installed = detectStandalone();
 		this.online = navigator.onLine;
 		this.dismissed = isDismissedRecently();
-		try {
-			const storedSync = Number(localStorage.getItem(LAST_SYNC_KEY) ?? 0);
-			if (Number.isFinite(storedSync) && storedSync > 0) this.lastSyncedAt = storedSync;
-		} catch {
-			// Ignore storage errors
-		}
 		this.ready = true;
 
 		window.addEventListener('beforeinstallprompt', (event) => {
@@ -132,12 +111,6 @@ class PwaController {
 
 		window.addEventListener('online', () => {
 			this.online = true;
-			if (
-				window.location.pathname.startsWith('/patient') ||
-				window.location.pathname.startsWith('/doctor')
-			) {
-				void this.syncOfflineData({ force: true });
-			}
 		});
 
 		window.addEventListener('offline', () => {
@@ -150,6 +123,7 @@ class PwaController {
 					| { type: 'SYNC_COMPLETE'; meta: OfflineMeta | null }
 					| { type: 'OFFLINE_META'; meta: OfflineMeta | null }
 					| { type: 'DATA_UPDATED'; pathname: string }
+					| { type: 'PUSH_RECEIVED'; url?: string }
 					| { type: 'CACHE_CLEARED' }
 					| undefined;
 				if (!msg?.type) return;
@@ -161,6 +135,8 @@ class PwaController {
 					this.syncing = false;
 				} else if (msg.type === 'DATA_UPDATED' && msg.pathname) {
 					void this.handleBackgroundUpdate(msg.pathname);
+				} else if (msg.type === 'PUSH_RECEIVED') {
+					void this.handleBackgroundUpdate(window.location.pathname);
 				}
 			});
 
@@ -241,7 +217,6 @@ class PwaController {
 	async clearOfflineData() {
 		if (!browser) return;
 		this.offlineMeta = null;
-		this.lastSyncedAt = 0;
 		try {
 			localStorage.removeItem(LAST_SYNC_KEY);
 		} catch {
@@ -253,6 +228,26 @@ class PwaController {
 			worker.postMessage({ type: 'CLEAR_USER_CACHE' });
 		} catch {
 			// Ignore
+		}
+	}
+
+	async unsubscribePush() {
+		if (!browser || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+		try {
+			const registration = await navigator.serviceWorker.getRegistration();
+			const subscription = await registration?.pushManager.getSubscription();
+			if (!subscription) return;
+			const endpoint = subscription.endpoint;
+			await fetch('/api/push/subscription', {
+				method: 'DELETE',
+				credentials: 'same-origin',
+				keepalive: true,
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ endpoint })
+			}).catch(() => null);
+			await subscription.unsubscribe().catch(() => null);
+		} catch {
+			// Ignore browser push teardown errors on sign-out
 		}
 	}
 
@@ -281,50 +276,8 @@ class PwaController {
 		}
 	}
 
-	warmTabs(routes: string[]) {
-		if (!browser || !navigator.onLine || !('serviceWorker' in navigator)) return;
-		if (constrainedConnection() || document.visibilityState !== 'visible') return;
-		if (Date.now() - this.lastWarmedAt < TAB_WARM_COOLDOWN_MS) return;
-		if (this.scheduledWarmTimer !== null) clearTimeout(this.scheduledWarmTimer);
-		const currentPath = `${window.location.pathname}${window.location.search}`;
-		const targets = routes.filter((href) => href && href !== currentPath && href !== window.location.pathname);
-		if (!targets.length) return;
-		this.scheduledWarmTimer = setTimeout(async () => {
-			this.scheduledWarmTimer = null;
-			if (!navigator.onLine || document.visibilityState !== 'visible' || constrainedConnection()) return;
-			const worker = await this.activeWorker();
-			if (!worker) return;
-			this.lastWarmedAt = Date.now();
-			try {
-				worker.postMessage({ type: 'WARM_ROUTES', routes: targets });
-			} catch {
-				// Ignore if worker is cycling
-			}
-		}, TAB_WARM_DELAY_MS);
-	}
-
-	scheduleSync(delayMs = SYNC_START_DELAY_MS) {
+	async syncOfflineData() {
 		if (!browser || !navigator.onLine || this.syncing) return;
-		if (Date.now() - this.lastSyncedAt < SYNC_COOLDOWN_MS) return;
-		if (this.scheduledSyncTimer !== null) return;
-		this.scheduledSyncTimer = setTimeout(() => {
-			this.scheduledSyncTimer = null;
-			// Retry on a later navigation instead of syncing in a hidden tab or on a metered link.
-			if (document.visibilityState !== 'visible' || constrainedConnection()) return;
-			const run = () => void this.syncOfflineData();
-			if ('requestIdleCallback' in window) {
-				window.requestIdleCallback(run, { timeout: 5000 });
-			} else {
-				run();
-			}
-		}, delayMs);
-	}
-
-	async syncOfflineData(options?: { force?: boolean }) {
-		if (!browser || !navigator.onLine) return;
-		if (!options?.force && (this.syncing || Date.now() - this.lastSyncedAt < SYNC_COOLDOWN_MS)) {
-			return;
-		}
 		if (!('serviceWorker' in navigator)) return;
 
 		this.syncing = true;
@@ -357,9 +310,8 @@ class PwaController {
 				return;
 			}
 
-			this.lastSyncedAt = Date.now();
 			try {
-				localStorage.setItem(LAST_SYNC_KEY, String(this.lastSyncedAt));
+				localStorage.setItem(LAST_SYNC_KEY, String(Date.now()));
 			} catch {
 				// Ignore storage errors
 			}

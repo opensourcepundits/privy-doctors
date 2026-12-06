@@ -1,10 +1,9 @@
 <script lang="ts">
 	import { afterNavigate, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { onMount, setContext } from 'svelte';
+	import { setContext } from 'svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import Frame from '#lib/components/Frame.svelte';
-	import { pwa } from '#lib/pwa.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -17,14 +16,7 @@
 	let pendingCancelForm = $state<HTMLFormElement | null>(null);
 	let confirmedCancelForm: HTMLFormElement | null = null;
 
-	onMount(() => {
-		pwa.warmTabs(nav.map((item) => item.href));
-		pwa.scheduleSync();
-	});
-
 	afterNavigate((navigation) => {
-		pwa.warmTabs(nav.map((item) => item.href));
-		pwa.scheduleSync();
 		if (navigation.type === 'enter' || !navigator.onLine) return;
 		// Only refresh open consults when leaving a consultation flow (ordinary tab switches don't alter open sessions).
 		const fromPath = navigation.from?.url.pathname ?? '';

@@ -16,6 +16,11 @@ import {
 	shredPatient,
 	updatePatientField
 } from '#lib/server/clinic';
+import {
+	pushSettingsForUser,
+	saveNotificationPreferences,
+	sendTestPush
+} from '#lib/server/push';
 
 export function load({ locals }: { locals: App.Locals }) {
 	const preview = locals.user?.role === 'doctor';
@@ -69,7 +74,9 @@ export function load({ locals }: { locals: App.Locals }) {
 					latest
 				};
 			});
-		})
+		}),
+		pushSettings:
+			locals.user && !preview ? pushSettingsForUser(locals.user.id) : Promise.resolve(null)
 	};
 }
 
@@ -108,5 +115,50 @@ export const actions = {
 		}
 		await shredPatient(patient.id);
 		redirect(303, `/patient/profile?notice=${encodeURIComponent('Medical record deleted')}`);
+	},
+	notifications: async ({ locals, request }) => {
+		if (!locals.user || locals.user.role !== 'patient') redirect(303, '/login');
+		const data = await request.formData();
+		const pushEnabled = data.get('push_enabled') === 'yes';
+		const patch = pushEnabled
+			? {
+					push_enabled: true,
+					tasks_assigned: data.get('tasks_assigned') === 'yes',
+					appointment_approved: data.get('appointment_approved') === 'yes',
+					appointment_cancelled: data.get('appointment_cancelled') === 'yes',
+					chart_access_requested: data.get('chart_access_requested') === 'yes',
+					consultation_finalized: data.get('consultation_finalized') === 'yes',
+					invoice_issued: data.get('invoice_issued') === 'yes'
+				}
+			: { push_enabled: false };
+		const saved = await saveNotificationPreferences(locals.user.id, patch);
+		if ('error' in saved) return fail(400, { notifications: true, message: saved.error });
+		redirect(303, `/patient/profile?notice=${encodeURIComponent('Notification preferences saved')}`);
+	},
+	testPush: async ({ locals }) => {
+		if (!locals.user || locals.user.role !== 'patient') redirect(303, '/login');
+		const result = await sendTestPush(locals.user.id, 'patient');
+		if (result.skipped) {
+			return fail(400, {
+				notifications: true,
+				message: 'VAPID keys are not configured on this server yet.'
+			});
+		}
+		if (result.total === 0) {
+			return fail(400, {
+				notifications: true,
+				message: 'Enable notifications on this device before sending a test.'
+			});
+		}
+		if (result.sent === 0) {
+			return fail(400, {
+				notifications: true,
+				message: 'Could not deliver the test notification. Try disabling and re-enabling this device.'
+			});
+		}
+		return {
+			testPush: true,
+			testMessage: `Test notification sent to ${result.sent} ${result.sent === 1 ? 'device' : 'devices'}.`
+		};
 	}
 };

@@ -4,6 +4,7 @@ import { readMonitoringPlanForm } from '#lib/monitoring';
 import { sealPatientFile } from '#lib/server/chart-crypto';
 import {
 	actingPatient,
+	cancelOwnAppointment,
 	createSelfMonitoringPlan,
 	deleteMonitoringEntry,
 	deleteSelfMonitoringPlan,
@@ -76,6 +77,15 @@ export const actions = {
 		const result = await rescheduleOwnAppointment(patient.id, Number(data.get('id')), String(data.get('starts_at') ?? ''));
 		if ('error' in result) return fail(400, { message: result.error });
 		redirect(303, '/patient/tasks?notice=Appointment rescheduled');
+	},
+	cancel: async ({ request, locals }) => {
+		if (!locals.user) return fail(401, { message: 'Sign in required.' });
+		const patient = await actingPatient(locals.user);
+		if (!patient || locals.user.role !== 'patient') return fail(401, { message: 'Sign in required.' });
+		const data = await request.formData();
+		const result = await cancelOwnAppointment(patient.id, Number(data.get('id')), String(data.get('note') ?? ''));
+		if ('error' in result) return fail(400, { message: result.error });
+		redirect(303, '/patient/tasks?notice=Appointment cancelled');
 	},
 	createMonitoring: async ({ request, locals }) => {
 		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in as the patient to add a monitoring plan.' });
