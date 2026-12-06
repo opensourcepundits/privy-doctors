@@ -1,11 +1,12 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { ageLabel } from '#lib/format';
 import {
-	addTrustee,
+	addTrusteeByCode,
+	addTrusteeByQr,
 	addedRecords,
 	circleLists,
-	lookupTrusteeCandidate,
-	pidPrefixes,
+	lookupTrusteeByCode,
+	lookupTrusteeByQr,
 	removeAddedReport,
 	removeAddedScan,
 	removeTrustee,
@@ -18,42 +19,65 @@ const powers = new Set(['view_chart', 'accept_access', 'add_records']);
 export async function load({ locals, parent }) {
 	const { preview } = await parent();
 	if (!locals.user || preview) {
-		return { preview, trustees: [], sharedWithMe: [], added: { reports: [], scans: [] }, prefixes: ['PID-'] };
+		return { preview, trustees: [], sharedWithMe: [], added: { reports: [], scans: [] } };
 	}
 	const patient = await patientForUser(locals.user.id);
 	if (!patient) redirect(303, '/login');
-	const [lists, added, prefixes] = await Promise.all([
+	const [lists, added] = await Promise.all([
 		circleLists(patient.id),
-		addedRecords(patient.id),
-		pidPrefixes()
+		addedRecords(patient.id)
 	]);
-	return { preview, ...lists, added, prefixes };
+	return { preview, ...lists, added };
 }
 
 export const actions = {
-	lookup: async ({ request, locals }) => {
+	lookupScan: async ({ request, locals }) => {
 		const patient = await signedIn(locals);
 		if (!patient) redirect(303, '/login');
 		const data = await request.formData();
-		const prefix = String(data.get('prefix') ?? 'PID-');
-		const code = String(data.get('code') ?? '');
-		const result = await lookupTrusteeCandidate(patient.id, prefix, code);
-		if ('error' in result) return fail(400, { message: result.error, prefix, code });
+		const payload = String(data.get('payload') ?? '').trim();
+		const result = await lookupTrusteeByQr(patient.id, payload);
+		if ('error' in result) return fail(400, { message: result.error });
 		return {
 			candidate: {
 				pid: result.candidate.pid,
 				name: result.candidate.name,
-				age: ageLabel(result.candidate.dob, 'years')
+				age: ageLabel(result.candidate.dob, 'years'),
+				method: 'qr' as const,
+				token: payload
+			}
+		};
+	},
+	lookupCode: async ({ request, locals }) => {
+		const patient = await signedIn(locals);
+		if (!patient) redirect(303, '/login');
+		const data = await request.formData();
+		const code = String(data.get('code') ?? '');
+		const result = await lookupTrusteeByCode(patient.id, code);
+		if ('error' in result) return fail(400, { message: result.error, code });
+		return {
+			candidate: {
+				pid: result.candidate.pid,
+				name: result.candidate.name,
+				age: ageLabel(result.candidate.dob, 'years'),
+				method: 'code' as const,
+				token: result.code
 			},
-			prefix,
-			code
+			code: result.code
 		};
 	},
 	add: async ({ request, locals }) => {
 		const patient = await signedIn(locals);
 		if (!patient) redirect(303, '/login');
 		const data = await request.formData();
-		const result = await addTrustee(patient.id, String(data.get('query') ?? ''));
+		const method = String(data.get('method') ?? '');
+		const token = String(data.get('token') ?? '');
+		const result =
+			method === 'qr'
+				? await addTrusteeByQr(patient.id, token)
+				: method === 'code'
+					? await addTrusteeByCode(patient.id, token)
+					: { error: 'Scan their QR code or enter a one-time access code from their profile.' as const };
 		if ('error' in result) return fail(400, { message: result.error });
 		redirect(303, '/patient/circle?notice=Added%20to%20your%20circle');
 	},

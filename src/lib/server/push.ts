@@ -397,16 +397,3 @@ export async function sendPushNotification(
 		return { sent: 0, failed: 0, total: 0, skipped: true, errors: [message] };
 	}
 }
-
-export async function sendTestPush(userId: number, role: 'doctor' | 'patient') {
-	return sendPushNotification(userId, {
-		title: 'careOS notifications active',
-		body:
-			role === 'doctor'
-				? 'Push alerts for appointments and patient updates are working on this device.'
-				: 'Push alerts for tasks and appointments are working on this device.',
-		url: role === 'doctor' ? '/doctor/profile' : '/patient/profile',
-		tag: `careos-test-${Date.now()}`,
-		force: true
-	});
-}

@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { onMount } from 'svelte';
 	import Badge from '#lib/components/Badge.svelte';
+	import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import {
 		DOCTOR_NOTIFICATION_OPTIONS,
@@ -16,12 +17,12 @@
 		scheme,
 		settings,
 		formMessage = '',
-		testMessage = ''
+		open = $bindable(false)
 	}: {
 		scheme: 'doctor' | 'patient';
 		settings: PushSettingsState;
 		formMessage?: string;
-		testMessage?: string;
+		open?: boolean;
 	} = $props();
 
 	const options = $derived(
@@ -37,7 +38,10 @@
 	let deviceNotice = $state('');
 	let deviceCountOverride = $state<number | null>(null);
 	let savingPrefs = $state(false);
-	let sendingTest = $state(false);
+
+	$effect(() => {
+		if (formMessage) open = true;
+	});
 
 	let pushEnabled = $derived(settings.preferences.push_enabled);
 	let tasksAssigned = $derived(settings.preferences.tasks_assigned);
@@ -287,78 +291,68 @@
 	}
 </script>
 
-<article class={['card', scheme === 'patient' ? 'span-2' : 'lg:col-span-2']} aria-labelledby="notification-settings-heading">
-	<div class="flex flex-wrap items-start justify-between gap-3">
-		<div class="min-w-0 flex-1">
-			<p class="kicker">Notifications</p>
-			<h2 id="notification-settings-heading" class="display mt-0.5 text-base font-semibold text-ink">
-				Push notification settings
-			</h2>
-			<p class="mt-1 text-xs leading-relaxed text-muted">
-				{#if scheme === 'doctor'}
-					Receive browser and mobile alerts for appointments, chart access approvals, patient self-reports, and colleague invites.
-				{:else}
-					Receive browser and mobile alerts for tasks, appointments, chart access requests, finalized consultations, and invoices.
-				{/if}
-			</p>
-		</div>
-		<div class="flex flex-wrap items-center gap-2">
-			{#if !settings.configured}
-				<Badge tone="muted">VAPID not configured</Badge>
-			{:else if deviceSubscribed && pushEnabled}
-				<Badge tone="success">Active on this device</Badge>
-			{:else if deviceCount > 0 && pushEnabled}
-				<Badge tone="brand">{deviceCount} {deviceCount === 1 ? 'device' : 'devices'} subscribed</Badge>
-			{:else}
-				<Badge tone="muted">Off on this device</Badge>
-			{/if}
-		</div>
-	</div>
+<CollapsibleCard
+	as="article"
+	class={scheme === 'patient' ? 'span-2' : 'lg:col-span-2'}
+	headingId="notification-settings-heading"
+	kicker="Notifications"
+	title="Push notification settings"
+	subtitle={scheme === 'doctor'
+		? 'Receive browser and mobile alerts for appointments, chart access approvals, patient self-reports, and colleague invites.'
+		: 'Receive browser and mobile alerts for tasks, appointments, chart access requests, finalized consultations, and invoices.'}
+	bind:open
+>
+	{#snippet badge()}
+		{#if !settings.configured}
+			<Badge tone="muted">VAPID not configured</Badge>
+		{:else if deviceSubscribed && pushEnabled}
+			<Badge tone="success">Active on this device</Badge>
+		{:else if deviceCount > 0 && pushEnabled}
+			<Badge tone="brand">{deviceCount} {deviceCount === 1 ? 'device' : 'devices'} subscribed</Badge>
+		{:else}
+			<Badge tone="muted">Off on this device</Badge>
+		{/if}
+	{/snippet}
 
 	{#if !settings.configured}
-		<p class="mt-3 rounded-lg border border-line bg-surface-subtle px-3 py-2 text-xs text-muted">
+		<p class="mb-3 rounded-lg border border-line bg-surface-subtle px-3 py-2 text-xs text-muted">
 			Web Push is not configured on this deployment yet. Add <code class="font-mono text-ink">VAPID_PUBLIC_KEY</code>, <code class="font-mono text-ink">VAPID_PRIVATE_KEY</code>, and <code class="font-mono text-ink">VAPID_SUBJECT</code> in Vercel environment variables to enable device push alerts. You can still configure your preferences below.
 		</p>
 	{:else if !settings.tablesReady}
-		<p class="mt-3 rounded-lg border border-warning-border bg-warning-soft px-3 py-2 text-xs text-warning-fg" role="alert">
+		<p class="mb-3 rounded-lg border border-warning-border bg-warning-soft px-3 py-2 text-xs text-warning-fg" role="alert">
 			Notification database tables have not been created yet. Run the SQL migration before subscribing devices or saving preferences.
 		</p>
 	{:else if needsIosInstall}
-		<p class="mt-3 rounded-lg border border-line bg-surface-subtle px-3 py-2 text-xs text-ink-secondary">
+		<p class="mb-3 rounded-lg border border-line bg-surface-subtle px-3 py-2 text-xs text-ink-secondary">
 			On iPhone and iPad, install careOS to your Home Screen first so Safari can deliver push notifications.
 		</p>
 	{:else if checkedBrowser && !supported}
-		<p class="mt-3 rounded-lg border border-line bg-surface-subtle px-3 py-2 text-xs text-muted">
+		<p class="mb-3 rounded-lg border border-line bg-surface-subtle px-3 py-2 text-xs text-muted">
 			This browser does not support Web Push notifications. In-app bell notifications remain active.
 		</p>
 	{:else if checkedBrowser && permission === 'denied'}
-		<p class="mt-3 rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-xs text-danger-fg" role="alert">
+		<p class="mb-3 rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-xs text-danger-fg" role="alert">
 			Notifications are blocked in your browser settings for this site. Re-enable permission in site settings to receive push alerts here.
 		</p>
 	{/if}
 
 	{#if deviceError}
-		<p class="mt-3 rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-xs text-danger-fg" role="alert">
+		<p class="mb-3 rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-xs text-danger-fg" role="alert">
 			{deviceError}
 		</p>
 	{/if}
 	{#if deviceNotice}
-		<p class="mt-3 rounded-lg border border-success-border bg-success-soft px-3 py-2 text-xs text-success-fg" role="status">
+		<p class="mb-3 rounded-lg border border-success-border bg-success-soft px-3 py-2 text-xs text-success-fg" role="status">
 			{deviceNotice}
 		</p>
 	{/if}
-	{#if testMessage}
-		<p class="mt-3 rounded-lg border border-line bg-surface-subtle px-3 py-2 text-xs text-ink-secondary" role="status">
-			{testMessage}
-		</p>
-	{/if}
 	{#if formMessage}
-		<p class="mt-3 rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-xs text-danger-fg" role="alert">
+		<p class="mb-3 rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-xs text-danger-fg" role="alert">
 			{formMessage}
 		</p>
 	{/if}
 
-	<div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface-subtle px-3.5 py-3">
+	<div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface-subtle px-3.5 py-3">
 		<div class="min-w-0 flex-1">
 			<p class="text-sm font-semibold text-ink">This device</p>
 			<p class="mt-0.5 text-xs text-muted">
@@ -392,25 +386,6 @@
 					<Icon name="notifications_active" class="text-[16px]" />
 					{deviceBusy ? 'Enabling…' : 'Enable on this device'}
 				</button>
-			{/if}
-
-			{#if settings.configured && (deviceSubscribed || deviceCount > 0)}
-				<form
-					method="POST"
-					action="?/testPush"
-					use:enhance={() => {
-						sendingTest = true;
-						return async ({ update }) => {
-							sendingTest = false;
-							await update({ reset: false });
-						};
-					}}
-				>
-					<button class="btn-sm-line" type="submit" disabled={sendingTest}>
-						<Icon name="send" class="text-[16px]" />
-						{sendingTest ? 'Sending…' : 'Send test'}
-					</button>
-				</form>
 			{/if}
 		</div>
 	</div>
@@ -473,4 +448,4 @@
 			</button>
 		</div>
 	</form>
-</article>
+</CollapsibleCard>

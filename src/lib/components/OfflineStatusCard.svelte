@@ -1,8 +1,16 @@
 <script lang="ts">
+	import Badge from '#lib/components/Badge.svelte';
+	import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { pwa } from '#lib/pwa.svelte';
 
-	let { scheme }: { scheme: 'doctor' | 'patient' } = $props();
+	let {
+		scheme,
+		open = $bindable(false)
+	}: {
+		scheme: 'doctor' | 'patient';
+		open?: boolean;
+	} = $props();
 
 	function formatSyncTime(iso: string) {
 		try {
@@ -27,38 +35,48 @@
 	);
 </script>
 
-<article class={['card', scheme === 'patient' ? 'span-2' : 'lg:col-span-2']}>
-	<div class="flex flex-wrap items-start justify-between gap-3">
-		<div class="min-w-0 flex-1">
-			<p class="kicker">Offline access</p>
-			<p class="mt-1 text-sm font-semibold text-ink">
+<CollapsibleCard
+	as="article"
+	class={scheme === 'patient' ? 'span-2' : 'lg:col-span-2'}
+	kicker="Offline access"
+	title={scheme === 'patient'
+		? 'Your medical record on this device'
+		: 'Upcoming clinic schedule & patient charts'}
+	bind:open
+>
+	{#snippet badge()}
+		{#if !pwa.online}
+			<Badge tone="warning">Offline</Badge>
+		{:else if pwa.syncing}
+			<Badge tone="brand">Syncing…</Badge>
+		{:else if meta}
+			<Badge tone="success">Saved</Badge>
+		{:else}
+			<Badge tone="muted">Not saved</Badge>
+		{/if}
+	{/snippet}
+
+	<div class="flex flex-wrap items-center justify-between gap-3">
+		<p class="min-w-0 flex-1 text-xs leading-relaxed text-muted">
+			{#if !pwa.online}
+				Currently offline. Showing your saved snapshot from this device.
+			{:else if pwa.syncing}
+				Downloading your offline copy to this device…
+			{:else if meta}
+				{#if meta.summary.role === 'doctor'}
+					Saved {meta.summary.todayCount} today, {meta.summary.upcomingCount} upcoming, and {meta.summary.patientChartsCount} patient {meta.summary.patientChartsCount === 1 ? 'chart' : 'charts'}{#if syncedLabel} · Last synced {syncedLabel}{/if}.
+				{:else}
+					Saved {meta.routeCount} pages{#if meta.fileCount} and {meta.fileCount} {meta.fileCount === 1 ? 'file' : 'files'}{/if}{#if syncedLabel} · Last synced {syncedLabel}{/if}.
+				{/if}
+				Cleared automatically when you sign out.
+			{:else}
 				{#if scheme === 'patient'}
-					Your medical record on this device
+					Download a copy of your visits, prescriptions, labs, imaging, tasks, and profile to this device whenever you want offline access.
 				{:else}
-					Upcoming clinic schedule &amp; patient charts
+					Download today&apos;s visits, upcoming appointments, incoming referrals, and upcoming patient charts to this device whenever you want offline access.
 				{/if}
-			</p>
-			<p class="mt-1 text-xs leading-relaxed text-muted">
-				{#if !pwa.online}
-					Currently offline. Showing your saved snapshot from this device.
-				{:else if pwa.syncing}
-					Downloading your offline copy to this device…
-				{:else if meta}
-					{#if meta.summary.role === 'doctor'}
-						Saved {meta.summary.todayCount} today, {meta.summary.upcomingCount} upcoming, and {meta.summary.patientChartsCount} patient {meta.summary.patientChartsCount === 1 ? 'chart' : 'charts'}{#if syncedLabel} · Last synced {syncedLabel}{/if}.
-					{:else}
-						Saved {meta.routeCount} pages{#if meta.fileCount} and {meta.fileCount} {meta.fileCount === 1 ? 'file' : 'files'}{/if}{#if syncedLabel} · Last synced {syncedLabel}{/if}.
-					{/if}
-					Cleared automatically when you sign out.
-				{:else}
-					{#if scheme === 'patient'}
-						Download a copy of your visits, prescriptions, labs, imaging, tasks, and profile to this device whenever you want offline access.
-					{:else}
-						Download today&apos;s visits, upcoming appointments, incoming referrals, and upcoming patient charts to this device whenever you want offline access.
-					{/if}
-				{/if}
-			</p>
-		</div>
+			{/if}
+		</p>
 		<div class="flex flex-wrap items-center gap-2">
 			<button
 				class="btn-sm-line"
@@ -87,4 +105,4 @@
 			{/if}
 		</div>
 	</div>
-</article>
+</CollapsibleCard>

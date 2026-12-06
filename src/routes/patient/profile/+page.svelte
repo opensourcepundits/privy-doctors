@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { ageLabel, formatDate, formatTime, initials, liveProcedureYear } from '#lib/format';
 	import { describeMonitoringPlan, formatEntrySummary } from '#lib/monitoring';
 	import Badge from '#lib/components/Badge.svelte';
+	import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import NotificationSettingsCard from '#lib/components/NotificationSettingsCard.svelte';
 	import OfflineStatusCard from '#lib/components/OfflineStatusCard.svelte';
@@ -30,6 +32,21 @@
 	let reportId = $state('');
 	let censored = $state(false);
 	const shredReady = $derived(understood && typed.trim().toLowerCase() === 'confirm');
+
+	const clinicalFields = new Set(['conditions', 'allergies', 'surgeries']);
+	const insuranceFields = new Set(['insurance_name', 'insurance_group', 'insurance_member']);
+
+	let checkInOpen = $derived(page.url.searchParams.get('notice') === 'Access code created');
+	let notificationsOpen = $derived(
+		page.url.searchParams.get('notice') === 'Notification preferences saved' ||
+			Boolean(form && 'notifications' in form && form.notifications)
+	);
+	let identityOpen = $derived(
+		Boolean(form?.field && !clinicalFields.has(form.field) && !insuranceFields.has(form.field))
+	);
+	let clinicalOpen = $derived(Boolean(form?.field && clinicalFields.has(form.field)));
+	let insuranceOpen = $derived(Boolean(form?.field && insuranceFields.has(form.field)));
+	let shredSectionOpen = $derived(Boolean(form && 'shred' in form && form.shred));
 
 	const recordLinks = [
 		{ href: '/patient/prescriptions', icon: 'medication', label: 'Prescriptions', detail: 'Active scripts & pharmacy refills' },
@@ -299,22 +316,30 @@
 	</div>
 </header>
 
-<section class="cards-2 px-4 py-4 text-sm lg:px-0">
-	{#if !pass}
-		<article class="card span-2">
-			<h2 class="display text-base font-semibold text-ink">Clinic check-in &amp; record access</h2>
-			<p class="mt-1 text-muted">
-				Show this code at reception or to a clinician. Scanning it adds them to My physicians and opens your full history. You are notified when that happens.
+<section class="cards-2 items-start px-4 py-4 text-sm lg:px-0">
+	<CollapsibleCard
+		as="article"
+		class="span-2"
+		title="Clinic check-in & record access"
+		subtitle="QR code and one-time code for clinicians or My circle."
+		bind:open={checkInOpen}
+	>
+		{#snippet badge()}
+			{#if pass?.code && !censored}
+				<Badge tone="brand">Code active</Badge>
+			{/if}
+		{/snippet}
+
+		{#if !pass}
+			<p class="text-muted">
+				Show this code at reception, to a clinician, or to someone adding you to My circle. Scanning it for clinic care adds them to My physicians and opens your full history.
 			</p>
 			<div class="mt-4"><Skeleton count={1} /></div>
-		</article>
-	{:else}
-		<article class="card span-2">
+		{:else}
 			<div class="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
 				<div class="min-w-0 flex-1">
-					<h2 class="display text-base font-semibold text-ink">Clinic check-in &amp; record access</h2>
-					<p class="mt-1 max-w-xl text-muted">
-						Show this code at reception or to a clinician. Scanning it adds them to My physicians and opens your full history. You are notified when that happens.
+					<p class="max-w-xl text-muted">
+						Show this code at reception, to a clinician, or to someone adding you to My circle. Scanning it for clinic care adds them to My physicians and opens your full history. You are notified when that happens.
 					</p>
 
 					{#if !data.preview}
@@ -330,7 +355,7 @@
 								</p>
 							{:else}
 								<p class="text-sm text-muted">
-									If a camera is not available, generate a one-time code the clinician can type. It expires in 24 hours.
+									If a camera is not available, generate a one-time code to type instead. It expires in 24 hours.
 								</p>
 							{/if}
 
@@ -375,13 +400,52 @@
 					{/if}
 				</div>
 			</div>
-		</article>
+		{/if}
+	</CollapsibleCard>
+
+	{#if !data.preview}
+		{#await data.pushSettings}
+			<CollapsibleCard
+				as="article"
+				class="span-2"
+				kicker="Notifications"
+				title="Push notification settings"
+				bind:open={notificationsOpen}
+			>
+				<Skeleton count={2} />
+			</CollapsibleCard>
+		{:then pushSettings}
+			{#if pushSettings}
+				<NotificationSettingsCard
+					scheme="patient"
+					settings={pushSettings}
+					formMessage={form && 'notifications' in form && form.notifications && 'message' in form && typeof form.message === 'string' ? form.message : ''}
+					bind:open={notificationsOpen}
+				/>
+			{/if}
+		{:catch}
+			<CollapsibleCard
+				as="article"
+				class="span-2"
+				kicker="Notifications"
+				title="Push notification settings"
+				bind:open={notificationsOpen}
+			>
+				<div class="flex flex-wrap items-center justify-between gap-3">
+					<p class="text-sm text-muted">Notification settings could not be loaded.</p>
+					<button class="btn-sm-line" type="button" onclick={() => void invalidateAll()}>Try again</button>
+				</div>
+			</CollapsibleCard>
+		{/await}
 	{/if}
 
-	<nav class="card p-0" aria-labelledby="dir-records-heading">
-		<h2 id="dir-records-heading" class="display border-b border-line px-4 py-3 text-base font-semibold text-ink">
-			Records &amp; care
-		</h2>
+	<CollapsibleCard
+		as="nav"
+		headingId="dir-records-heading"
+		title="Records & care"
+		subtitle="Prescriptions, billing, certificates, and vaccinations"
+		flush
+	>
 		<ul class="divide-y divide-line">
 			{#each recordLinks as item (item.href)}
 				<li>
@@ -401,12 +465,15 @@
 				</li>
 			{/each}
 		</ul>
-	</nav>
+	</CollapsibleCard>
 
-	<nav class="card p-0" aria-labelledby="dir-privacy-heading">
-		<h2 id="dir-privacy-heading" class="display border-b border-line px-4 py-3 text-base font-semibold text-ink">
-			Privacy &amp; sharing
-		</h2>
+	<CollapsibleCard
+		as="nav"
+		headingId="dir-privacy-heading"
+		title="Privacy & sharing"
+		subtitle="Physicians, My circle, and walkthroughs"
+		flush
+	>
 		<ul class="divide-y divide-line">
 			{#each privacyLinks as item (item.href)}
 				<li>
@@ -426,21 +493,28 @@
 				</li>
 			{/each}
 		</ul>
-	</nav>
+	</CollapsibleCard>
 
 	{#if !censored}
 		{#await data.graphs}
-			<article class="card span-2">
-				<h2 class="display text-base font-semibold text-ink">My tracking</h2>
-				<div class="mt-3"><Skeleton count={2} /></div>
-			</article>
+			<CollapsibleCard as="article" class="span-2" title="My tracking" subtitle="All of your tracking plans and logged data.">
+				<Skeleton count={2} />
+			</CollapsibleCard>
 		{:then graphs}
-			<section class="card span-2" aria-labelledby="profile-graphs-heading">
-				<div class="flex flex-wrap items-center justify-between gap-2">
-					<div>
-						<h2 id="profile-graphs-heading" class="display text-base font-semibold text-ink">My tracking</h2>
-						<p class="text-xs text-muted">All of your tracking plans and logged data.</p>
-					</div>
+			<CollapsibleCard
+				as="section"
+				class="span-2"
+				headingId="profile-graphs-heading"
+				title="My tracking"
+				subtitle="All of your tracking plans and logged data."
+			>
+				{#snippet badge()}
+					<Badge tone={graphs.length ? 'brand' : 'muted'}>
+						{graphs.length} {graphs.length === 1 ? 'plan' : 'plans'}
+					</Badge>
+				{/snippet}
+
+				<div class="flex flex-wrap items-center justify-end gap-2">
 					<a class="btn-sm" href="/patient/monitoring">
 						<Icon name="stacked_line_chart" class="text-[16px]" />
 						Open my tracking
@@ -485,19 +559,25 @@
 						No graphs yet. <a class="font-semibold text-brand hover:underline" href="/patient/tasks?new=monitoring">Start a monitoring plan</a> to begin tracking.
 					</p>
 				{/if}
-			</section>
+			</CollapsibleCard>
 		{:catch}
-			<article class="card span-2 flex flex-wrap items-center justify-between gap-3">
-				<p class="text-sm text-muted">Tracking plans could not be loaded.</p>
-				<button class="btn-sm-line" type="button" onclick={() => void invalidateAll()}>Try again</button>
-			</article>
+			<CollapsibleCard as="article" class="span-2" title="My tracking">
+				<div class="flex flex-wrap items-center justify-between gap-3">
+					<p class="text-sm text-muted">Tracking plans could not be loaded.</p>
+					<button class="btn-sm-line" type="button" onclick={() => void invalidateAll()}>Try again</button>
+				</div>
+			</CollapsibleCard>
 		{/await}
 
 		{#await data.consultations then consultations}
 			{#if consultations.length}
-				<article class="card span-2">
-					<h2 class="display text-base font-semibold text-ink">Consultation summary report</h2>
-					<div class="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-end">
+				<CollapsibleCard
+					as="article"
+					class="span-2"
+					title="Consultation summary report"
+					subtitle="Download a formatted summary for any past consultation."
+				>
+					<div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-end">
 						<label class="block text-sm font-semibold text-ink" for="report-consult">
 							Consultation
 							<Select
@@ -520,13 +600,18 @@
 							Generate report
 						</a>
 					</div>
-				</article>
+				</CollapsibleCard>
 			{/if}
 		{/await}
 	{/if}
 
-	<article class="card space-y-3">
-		<h2 class="display text-base font-semibold text-ink">Identity</h2>
+	<CollapsibleCard
+		as="article"
+		title="Identity"
+		subtitle="Name, contact, blood type, and ID details"
+		bodyClass="space-y-3"
+		bind:open={identityOpen}
+	>
 		{@render editor('first_name', 'First name', 'text')}
 		{@render editor('last_name', 'Last name', 'text')}
 		{@render editor('other_names', 'Other names', 'text')}
@@ -537,39 +622,52 @@
 		{@render editor('passport', 'Passport', 'text')}
 		{@render editor('phone', 'Phone', 'tel')}
 		{@render editor('email', 'Email', 'email')}
-	</article>
+	</CollapsibleCard>
 
-	<article class="card space-y-3">
-		<h2 class="display text-base font-semibold text-ink">Clinical profile</h2>
+	<CollapsibleCard
+		as="article"
+		title="Clinical profile"
+		subtitle="Conditions, allergies, and procedures"
+		bodyClass="space-y-3"
+		bind:open={clinicalOpen}
+	>
 		{@render editor('conditions', 'Conditions', 'lines')}
 		{@render editor('allergies', 'Allergies', 'lines')}
 		{@render editor('surgeries', 'Procedures', 'lines')}
-	</article>
+	</CollapsibleCard>
 
-	<article class="card space-y-3">
-		<h2 class="display text-base font-semibold text-ink">Insurance</h2>
+	<CollapsibleCard
+		as="article"
+		title="Insurance"
+		subtitle="Plan, group, and member details"
+		bodyClass="space-y-3"
+		bind:open={insuranceOpen}
+	>
 		{@render editor('insurance_name', 'Plan', 'text')}
 		{@render editor('insurance_group', 'Group', 'text')}
 		{@render editor('insurance_member', 'Member', 'text')}
-	</article>
+	</CollapsibleCard>
 
 	{#if !pass}
-		<article class="card span-2">
-			<h2 class="display text-base font-semibold text-ink">Care team</h2>
-			<div class="mt-3"><Skeleton count={1} /></div>
-		</article>
+		<CollapsibleCard as="article" class="span-2" title="Care team">
+			<Skeleton count={1} />
+		</CollapsibleCard>
 	{:else if pass.clinician}
-		<article class="card span-2">
-			<h2 class="display text-base font-semibold text-ink">Care team</h2>
+		<CollapsibleCard
+			as="article"
+			class="span-2"
+			title="Care team"
+			subtitle={censored ? 'Hidden on this screen' : `${pass.clinician.name}, ${pass.clinician.credentials}`}
+		>
 			{#if censored}
-				<p class="mt-2 text-ink">••••••</p>
+				<p class="text-ink">••••••</p>
 			{:else}
-				<p class="mt-2 font-semibold text-ink">{pass.clinician.name}, {pass.clinician.credentials}</p>
+				<p class="font-semibold text-ink">{pass.clinician.name}, {pass.clinician.credentials}</p>
 				<p class="text-ink-secondary">{pass.clinician.specialty} · {pass.clinician.practice}</p>
 				<p class="text-muted">{pass.clinician.location}</p>
 				{#if pass.clinician.phone}<p class="mt-1 text-ink-secondary">Clinic line {pass.clinician.phone}</p>{/if}
 			{/if}
-		</article>
+		</CollapsibleCard>
 	{/if}
 
 	<div class="span-2">
@@ -577,46 +675,29 @@
 	</div>
 
 	{#if !data.preview}
-		{#await data.pushSettings}
-			<article class="card span-2">
-				<p class="kicker">Notifications</p>
-				<h2 class="display mt-0.5 text-base font-semibold text-ink">Push notification settings</h2>
-				<div class="mt-3"><Skeleton count={2} /></div>
-			</article>
-		{:then pushSettings}
-			{#if pushSettings}
-				<NotificationSettingsCard
-					scheme="patient"
-					settings={pushSettings}
-					formMessage={form && 'notifications' in form && form.notifications && 'message' in form && typeof form.message === 'string' ? form.message : ''}
-					testMessage={form && 'testPush' in form && form.testPush && 'testMessage' in form && typeof form.testMessage === 'string' ? form.testMessage : ''}
-				/>
-			{/if}
-		{:catch}
-			<article class="card span-2 flex flex-wrap items-center justify-between gap-3">
-				<p class="text-sm text-muted">Notification settings could not be loaded.</p>
-				<button class="btn-sm-line" type="button" onclick={() => void invalidateAll()}>Try again</button>
-			</article>
-		{/await}
-
 		<OfflineStatusCard scheme="patient" />
 	{/if}
 
 	{#if patient.shredded}
-		<article class="card span-2">
-			<h2 class="display text-base font-semibold text-ink">Medical record</h2>
-			<p class="mt-2 text-ink-secondary">
+		<CollapsibleCard as="article" class="span-2" title="Medical record">
+			<p class="text-ink-secondary">
 				This medical record was deleted. Clinical notes, results, and files can no longer be opened. The account, appointments, and invoices remain.
 			</p>
-		</article>
+		</CollapsibleCard>
 	{:else if !data.preview}
-		<article class="card span-2 border-danger-border">
-			<h2 class="display text-base font-semibold text-ink">Delete medical record</h2>
-			<p class="mt-2 text-muted">
+		<CollapsibleCard
+			as="article"
+			class="span-2"
+			tone="danger"
+			title="Delete medical record"
+			subtitle="Permanently lock your chart so no one can read it again."
+			bind:open={shredSectionOpen}
+		>
+			<p class="text-muted">
 				Permanently lock your chart so no one, including you, can read it again. Appointments, invoices, and this login remain.
 			</p>
 			<button class="btn-danger mt-4" type="button" onclick={openShred}>Delete medical record</button>
-		</article>
+		</CollapsibleCard>
 
 		<dialog
 			class="dialog-panel p-0"
