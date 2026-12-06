@@ -271,8 +271,17 @@ export function appointmentStatus(status: string): { label: string; tone: 'brand
 	}
 }
 
+export const DEFAULT_CURRENCY = 'MUR';
+export const CURRENCY_SYMBOL = 'RS';
+
 export function money(value: string | number) {
-	return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value));
+	const amount = Number(value);
+	const safe = Number.isFinite(amount) ? amount : 0;
+	const formatted = new Intl.NumberFormat('en-MU', {
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2
+	}).format(Math.abs(safe));
+	return safe < 0 ? `-${CURRENCY_SYMBOL} ${formatted}` : `${CURRENCY_SYMBOL} ${formatted}`;
 }
 
 export function initials(first: string, last: string) {

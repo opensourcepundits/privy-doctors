@@ -6,6 +6,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import OfflineBanner from '#lib/components/OfflineBanner.svelte';
 	import PwaInstallBanner from '#lib/components/PwaInstallBanner.svelte';
+	import { pwa } from '#lib/pwa.svelte';
 
 	let {
 		path,
@@ -40,9 +41,13 @@
 		children: Snippet;
 	} = $props();
 
-	const isNavigating = $derived(Boolean(navigating.to));
-	const activePath = $derived(navigating.to?.url.pathname ?? path);
-	const activeQuery = $derived(navigating.to?.url.search ?? query);
+	const isNavigating = $derived(
+		Boolean(navigating.to?.route.id) &&
+			navigating.type !== 'leave' &&
+			!pwa.silentRefreshing
+	);
+	const activePath = $derived((isNavigating ? navigating.to?.url.pathname : null) ?? path);
+	const activeQuery = $derived((isNavigating ? navigating.to?.url.search : null) ?? query);
 
 	function itemMatches(href: string) {
 		const [target, search] = href.split('?');

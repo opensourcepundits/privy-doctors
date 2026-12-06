@@ -1117,7 +1117,7 @@
 								/>
 							</label>
 							<label class="block text-sm font-semibold text-ink" for="bill-amt-{index}">
-								<span class={index === 0 ? '' : 'sr-only'}>Amount {index + 1} <span class="text-danger-fg" aria-hidden="true">*</span></span>
+								<span class={index === 0 ? '' : 'sr-only'}>Amount (RS) {index + 1} <span class="text-danger-fg" aria-hidden="true">*</span></span>
 								<input
 									class="field mt-1"
 									id="bill-amt-{index}"
@@ -1153,7 +1153,7 @@
 				</div>
 			{:else}
 				<label class="block text-sm font-semibold text-ink" for="bill-total">
-					Total <span class="text-danger-fg" aria-hidden="true">*</span>
+					Total (RS) <span class="text-danger-fg" aria-hidden="true">*</span>
 					<input class="field mt-1" id="bill-total" form="finalize" name="bill_total" type="number" inputmode="decimal" min="0" max="1000000" step="0.01" required bind:value={billTotal} placeholder="0.00" />
 				</label>
 			{/if}

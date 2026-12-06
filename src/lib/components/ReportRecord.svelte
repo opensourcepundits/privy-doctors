@@ -119,7 +119,7 @@
 						<img class="max-h-80 w-full object-contain" src="/files/reports/{file.id}" alt={file.file_name} loading="lazy" decoding="async" />
 					</a>
 				{/if}
-				<a class="btn-sm" href="/files/reports/{file.id}?download">{file.file_name}</a>
+				<a class="btn-sm" href="/files/reports/{file.id}?download" download data-sveltekit-preload-data="off">{file.file_name}</a>
 			{/each}
 		</article>
 	{/if}

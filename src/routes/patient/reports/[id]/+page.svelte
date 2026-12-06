@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { afterNavigate } from '$app/navigation';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import EyesOnly from '#lib/components/EyesOnly.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -25,6 +26,10 @@
 	function confirmRemove() {
 		removeForm?.requestSubmit();
 	}
+
+	afterNavigate(() => {
+		editOverride = null;
+	});
 </script>
 
 {#if !data.preview}
