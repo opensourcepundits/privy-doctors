@@ -26,7 +26,9 @@
 	} = $props();
 
 	function close() {
+		if (!open) return;
 		open = false;
+		onOpenChange?.(false);
 	}
 </script>
 
@@ -38,6 +40,21 @@
 	</BitsPopover.Trigger>
 
 	<BitsPopover.Portal>
+		<BitsPopover.Overlay>
+			{#snippet child({ props })}
+				<button
+					{...props}
+					type="button"
+					tabindex="-1"
+					aria-label="Close popover"
+					class="fixed inset-0 z-[55] cursor-default border-0 bg-transparent p-0"
+					onclick={(event) => {
+						event.stopPropagation();
+						close();
+					}}
+				></button>
+			{/snippet}
+		</BitsPopover.Overlay>
 		<BitsPopover.Content
 			{side}
 			{align}

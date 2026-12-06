@@ -316,7 +316,7 @@
 	</div>
 </header>
 
-<section class="cards-2 items-start px-4 py-4 text-sm lg:px-0">
+<section class="cards-2 px-4 py-4 text-sm lg:items-start lg:px-0">
 	<CollapsibleCard
 		as="article"
 		class="span-2"
