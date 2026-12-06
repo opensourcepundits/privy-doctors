@@ -4,13 +4,11 @@
 	import { tick } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import DatePicker from '#lib/components/ui/DatePicker.svelte';
-	import { formatDate, isoDate, liveDay } from '#lib/format';
-	import { addDays } from '#lib/schedule';
+	import { isoDate, liveDay } from '#lib/format';
 	import {
 		buildMedicineSchedule,
 		cloneFormula,
 		describeMonitoringPlan,
-		DURATION_PRESETS,
 		isMedicinePlan,
 		MEDICINE_FREQUENCY_OPTIONS,
 		MEDICINE_MEAL_OPTIONS,
@@ -23,7 +21,6 @@
 		type MonitoringFormula,
 		type MonitoringMedicineMeta,
 		type MonitoringMetric,
-		type MonitoringMetricKind,
 		type MonitoringPlanRecord,
 		type MonitoringPreset
 	} from '#lib/monitoring';
@@ -50,6 +47,19 @@
 
 	const uid = $props.id();
 
+	function freshFormulaFromPreset(preset: MonitoringPreset): MonitoringFormula {
+		const next = cloneFormula(preset.formula);
+		next.slots = [];
+		if (preset.id === 'medicine') {
+			next.medicine = {
+				...(next.medicine ?? {}),
+				frequency: '',
+				schedule: ''
+			};
+		}
+		return next;
+	}
+
 	function makeInitialState() {
 		const localToday = browser ? liveDay() : today;
 		if (initialPlan) {
@@ -62,7 +72,7 @@
 				instructions: initialPlan.instructions ?? '',
 				startsOn: start,
 				endsOn: end,
-				durationDays: end ? -1 : null,
+				endMode: (end ? 'date' : 'ongoing') as 'ongoing' | 'date',
 				formula: cloneFormula(initialPlan.formula)
 			};
 		}
@@ -73,9 +83,9 @@
 			title: first.defaultTitle,
 			instructions: '',
 			startsOn: localToday,
-			endsOn: first.defaultDays ? addDays(localToday, first.defaultDays - 1) : '',
-			durationDays: first.defaultDays,
-			formula: cloneFormula(first.formula)
+			endsOn: '',
+			endMode: 'ongoing' as 'ongoing' | 'date',
+			formula: freshFormulaFromPreset(first)
 		};
 	}
 
@@ -89,13 +99,11 @@
 	let instructions = $state(initial.instructions);
 	let startsOn = $state(initial.startsOn);
 	let endsOn = $state(initial.endsOn);
-	let durationDays = $state<number | null>(initial.durationDays);
+	let endMode = $state<'ongoing' | 'date'>(initial.endMode);
 	let formula = $state<MonitoringFormula>(initial.formula);
 	let customSlotName = $state('');
 
-	let showScheduleEditor = $state(initial.presetId === 'custom');
 	let showMetricEditor = $state(initial.presetId === 'custom');
-	let showDatePickers = $state(initial.editing && Boolean(initial.endsOn));
 	let instructionsOverride = $state<boolean | null>(null);
 	let showMedicineAdvanced = $state(false);
 
@@ -119,14 +127,20 @@
 	const activeSlotLabels = $derived(new Set(formula.slots.map((slot) => slot.label.toLowerCase())));
 
 	const serializedFormula = $derived(JSON.stringify(formula));
-	const formulaSummary = $derived(describeMonitoringPlan(formula, startsOn || activeToday, endsOn || null));
+	const effectiveEndDate = $derived(endMode === 'date' ? endsOn || null : null);
+	const formulaSummary = $derived(describeMonitoringPlan(formula, startsOn || activeToday, effectiveEndDate));
 
 	function presetSubtitle(preset: MonitoringPreset): string {
-		if (preset.id === 'medicine') return 'Dose, daily times & food timing';
-		if (preset.id === 'custom') return 'Choose your own times & measurements';
-		const slotNames = preset.formula.slots.map((slot) => slot.label).join(', ');
-		const days = preset.defaultDays ? `${preset.defaultDays} days` : 'Ongoing';
-		return `${slotNames} · ${days}`;
+		if (preset.id === 'medicine') return 'Dose, frequency & food timing';
+		if (preset.id === 'custom') return 'Set your own measurement and schedule';
+		return preset.formula.metrics
+			.map((metric) => {
+				if (metric.kind === 'bp') return `${metric.label} (mmHg)`;
+				if (metric.kind === 'number' && metric.unit) return `${metric.label} (${metric.unit})`;
+				if (metric.kind === 'scale') return `${metric.label} (${metric.min ?? 0}–${metric.max ?? 10})`;
+				return metric.label;
+			})
+			.join(' · ');
 	}
 
 	async function selectPreset(id: string, advance = true) {
@@ -137,12 +151,8 @@
 			title = preset.defaultTitle;
 			titleEdited = false;
 		}
-		formula = cloneFormula(preset.formula);
-		durationDays = preset.defaultDays;
-		endsOn = preset.defaultDays ? addDays(startsOn || activeToday, preset.defaultDays - 1) : '';
-		showScheduleEditor = preset.id === 'custom';
+		formula = freshFormulaFromPreset(preset);
 		showMetricEditor = preset.id === 'custom';
-		showDatePickers = false;
 		showMedicineAdvanced = false;
 		localError = '';
 		if (advance) {
@@ -182,6 +192,7 @@
 			slots: nextSlots,
 			medicine: nextMed
 		};
+		localError = '';
 	}
 
 	function toggleMedicineMeal(label: string) {
@@ -189,18 +200,18 @@
 		patchMedicine({ mealTiming: current === label ? '' : label }, true);
 	}
 
-	function pickDuration(days: number | null) {
-		durationDays = days;
-		const base = startsOn || activeToday;
-		endsOn = days ? addDays(base, days - 1) : '';
+	function setEndMode(next: 'ongoing' | 'date') {
+		endMode = next;
+		if (next === 'ongoing') {
+			endsOn = '';
+		}
+		localError = '';
 	}
 
 	function handleStartDateChange(nextStart: string) {
 		startsOn = nextStart;
 		if (!nextStart) return;
-		if (durationDays != null && durationDays > 0) {
-			endsOn = addDays(nextStart, durationDays - 1);
-		} else if (endsOn && endsOn < nextStart) {
+		if (endsOn && endsOn < nextStart) {
 			endsOn = nextStart;
 		}
 	}
@@ -264,55 +275,6 @@
 		};
 	}
 
-	function addMetric(kind: MonitoringMetricKind) {
-		if (formula.metrics.length >= 6) return;
-		const index = formula.metrics.length + 1;
-		let next: MonitoringMetric;
-		if (kind === 'bp') {
-			next = {
-				key: `bp_${index}`,
-				label: 'Blood pressure',
-				kind: 'bp',
-				unit: 'mmHg',
-				targetSysMin: 90,
-				targetSysMax: 125,
-				targetDiaMin: 60,
-				targetDiaMax: 80
-			};
-		} else if (kind === 'scale') {
-			next = {
-				key: `scale_${index}`,
-				label: 'Symptom rating',
-				kind: 'scale',
-				min: 0,
-				max: 10,
-				lowLabel: 'None',
-				highLabel: 'Severe',
-				targetMax: 3
-			};
-		} else if (kind === 'boolean') {
-			next = {
-				key: `check_${index}`,
-				label: 'Completed step',
-				kind: 'boolean',
-				yesLabel: 'Done',
-				noLabel: 'Skipped'
-			};
-		} else {
-			next = {
-				key: `metric_${index}`,
-				label: 'Measurement',
-				kind: 'number',
-				unit: '',
-				step: 1,
-				targetMin: null,
-				targetMax: null
-			};
-		}
-		formula = { ...formula, metrics: [...formula.metrics, next] };
-		showMetricEditor = true;
-	}
-
 	function updateMetric(index: number, patch: Partial<MonitoringMetric>) {
 		formula = {
 			...formula,
@@ -326,13 +288,6 @@
 			...formula,
 			metrics: formula.metrics.filter((_, i) => i !== index)
 		};
-	}
-
-	function parseOptionalNum(value: string) {
-		const trimmed = value.trim();
-		if (!trimmed) return null;
-		const num = Number(trimmed);
-		return Number.isFinite(num) ? num : null;
 	}
 
 	async function focusError() {
@@ -350,9 +305,15 @@
 			return;
 		}
 		if (formula.cadence === 'daily' && formula.slots.length === 0) {
-			localError = 'Choose at least one check-in time, or switch frequency to As needed.';
-			if (medicineMode) showMedicineAdvanced = true;
-			else showScheduleEditor = true;
+			localError = medicineMode
+				? 'Choose how often you take this medicine, or add a dose time.'
+				: 'Choose at least one check-in time, or switch frequency to As needed.';
+			cancel();
+			void focusError();
+			return;
+		}
+		if (endMode === 'date' && !endsOn) {
+			localError = 'Choose an end date, or select Ongoing (until stopped).';
 			cancel();
 			void focusError();
 			return;
@@ -392,9 +353,8 @@
 	{#if initialPlan}
 		<input type="hidden" name="plan_id" value={initialPlan.id} />
 	{/if}
-	{#if !showDatePickers}
-		<input type="hidden" name="starts_on" value={startsOn} />
-		<input type="hidden" name="ends_on" value={endsOn} />
+	{#if endMode === 'ongoing'}
+		<input type="hidden" name="ends_on" value="" />
 	{/if}
 	{#if !showInstructions && instructions}
 		<input type="hidden" name="instructions" value={instructions} />
@@ -405,7 +365,7 @@
 			<div class="flex items-center justify-between gap-2 text-xs font-semibold">
 				<span class="text-brand">Step {step} of 2</span>
 				<span class="text-muted">
-					{step === 1 ? 'Choose what to track' : 'Confirm schedule & duration'}
+					{step === 1 ? 'Choose what to track' : 'Set schedule & dates'}
 				</span>
 			</div>
 			<div class="grid grid-cols-2 gap-1.5" aria-hidden="true">
@@ -440,8 +400,8 @@
 			</legend>
 			<p class="text-sm text-muted">
 				{role === 'doctor'
-					? 'Select a clinical preset to pre-fill schedule and targets, or pick Custom.'
-					: 'Select one option below. We will pre-fill a sensible schedule you can adjust on the next step.'}
+					? 'Select a clinical preset or choose Custom to set up your own.'
+					: 'Select one option below. You will choose your check-in times and dates on the next step.'}
 			</p>
 
 			<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -534,7 +494,7 @@
 			/>
 		</div>
 
-		<!-- Mode-specific schedule (no duplication in Medicine mode) -->
+		<!-- Mode-specific schedule -->
 		{#if medicineMode}
 			<div class="space-y-4 border-t border-line pt-4">
 				<div>
@@ -552,7 +512,9 @@
 				</div>
 
 				<fieldset class="space-y-2">
-					<legend class="text-sm font-semibold text-ink">How often</legend>
+					<legend class="text-sm font-semibold text-ink">
+						How often <span class="font-normal text-danger-fg" aria-hidden="true">*</span>
+					</legend>
 					<div class="flex flex-wrap gap-2">
 						{#each MEDICINE_FREQUENCY_OPTIONS as option (option.label)}
 							{@const active = formula.medicine?.frequency === option.label}
@@ -679,156 +641,137 @@
 				</div>
 			</div>
 		{:else}
-			<!-- Non-medicine schedule & measurements with calm progressive disclosure -->
-			<div class="space-y-3 border-t border-line pt-4">
-				<div class="flex flex-wrap items-start justify-between gap-2">
-					<div class="min-w-0">
-						<h3 class="text-sm font-semibold text-ink">Check-in schedule</h3>
-						<p class="mt-0.5 text-xs text-muted">
-							{#if formula.cadence === 'daily'}
-								Daily{#if formula.slots.length} · {formula.slots.map((s) => s.label).join(', ')}{:else} · No times selected{/if}
-							{:else if formula.cadence === 'weekly'}
-								{formula.targetPerWeek ?? 3}× per week{#if formula.slots.length} · {formula.slots.map((s) => s.label).join(', ')}{/if}
-							{:else}
-								As needed{#if formula.slots.length} · {formula.slots.map((s) => s.label).join(', ')}{/if}
-							{/if}
-						</p>
+			<!-- Non-medicine check-in schedule (no auto-selected times) -->
+			<div class="space-y-4 border-t border-line pt-4">
+				<fieldset class="space-y-2">
+					<legend class="text-sm font-semibold text-ink">How often</legend>
+					<div class="flex flex-wrap gap-2">
+						{#each [['daily', 'Daily check-ins'], ['weekly', 'Weekly target'], ['as_needed', 'As needed']] as [value, label] (value)}
+							{@const active = formula.cadence === value}
+							<button
+								type="button"
+								aria-pressed={active}
+								onclick={() => setCadence(value as MonitoringCadence)}
+								class={[
+									'inline-flex min-h-10 items-center rounded-md border px-3 py-2 text-sm font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+									active
+										? 'border-brand bg-brand text-surface'
+										: 'border-field-border bg-surface text-ink hover:border-brand hover:bg-brand-wash'
+								]}
+							>
+								{label}
+							</button>
+						{/each}
 					</div>
-					<button
-						type="button"
-						class="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-semibold text-brand hover:bg-brand-wash pointer-coarse:min-h-11"
-						aria-expanded={showScheduleEditor}
-						aria-controls="{uid}-schedule-editor"
-						onclick={() => (showScheduleEditor = !showScheduleEditor)}
-					>
-						<Icon name={showScheduleEditor ? 'expand_less' : 'edit'} class="text-[16px]" />
-						{showScheduleEditor ? 'Done' : 'Customize'}
-					</button>
-				</div>
+				</fieldset>
 
-				{#if showScheduleEditor}
-					<div id="{uid}-schedule-editor" class="space-y-3.5 rounded-lg border border-line bg-surface-subtle p-3.5">
-						<fieldset class="space-y-2">
-							<legend class="text-xs font-semibold text-ink">How often</legend>
-							<div class="flex flex-wrap gap-2">
-								{#each [['daily', 'Daily check-ins'], ['weekly', 'Weekly target'], ['as_needed', 'As needed']] as [value, label] (value)}
-									{@const active = formula.cadence === value}
-									<button
-										type="button"
-										aria-pressed={active}
-										onclick={() => setCadence(value as MonitoringCadence)}
-										class={[
-											'inline-flex min-h-9 items-center rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
-											active
-												? 'border-brand bg-brand text-surface'
-												: 'border-field-border bg-surface text-ink hover:border-brand'
-										]}
-									>
-										{label}
-									</button>
-								{/each}
-							</div>
-						</fieldset>
-
-						{#if formula.cadence === 'weekly'}
-							<div class="flex flex-wrap items-center gap-2">
-								<label class="text-xs font-semibold text-ink" for="{uid}-target-week">
-									Target check-ins per week
-								</label>
-								<input
-									id="{uid}-target-week"
-									class="field w-24"
-									type="number"
-									min="1"
-									max="7"
-									value={formula.targetPerWeek ?? 3}
-									oninput={(event) => {
-										const n = Math.max(1, Math.min(7, Number(event.currentTarget.value) || 1));
-										formula = { ...formula, targetPerWeek: n };
-									}}
-								/>
-							</div>
-						{/if}
-
-						<div class="space-y-2.5">
-							<p class="text-xs font-semibold text-ink">
-								Check-in times <span class="font-normal text-muted">({formula.slots.length} of 6 selected)</span>
-							</p>
-							{#if formula.slots.length}
-								<div class="flex flex-wrap gap-2">
-									{#each formula.slots as slot (slot.id)}
-										<span class="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line-strong bg-surface py-1 pr-1.5 pl-3 text-xs font-semibold text-ink">
-											<span class="h-2.5 w-2.5 shrink-0 rounded-full" style:background={slot.color} aria-hidden="true"></span>
-											<span>{slot.label}</span>
-											<button
-												class="grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-danger-soft hover:text-danger-fg pointer-coarse:h-9 pointer-coarse:w-9"
-												type="button"
-												aria-label="Remove {slot.label}"
-												onclick={() => removeSlot(slot.id)}
-											>
-												<Icon name="close" class="text-[15px]" />
-											</button>
-										</span>
-									{/each}
-								</div>
-							{:else if formula.cadence === 'daily'}
-								<p class="text-xs font-medium text-danger-fg">
-									Select at least one check-in time below, or switch frequency to As needed.
-								</p>
-							{/if}
-
-							<fieldset class="space-y-1.5">
-								<legend class="sr-only">Suggested check-in times</legend>
-								<div class="flex flex-wrap gap-1.5">
-									{#each SUGGESTED_SLOTS as suggestion (suggestion.id)}
-										{@const active = isSuggestedSlotActive(suggestion)}
-										<button
-											type="button"
-											aria-pressed={active}
-											onclick={() => toggleSuggestedSlot(suggestion)}
-											class={[
-												'inline-flex min-h-9 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
-												active
-													? 'border-brand bg-brand-soft text-brand-strong'
-													: 'border-line-strong bg-surface text-ink-secondary hover:border-brand'
-											]}
-										>
-											<Icon name={active ? 'check' : 'add'} class="text-[14px]" />
-											<span>{suggestion.label}</span>
-										</button>
-									{/each}
-								</div>
-							</fieldset>
-
-							<div class="flex flex-col gap-2 pt-1 sm:flex-row">
-								<label class="sr-only" for="{uid}-custom-slot">Add a custom check-in time</label>
-								<input
-									id="{uid}-custom-slot"
-									class="field flex-1"
-									maxlength="40"
-									bind:value={customSlotName}
-									placeholder="Add custom time, e.g. Before medication"
-									onkeydown={(event) => {
-										if (event.key === 'Enter') {
-											event.preventDefault();
-											addCustomSlot();
-										}
-									}}
-								/>
-								<button
-									class="btn-sm-line shrink-0"
-									type="button"
-									onclick={addCustomSlot}
-									disabled={!customSlotName.trim() || formula.slots.length >= 6}
-								>
-									Add time
-								</button>
-							</div>
-						</div>
+				{#if formula.cadence === 'weekly'}
+					<div class="flex flex-wrap items-center gap-2">
+						<label class="text-sm font-semibold text-ink" for="{uid}-target-week">
+							Target check-ins per week
+						</label>
+						<input
+							id="{uid}-target-week"
+							class="field w-24"
+							type="number"
+							min="1"
+							max="7"
+							value={formula.targetPerWeek ?? 3}
+							oninput={(event) => {
+								const n = Math.max(1, Math.min(7, Number(event.currentTarget.value) || 1));
+								formula = { ...formula, targetPerWeek: n };
+							}}
+						/>
 					</div>
 				{/if}
 
-				<!-- Measurements & targets disclosure (open by default only for Custom preset) -->
+				<div class="space-y-2.5">
+					<div>
+						<p class="text-sm font-semibold text-ink">
+							Check-in times
+							{#if formula.cadence === 'daily'}
+								<span class="font-normal text-danger-fg" aria-hidden="true">*</span>
+							{/if}
+							<span class="font-normal text-muted">({formula.slots.length} selected)</span>
+						</p>
+						<p class="mt-0.5 text-xs text-muted">
+							{#if formula.cadence === 'daily'}
+								Choose the times or situations you want to log each day (up to 6).
+							{:else}
+								Optionally choose specific times or situations for your check-ins.
+							{/if}
+						</p>
+					</div>
+
+					{#if formula.slots.length}
+						<div class="flex flex-wrap gap-2">
+							{#each formula.slots as slot (slot.id)}
+								<span class="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line-strong bg-surface py-1 pr-1.5 pl-3 text-xs font-semibold text-ink">
+									<span class="h-2.5 w-2.5 shrink-0 rounded-full" style:background={slot.color} aria-hidden="true"></span>
+									<span>{slot.label}</span>
+									<button
+										class="grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-danger-soft hover:text-danger-fg pointer-coarse:h-9 pointer-coarse:w-9"
+										type="button"
+										aria-label="Remove {slot.label}"
+										onclick={() => removeSlot(slot.id)}
+									>
+										<Icon name="close" class="text-[15px]" />
+									</button>
+								</span>
+							{/each}
+						</div>
+					{/if}
+
+					<fieldset class="space-y-1.5">
+						<legend class="sr-only">Suggested check-in times</legend>
+						<div class="flex flex-wrap gap-1.5">
+							{#each SUGGESTED_SLOTS as suggestion (suggestion.id)}
+								{@const active = isSuggestedSlotActive(suggestion)}
+								<button
+									type="button"
+									aria-pressed={active}
+									onclick={() => toggleSuggestedSlot(suggestion)}
+									class={[
+										'inline-flex min-h-9 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+										active
+											? 'border-brand bg-brand-soft text-brand-strong'
+											: 'border-line-strong bg-surface text-ink-secondary hover:border-brand'
+									]}
+								>
+									<Icon name={active ? 'check' : 'add'} class="text-[15px]" />
+									<span>{suggestion.label}</span>
+								</button>
+							{/each}
+						</div>
+					</fieldset>
+
+					<div class="flex flex-col gap-2 pt-1 sm:flex-row">
+						<label class="sr-only" for="{uid}-custom-slot">Add a custom check-in time</label>
+						<input
+							id="{uid}-custom-slot"
+							class="field flex-1"
+							maxlength="40"
+							bind:value={customSlotName}
+							placeholder="Add custom time, e.g. Before medication"
+							onkeydown={(event) => {
+								if (event.key === 'Enter') {
+									event.preventDefault();
+									addCustomSlot();
+								}
+							}}
+						/>
+						<button
+							class="btn-sm-line shrink-0"
+							type="button"
+							onclick={addCustomSlot}
+							disabled={!customSlotName.trim() || formula.slots.length >= 6}
+						>
+							Add time
+						</button>
+					</div>
+				</div>
+
+				<!-- Measurements (labels/units only; no clinical target thresholds or add-metric buttons) -->
 				<div class="border-t border-line pt-3">
 					<div class="flex flex-wrap items-start justify-between gap-2">
 						<div class="min-w-0">
@@ -908,79 +851,7 @@
 													oninput={(event) => updateMetric(index, { unit: event.currentTarget.value })}
 												/>
 											</label>
-											<label class="block text-xs font-semibold text-ink">
-												Target low <span class="font-normal text-muted">optional</span>
-												<input
-													class="field mt-1"
-													type="number"
-													step="any"
-													value={metric.targetMin ?? ''}
-													oninput={(event) => updateMetric(index, { targetMin: parseOptionalNum(event.currentTarget.value) })}
-												/>
-											</label>
-											<label class="block text-xs font-semibold text-ink">
-												Target high <span class="font-normal text-muted">optional</span>
-												<input
-													class="field mt-1"
-													type="number"
-													step="any"
-													value={metric.targetMax ?? ''}
-													oninput={(event) => updateMetric(index, { targetMax: parseOptionalNum(event.currentTarget.value) })}
-												/>
-											</label>
-										{:else if metric.kind === 'bp'}
-											<div class="grid grid-cols-2 gap-2">
-												<label class="block text-xs font-semibold text-ink">
-													Sys target min
-													<input
-														class="field mt-1"
-														type="number"
-														value={metric.targetSysMin ?? ''}
-														oninput={(event) => updateMetric(index, { targetSysMin: parseOptionalNum(event.currentTarget.value) })}
-													/>
-												</label>
-												<label class="block text-xs font-semibold text-ink">
-													Sys target max
-													<input
-														class="field mt-1"
-														type="number"
-														value={metric.targetSysMax ?? ''}
-														oninput={(event) => updateMetric(index, { targetSysMax: parseOptionalNum(event.currentTarget.value) })}
-													/>
-												</label>
-											</div>
-											<div class="grid grid-cols-2 gap-2 sm:col-span-2">
-												<label class="block text-xs font-semibold text-ink">
-													Dia target min
-													<input
-														class="field mt-1"
-														type="number"
-														value={metric.targetDiaMin ?? ''}
-														oninput={(event) => updateMetric(index, { targetDiaMin: parseOptionalNum(event.currentTarget.value) })}
-													/>
-												</label>
-												<label class="block text-xs font-semibold text-ink">
-													Dia target max
-													<input
-														class="field mt-1"
-														type="number"
-														value={metric.targetDiaMax ?? ''}
-														oninput={(event) => updateMetric(index, { targetDiaMax: parseOptionalNum(event.currentTarget.value) })}
-													/>
-												</label>
-											</div>
 										{:else if metric.kind === 'scale'}
-											<label class="block text-xs font-semibold text-ink">
-												Target at or below
-												<input
-													class="field mt-1"
-													type="number"
-													min="0"
-													max="10"
-													value={metric.targetMax ?? ''}
-													oninput={(event) => updateMetric(index, { targetMax: parseOptionalNum(event.currentTarget.value) })}
-												/>
-											</label>
 											<label class="block text-xs font-semibold text-ink">
 												Low label
 												<input
@@ -1022,90 +893,86 @@
 									</div>
 								</div>
 							{/each}
-
-							{#if formula.metrics.length < 6}
-								<div class="flex flex-wrap gap-2 pt-1">
-									<button class="btn-sm-line" type="button" onclick={() => addMetric('number')}>+ Numeric</button>
-									<button class="btn-sm-line" type="button" onclick={() => addMetric('bp')}>+ Blood pressure</button>
-									<button class="btn-sm-line" type="button" onclick={() => addMetric('scale')}>+ 0–10 Scale</button>
-									<button class="btn-sm-line" type="button" onclick={() => addMetric('boolean')}>+ Yes / No</button>
-								</div>
-							{/if}
 						</div>
 					{/if}
 				</div>
 			</div>
 		{/if}
 
-		<!-- Duration & optional date pickers -->
+		<!-- Dates: Start date + Ongoing (until stopped) vs Set an end date -->
 		<div class="space-y-3 border-t border-line pt-4">
-			<fieldset class="space-y-2">
-				<legend class="text-sm font-semibold text-ink">How long</legend>
+			<div>
+				<h3 class="text-sm font-semibold text-ink">Dates</h3>
 				{#if medicineMode}
-					<p class="text-xs text-muted">This medicine will appear on your home screen while active.</p>
+					<p class="mt-0.5 text-xs text-muted">This medicine will appear on your home screen while active.</p>
 				{/if}
-				<div class="flex flex-wrap gap-2">
-					{#each DURATION_PRESETS as option (option.label)}
-						{@const active = durationDays === option.days}
-						<button
-							type="button"
-							aria-pressed={active}
-							onclick={() => pickDuration(option.days)}
-							class={[
-								'inline-flex min-h-10 items-center rounded-md border px-3 py-2 text-sm font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
-								active
-									? 'border-brand bg-brand-soft text-brand-strong'
-									: 'border-field-border bg-surface text-ink hover:border-brand hover:bg-brand-wash'
-							]}
-						>
-							{option.label}
-						</button>
-					{/each}
+			</div>
+
+			<div class="min-w-0 sm:max-w-xs">
+				<label class="block text-xs font-semibold text-ink" for="{uid}-starts-on">
+					Start date <span class="font-normal text-danger-fg" aria-hidden="true">*</span>
+				</label>
+				<DatePicker
+					id="{uid}-starts-on"
+					class="mt-1"
+					name="starts_on"
+					required
+					value={startsOn}
+					onchange={(next) => handleStartDateChange(next)}
+				/>
+			</div>
+
+			<fieldset class="space-y-2">
+				<legend class="text-xs font-semibold text-ink">When should tracking end?</legend>
+				<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+					<button
+						type="button"
+						aria-pressed={endMode === 'ongoing'}
+						onclick={() => setEndMode('ongoing')}
+						class={[
+							'flex min-h-12 flex-col items-start justify-center rounded-lg border px-3.5 py-2 text-left transition-colors motion-reduce:transition-none pointer-coarse:min-h-14',
+							endMode === 'ongoing'
+								? 'border-brand bg-brand-soft text-brand-strong'
+								: 'border-field-border bg-surface text-ink hover:border-brand hover:bg-brand-wash'
+						]}
+					>
+						<span class="text-sm font-semibold">Ongoing (until stopped)</span>
+						<span class={['text-xs', endMode === 'ongoing' ? 'text-brand-strong' : 'text-muted']}>
+							Active until you pause or finish it
+						</span>
+					</button>
+					<button
+						type="button"
+						aria-pressed={endMode === 'date'}
+						onclick={() => setEndMode('date')}
+						class={[
+							'flex min-h-12 flex-col items-start justify-center rounded-lg border px-3.5 py-2 text-left transition-colors motion-reduce:transition-none pointer-coarse:min-h-14',
+							endMode === 'date'
+								? 'border-brand bg-brand-soft text-brand-strong'
+								: 'border-field-border bg-surface text-ink hover:border-brand hover:bg-brand-wash'
+						]}
+					>
+						<span class="text-sm font-semibold">Set an end date</span>
+						<span class={['text-xs', endMode === 'date' ? 'text-brand-strong' : 'text-muted']}>
+							Choose the last day to track
+						</span>
+					</button>
 				</div>
 			</fieldset>
 
-			<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-				<span class="nums">
-					Starts {formatDate(startsOn || activeToday)}{endsOn ? ` · Ends ${formatDate(endsOn)}` : ' · Ongoing'}
-				</span>
-				<button
-					type="button"
-					class="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-semibold text-brand hover:bg-brand-wash pointer-coarse:min-h-11"
-					aria-expanded={showDatePickers}
-					aria-controls="{uid}-date-pickers"
-					onclick={() => (showDatePickers = !showDatePickers)}
-				>
-					<Icon name="calendar_month" class="text-[16px]" />
-					{showDatePickers ? 'Hide dates' : 'Change dates'}
-				</button>
-			</div>
-
-			{#if showDatePickers}
-				<div id="{uid}-date-pickers" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-					<div class="min-w-0">
-						<label class="block text-xs font-semibold text-ink" for="{uid}-starts-on">Start date</label>
-						<DatePicker
-							id="{uid}-starts-on"
-							class="mt-1"
-							name="starts_on"
-							required
-							value={startsOn}
-							onchange={(next) => handleStartDateChange(next)}
-						/>
-					</div>
-					<div class="min-w-0">
-						<label class="block text-xs font-semibold text-ink" for="{uid}-ends-on">
-							End date <span class="font-normal text-muted">optional</span>
-						</label>
-						<DatePicker
-							id="{uid}-ends-on"
-							class="mt-1"
-							name="ends_on"
-							min={startsOn}
-							bind:value={endsOn}
-							onchange={() => (durationDays = -1)}
-						/>
-					</div>
+			{#if endMode === 'date'}
+				<div class="min-w-0 sm:max-w-xs">
+					<label class="block text-xs font-semibold text-ink" for="{uid}-ends-on">
+						End date <span class="font-normal text-danger-fg" aria-hidden="true">*</span>
+					</label>
+					<DatePicker
+						id="{uid}-ends-on"
+						class="mt-1"
+						name="ends_on"
+						required
+						min={startsOn}
+						bind:value={endsOn}
+					/>
 				</div>
 			{/if}
 		</div>
