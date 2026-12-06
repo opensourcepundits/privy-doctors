@@ -104,14 +104,15 @@ export const actions = {
 			});
 		}
 		if (result.sent === 0) {
+			const reason = result.errors[0] ? ` (${result.errors[0]})` : '';
 			return fail(400, {
 				notifications: true,
-				message: 'Could not deliver the test notification. Try disabling and re-enabling this device.'
+				message: `Could not deliver the test notification${reason}. Try disabling and re-enabling this device.`
 			});
 		}
 		return {
 			testPush: true,
-			testMessage: `Test notification sent to ${result.sent} ${result.sent === 1 ? 'device' : 'devices'}.`
+			testMessage: `Test notification delivered to ${result.sent} ${result.sent === 1 ? 'device' : 'devices'}. If no banner appears, check browser and OS notification permissions.`
 		};
 	}
 };

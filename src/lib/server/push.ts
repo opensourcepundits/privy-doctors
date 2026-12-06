@@ -11,19 +11,28 @@ import { client } from './db';
 const DEFAULT_VAPID_SUBJECT = 'mailto:notifications@careos.app';
 
 function readEnv(name: string, fallback: string | undefined) {
-	const value = process.env[name]?.trim() || fallback?.trim();
-	return value || '';
+	const raw = process.env[name]?.trim() || fallback?.trim() || '';
+	return raw.replace(/^["']|["']$/g, '').trim();
+}
+
+function cleanVapidKey(value: string) {
+	return value.replace(/\s+/g, '').replace(/=+$/g, '');
+}
+
+function normalizeSubject(raw: string) {
+	const trimmed = raw.trim();
+	if (!trimmed) return DEFAULT_VAPID_SUBJECT;
+	if (trimmed.startsWith('mailto:') || trimmed.startsWith('https://')) return trimmed;
+	if (trimmed.includes('@') && !trimmed.includes(' ')) return `mailto:${trimmed}`;
+	return DEFAULT_VAPID_SUBJECT;
 }
 
 function vapidConfig() {
-	const publicKey =
-		readEnv('VAPID_PUBLIC_KEY', VAPID_PUBLIC_KEY) || readEnv('PUBLIC_VAPID_PUBLIC_KEY', undefined);
-	const privateKey = readEnv('VAPID_PRIVATE_KEY', VAPID_PRIVATE_KEY);
-	const rawSubject = readEnv('VAPID_SUBJECT', VAPID_SUBJECT) || DEFAULT_VAPID_SUBJECT;
-	const subject =
-		rawSubject.startsWith('mailto:') || rawSubject.startsWith('https://')
-			? rawSubject
-			: DEFAULT_VAPID_SUBJECT;
+	const publicKey = cleanVapidKey(
+		readEnv('VAPID_PUBLIC_KEY', VAPID_PUBLIC_KEY) || readEnv('PUBLIC_VAPID_PUBLIC_KEY', undefined)
+	);
+	const privateKey = cleanVapidKey(readEnv('VAPID_PRIVATE_KEY', VAPID_PRIVATE_KEY));
+	const subject = normalizeSubject(readEnv('VAPID_SUBJECT', VAPID_SUBJECT));
 	if (!publicKey || !privateKey) return null;
 	return { publicKey, privateKey, subject };
 }
@@ -177,6 +186,20 @@ export async function pushDeviceCount(userId: number): Promise<{ count: number; 
 	}
 }
 
+export async function hasPushSubscription(userId: number, endpoint: string): Promise<boolean> {
+	const trimmed = endpoint.trim();
+	if (!trimmed) return false;
+	try {
+		const [row] = await client<{ id: number }[]>`
+			SELECT id FROM push_subscriptions WHERE user_id = ${userId} AND endpoint = ${trimmed} LIMIT 1
+		`;
+		return Boolean(row);
+	} catch (error) {
+		if (isMissingPushRelation(error)) return false;
+		throw error;
+	}
+}
+
 export async function pushSettingsForUser(userId: number): Promise<PushSettingsState> {
 	const cfg = vapidConfig();
 	const [preferences, devices] = await Promise.all([
@@ -276,17 +299,17 @@ type PushPayload = {
 export async function sendPushNotification(
 	userId: number | null,
 	payload: PushPayload
-): Promise<{ sent: number; failed: number; total: number; skipped: boolean }> {
-	if (!userId) return { sent: 0, failed: 0, total: 0, skipped: true };
+): Promise<{ sent: number; failed: number; total: number; skipped: boolean; errors: string[] }> {
+	if (!userId) return { sent: 0, failed: 0, total: 0, skipped: true, errors: [] };
 	const cfg = vapidConfig();
-	if (!cfg) return { sent: 0, failed: 0, total: 0, skipped: true };
+	if (!cfg) return { sent: 0, failed: 0, total: 0, skipped: true, errors: ['VAPID keys are not configured.'] };
 
 	try {
 		if (!payload.force) {
 			const prefs = await notificationPreferencesFor(userId);
-			if (!prefs.push_enabled) return { sent: 0, failed: 0, total: 0, skipped: true };
+			if (!prefs.push_enabled) return { sent: 0, failed: 0, total: 0, skipped: true, errors: [] };
 			if (payload.category && !prefs[payload.category]) {
-				return { sent: 0, failed: 0, total: 0, skipped: true };
+				return { sent: 0, failed: 0, total: 0, skipped: true, errors: [] };
 			}
 		}
 
@@ -297,7 +320,7 @@ export async function sendPushNotification(
 			FROM push_subscriptions
 			WHERE user_id = ${userId}
 		`;
-		if (!subscriptions.length) return { sent: 0, failed: 0, total: 0, skipped: false };
+		if (!subscriptions.length) return { sent: 0, failed: 0, total: 0, skipped: false, errors: [] };
 
 		const body = JSON.stringify({
 			title: payload.title,
@@ -312,12 +335,14 @@ export async function sendPushNotification(
 				publicKey: cfg.publicKey,
 				privateKey: cfg.privateKey
 			},
-			TTL: 60 * 60 * 12
+			TTL: 60 * 60 * 12,
+			urgency: 'high' as const
 		};
 
 		let sent = 0;
 		let failed = 0;
 		const expiredIds: number[] = [];
+		const errors: string[] = [];
 
 		await Promise.all(
 			subscriptions.map(async (sub) => {
@@ -337,10 +362,19 @@ export async function sendPushNotification(
 						error && typeof error === 'object' && 'statusCode' in error
 							? Number((error as { statusCode?: unknown }).statusCode)
 							: 0;
+					const respBody =
+						error && typeof error === 'object' && 'body' in error && typeof (error as { body?: unknown }).body === 'string'
+							? (error as { body: string }).body.trim().slice(0, 140)
+							: '';
+					const message = error instanceof Error ? error.message : 'Push delivery error';
+					const detail = statusCode
+						? `HTTP ${statusCode}${respBody ? `: ${respBody}` : ''}`
+						: message;
+					errors.push(detail);
 					if (statusCode === 404 || statusCode === 410) {
 						expiredIds.push(sub.id);
 					} else {
-						console.error('Web Push delivery failed:', error);
+						console.error('Web Push delivery failed:', detail, error);
 					}
 				}
 			})
@@ -354,12 +388,13 @@ export async function sendPushNotification(
 			);
 		}
 
-		return { sent, failed, total: subscriptions.length, skipped: false };
+		return { sent, failed, total: subscriptions.length, skipped: false, errors };
 	} catch (error) {
 		if (!isMissingPushRelation(error)) {
 			console.error('Web Push dispatch error:', error);
 		}
-		return { sent: 0, failed: 0, total: 0, skipped: true };
+		const message = error instanceof Error ? error.message : 'Unexpected push error';
+		return { sent: 0, failed: 0, total: 0, skipped: true, errors: [message] };
 	}
 }
 
@@ -368,10 +403,10 @@ export async function sendTestPush(userId: number, role: 'doctor' | 'patient') {
 		title: 'careOS notifications active',
 		body:
 			role === 'doctor'
-				? 'Push alerts for appointments are working on this device.'
+				? 'Push alerts for appointments and patient updates are working on this device.'
 				: 'Push alerts for tasks and appointments are working on this device.',
 		url: role === 'doctor' ? '/doctor/profile' : '/patient/profile',
-		tag: 'careos-test',
+		tag: `careos-test-${Date.now()}`,
 		force: true
 	});
 }
