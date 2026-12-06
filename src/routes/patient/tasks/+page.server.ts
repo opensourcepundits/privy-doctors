@@ -23,7 +23,10 @@ import {
 } from '#lib/server/clinic';
 import { optionalImage, saveTaskPdf } from '#lib/server/uploads';
 
-export function load({ locals }: { locals: App.Locals }) {
+export function load({ locals, url }: { locals: App.Locals; url: URL }) {
+	if (url.searchParams.get('new') === 'monitoring') {
+		redirect(303, '/patient/tasks/new');
+	}
 	const patientPromise = locals.user ? actingPatient(locals.user) : Promise.resolve(null);
 	return {
 		today: liveDay(),

@@ -556,7 +556,7 @@
 					</ul>
 				{:else}
 					<p class="mt-3 text-sm text-muted">
-						No graphs yet. <a class="font-semibold text-brand hover:underline" href="/patient/tasks?new=monitoring">Start a monitoring plan</a> to begin tracking.
+						No graphs yet. <a class="font-semibold text-brand hover:underline" href="/patient/tasks/new">Start a tracking task</a> to begin tracking.
 					</p>
 				{/if}
 			</CollapsibleCard>
