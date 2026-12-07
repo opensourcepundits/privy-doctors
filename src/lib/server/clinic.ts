@@ -2605,18 +2605,313 @@ export async function allDoseLogsFor(patientId: number) {
 	return presentChart(patientId, rows);
 }
 
+export type InvoiceLineItem = {
+	id: number;
+	invoice_id: number;
+	description: string;
+	amount: string | number;
+};
+
+export type LinkedInvoiceInfo = {
+	consultation: {
+		encounterId: number;
+		consultationId: number | null;
+		code: string;
+		focus: string;
+		doctorName: string;
+		doctorRole: string;
+		practice: string;
+		location: string;
+		occurredOn: Date | string;
+		findings: string;
+		plan: string;
+		status: string;
+	} | null;
+	prescriptions: {
+		id: number;
+		code: string;
+		prescriber: string;
+		status: string;
+		orderedAt: Date | string;
+		items: string[];
+	}[];
+	certificates: {
+		id: number;
+		code: string;
+		reason: string;
+		restFrom: Date | string;
+		restUntil: Date | string;
+		issuedOn: Date | string;
+	}[];
+	imaging: {
+		id: number;
+		modality: string;
+		title: string;
+		facility: string;
+		performedOn: Date | string | null;
+		summary: string;
+	}[];
+	labs: {
+		id: number;
+		name: string;
+		facility: string;
+		orderingMd: string;
+		collectedOn: Date | string | null;
+		status: string;
+	}[];
+	orders: {
+		id: number;
+		kind: string;
+		title: string;
+		detail: string;
+	}[];
+};
+
+function consultIdFromInvoiceCode(code: string) {
+	const match = /^INV-\d+-\d+-(\d+)$/.exec(code.trim());
+	return match ? Number(match[1]) : null;
+}
+
 export async function invoicesFor(patientId: number) {
-	const rows = await client`SELECT * FROM invoices WHERE patient_id = ${patientId} ORDER BY issued_on DESC`;
-	const lines = await client`
-		SELECT l.* FROM invoice_lines l
-		JOIN invoices i ON i.id = l.invoice_id
-		WHERE i.patient_id = ${patientId}
-		ORDER BY l.id
-	`;
-	return rows.map((row) => ({
-		...row,
-		lines: lines.filter((line) => line.invoice_id === row.id)
-	}));
+	const [
+		rows,
+		lines,
+		rawEncounters,
+		rawConsultations,
+		rawPrescriptions,
+		rawRxItems,
+		rawCertificates,
+		rawImaging,
+		rawLabs,
+		rawConsultOrders
+	] = await Promise.all([
+		client<
+			{
+				id: number;
+				patient_id: number;
+				code: string;
+				title: string;
+				issued_on: Date | string;
+				due_on: Date | string | null;
+				status: string;
+				insurance_note: string | null;
+				patient_due: string | number;
+				paid_via: string | null;
+				paid_on: Date | string | null;
+			}[]
+		>`SELECT * FROM invoices WHERE patient_id = ${patientId} ORDER BY issued_on DESC, id DESC`,
+		client<InvoiceLineItem[]>`
+			SELECT l.id, l.invoice_id, l.description, l.amount
+			FROM invoice_lines l
+			JOIN invoices i ON i.id = l.invoice_id
+			WHERE i.patient_id = ${patientId}
+			ORDER BY l.id
+		`,
+		client<
+			{
+				id: number;
+				consultation_id: number | null;
+				occurred_on: Date | string;
+				doctor_name: string;
+				doctor_role: string;
+				practice: string | null;
+				location: string | null;
+				kind: string;
+				focus: string | null;
+				findings: string | null;
+				plan: string | null;
+				status: string;
+			}[]
+		>`SELECT id, consultation_id, occurred_on, doctor_name, doctor_role, practice, location, kind, focus, findings, plan, status FROM encounters WHERE patient_id = ${patientId} ORDER BY occurred_on DESC, id DESC`,
+		client<{ id: number; uid: string | null; code: string }[]>`
+			SELECT id, uid, code FROM consultations WHERE patient_id = ${patientId}
+		`,
+		client<
+			{
+				id: number;
+				code: string;
+				prescriber: string;
+				status: string;
+				ordered_at: Date | string;
+			}[]
+		>`SELECT id, code, prescriber, status, ordered_at FROM prescriptions WHERE patient_id = ${patientId} ORDER BY ordered_at DESC`,
+		client<{ prescription_id: number; name: string; strength: string | null }[]>`
+			SELECT i.prescription_id, i.name, i.strength
+			FROM prescription_items i
+			JOIN prescriptions p ON p.id = i.prescription_id
+			WHERE p.patient_id = ${patientId}
+			ORDER BY i.sort_order, i.id
+		`,
+		client<
+			{
+				id: number;
+				consultation_id: number;
+				code: string | null;
+				reason: string;
+				rest_from: Date | string;
+				rest_until: Date | string;
+				issued_on: Date | string;
+				status: string;
+			}[]
+		>`SELECT id, consultation_id, code, reason, rest_from, rest_until, issued_on, status FROM medical_certificates WHERE patient_id = ${patientId} AND status = 'issued' ORDER BY issued_on DESC`,
+		client<
+			{
+				id: number;
+				modality: string;
+				title: string;
+				performed_on: Date | string | null;
+				facility: string | null;
+				summary: string | null;
+				impression: string | null;
+			}[]
+		>`SELECT id, modality, title, performed_on, facility, summary, impression FROM imaging_studies WHERE patient_id = ${patientId} ORDER BY performed_on DESC NULLS LAST, id DESC`,
+		client<
+			{
+				id: number;
+				consultation_uid: string | null;
+				name: string;
+				collected_on: Date | string | null;
+				facility: string | null;
+				ordering_md: string | null;
+				status: string;
+			}[]
+		>`SELECT id, consultation_uid, name, collected_on, facility, ordering_md, status FROM labs WHERE patient_id = ${patientId} ORDER BY collected_on DESC NULLS LAST, id DESC`,
+		client<{ id: number; consultation_id: number; kind: string; title: string; detail: string | null }[]>`
+			SELECT o.id, o.consultation_id, o.kind, o.title, o.detail
+			FROM consultation_orders o
+			JOIN consultations c ON c.id = o.consultation_id
+			WHERE c.patient_id = ${patientId} AND o.kind <> 'medication'
+			ORDER BY o.id
+		`
+	]);
+
+	const [encounters, prescriptions, rxItems, certificates, imaging, labs, consultOrders] = await Promise.all([
+		presentChart(patientId, rawEncounters),
+		presentChart(patientId, rawPrescriptions),
+		presentChart(patientId, rawRxItems),
+		presentChart(patientId, rawCertificates),
+		presentChart(patientId, rawImaging),
+		presentChart(patientId, rawLabs),
+		presentChart(patientId, rawConsultOrders)
+	]);
+
+	const chartDeleted = Boolean((encounters[0] as { shredded?: boolean } | undefined)?.shredded);
+	const consultById = new Map(rawConsultations.map((c) => [c.id, c]));
+
+	return rows.map((row) => {
+		const rowLines = lines.filter((line) => line.invoice_id === row.id);
+		const issuedIso = isoDate(row.issued_on);
+		const consultId = consultIdFromInvoiceCode(row.code);
+		const consult = consultId ? consultById.get(consultId) : undefined;
+
+		let linked: LinkedInvoiceInfo = {
+			consultation: null,
+			prescriptions: [],
+			certificates: [],
+			imaging: [],
+			labs: [],
+			orders: []
+		};
+
+		if (!chartDeleted) {
+			const matchedEncounter = consultId
+				? encounters.find((e) => e.consultation_id === consultId)
+				: encounters.find((e) => isoDate(e.occurred_on) === issuedIso);
+
+			const effectiveConsultId = consultId ?? matchedEncounter?.consultation_id ?? null;
+			const effectiveConsult = effectiveConsultId ? consultById.get(effectiveConsultId) : consult;
+
+			const matchedPrescriptions = prescriptions.filter((rx) => {
+				if (effectiveConsultId && new RegExp(`^RX-\\d+-\\d+-${effectiveConsultId}$`).test(rx.code)) {
+					return true;
+				}
+				return Boolean(issuedIso && isoDate(rx.ordered_at) === issuedIso);
+			});
+
+			const matchedCertificates = certificates.filter((cert) => {
+				if (effectiveConsultId && cert.consultation_id === effectiveConsultId) return true;
+				return Boolean(issuedIso && isoDate(cert.issued_on) === issuedIso);
+			});
+
+			const matchedImaging = imaging.filter(
+				(study) => Boolean(issuedIso && isoDate(study.performed_on) === issuedIso)
+			);
+
+			const matchedLabs = labs.filter((lab) => {
+				if (effectiveConsult?.uid && lab.consultation_uid === effectiveConsult.uid) return true;
+				return Boolean(issuedIso && isoDate(lab.collected_on) === issuedIso);
+			});
+
+			const matchedOrders = effectiveConsultId
+				? consultOrders.filter((order) => order.consultation_id === effectiveConsultId)
+				: [];
+
+			linked = {
+				consultation: matchedEncounter
+					? {
+							encounterId: matchedEncounter.id,
+							consultationId: effectiveConsultId,
+							code: effectiveConsult?.code ?? '',
+							focus: matchedEncounter.focus?.trim() || 'Consultation',
+							doctorName: matchedEncounter.doctor_name,
+							doctorRole: matchedEncounter.doctor_role,
+							practice: matchedEncounter.practice ?? '',
+							location: matchedEncounter.location ?? '',
+							occurredOn: matchedEncounter.occurred_on,
+							findings: matchedEncounter.findings ?? '',
+							plan: matchedEncounter.plan ?? '',
+							status: matchedEncounter.status
+						}
+					: null,
+				prescriptions: matchedPrescriptions.map((rx) => ({
+					id: rx.id,
+					code: rx.code,
+					prescriber: rx.prescriber,
+					status: rx.status,
+					orderedAt: rx.ordered_at,
+					items: rxItems
+						.filter((item) => item.prescription_id === rx.id)
+						.map((item) => [item.name, item.strength].filter(Boolean).join(' '))
+				})),
+				certificates: matchedCertificates.map((cert) => ({
+					id: cert.id,
+					code: cert.code ?? 'Medical certificate',
+					reason: cert.reason,
+					restFrom: cert.rest_from,
+					restUntil: cert.rest_until,
+					issuedOn: cert.issued_on
+				})),
+				imaging: matchedImaging.map((study) => ({
+					id: study.id,
+					modality: study.modality,
+					title: study.title,
+					facility: study.facility ?? '',
+					performedOn: study.performed_on,
+					summary: study.impression || study.summary || ''
+				})),
+				labs: matchedLabs.map((lab) => ({
+					id: lab.id,
+					name: lab.name,
+					facility: lab.facility ?? '',
+					orderingMd: lab.ordering_md ?? '',
+					collectedOn: lab.collected_on,
+					status: lab.status
+				})),
+				orders: matchedOrders.map((order) => ({
+					id: order.id,
+					kind: order.kind,
+					title: order.title,
+					detail: order.detail ?? ''
+				}))
+			};
+		}
+
+		return {
+			...row,
+			lines: rowLines,
+			linked
+		};
+	});
 }
 
 type NotificationRow = {
