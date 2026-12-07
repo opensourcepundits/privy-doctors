@@ -3,7 +3,6 @@
 	import { enhance } from '$app/forms';
 	import { onMount } from 'svelte';
 	import Badge from '#lib/components/Badge.svelte';
-	import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import {
 		DOCTOR_NOTIFICATION_OPTIONS,
@@ -55,11 +54,100 @@
 	let selfReportAlert = $derived(settings.preferences.self_report_alert);
 	let colleagueJoined = $derived(settings.preferences.colleague_joined);
 
+	const uid = $props.id();
+	const panelId = `notification-settings-panel-${uid}`;
+
 	const deviceCount = $derived(deviceCountOverride ?? settings.deviceCount);
 	const needsIosInstall = $derived(pwa.ready && pwa.platform === 'ios' && !pwa.installed);
 	const canManageDevice = $derived(
 		checkedBrowser && supported && settings.configured && Boolean(settings.publicKey) && !needsIosInstall
 	);
+	const enabledCount = $derived(
+		options.filter((item: { key: PushCategory }) => categoryValue(item.key)).length
+	);
+
+	type StatusTone = 'brand' | 'urgent' | 'warning' | 'success' | 'muted';
+
+	const status = $derived.by((): { tone: StatusTone; icon: string; label: string; summary: string } => {
+		if (!settings.configured) {
+			return {
+				tone: 'muted',
+				icon: 'notifications_off',
+				label: 'Unavailable',
+				summary: 'Push alerts are not configured on this server'
+			};
+		}
+		if (!settings.tablesReady) {
+			return {
+				tone: 'warning',
+				icon: 'warning',
+				label: 'Setup needed',
+				summary: 'Database setup required before enabling alerts'
+			};
+		}
+		if (needsIosInstall) {
+			return {
+				tone: 'muted',
+				icon: 'install_mobile',
+				label: 'Install app',
+				summary: 'Add careOS to Home Screen for iOS alerts'
+			};
+		}
+		if (checkedBrowser && !supported) {
+			return {
+				tone: 'muted',
+				icon: 'notifications_off',
+				label: 'Unsupported',
+				summary: 'Not supported here · In-app bell active'
+			};
+		}
+		if (checkedBrowser && permission === 'denied') {
+			return {
+				tone: 'urgent',
+				icon: 'notifications_off',
+				label: 'Blocked',
+				summary: 'Blocked in browser settings · In-app bell active'
+			};
+		}
+		if (!pushEnabled) {
+			return {
+				tone: 'warning',
+				icon: 'notifications_paused',
+				label: 'Paused',
+				summary: 'All push alerts paused · In-app bell active'
+			};
+		}
+
+		const alertSummary =
+			enabledCount === 0
+				? 'No alert types selected'
+				: `${enabledCount} of ${options.length} alert types on`;
+
+		if (deviceSubscribed) {
+			const devicePart =
+				deviceCount > 1 ? `${deviceCount} devices active` : 'This device';
+			return {
+				tone: 'success',
+				icon: 'notifications_active',
+				label: 'Active',
+				summary: `${devicePart} · ${alertSummary}`
+			};
+		}
+		if (deviceCount > 0) {
+			return {
+				tone: 'brand',
+				icon: 'devices',
+				label: `${deviceCount} ${deviceCount === 1 ? 'device' : 'devices'}`,
+				summary: `Off on this browser · ${alertSummary}`
+			};
+		}
+		return {
+			tone: 'muted',
+			icon: 'notifications_off',
+			label: 'Off',
+			summary: 'Browser & mobile alerts · Not enabled yet'
+		};
+	});
 
 	function categoryValue(key: PushCategory) {
 		switch (key) {
@@ -291,28 +379,58 @@
 	}
 </script>
 
-<CollapsibleCard
-	as="article"
-	class={scheme === 'patient' ? 'span-2' : 'lg:col-span-2'}
-	headingId="notification-settings-heading"
-	kicker="Notifications"
-	title="Push notification settings"
-	subtitle={scheme === 'doctor'
-		? 'Receive browser and mobile alerts for appointments, chart access approvals, patient self-reports, and colleague invites.'
-		: 'Receive browser and mobile alerts for tasks, appointments, chart access requests, finalized consultations, and invoices.'}
-	bind:open
+<article
+	class={[
+		'card w-full overflow-hidden p-0',
+		scheme === 'patient' ? 'span-2' : 'lg:col-span-2'
+	]}
+	aria-labelledby="notification-settings-heading"
 >
-	{#snippet badge()}
-		{#if !settings.configured}
-			<Badge tone="muted">VAPID not configured</Badge>
-		{:else if deviceSubscribed && pushEnabled}
-			<Badge tone="success">Active on this device</Badge>
-		{:else if deviceCount > 0 && pushEnabled}
-			<Badge tone="brand">{deviceCount} {deviceCount === 1 ? 'device' : 'devices'} subscribed</Badge>
-		{:else}
-			<Badge tone="muted">Off on this device</Badge>
-		{/if}
-	{/snippet}
+	<h2 id="notification-settings-heading" class="m-0">
+		<button
+			type="button"
+			class={[
+				'grid min-h-12 w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-surface-subtle active:bg-surface-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-x-2',
+				open ? 'rounded-t-lg' : 'rounded-lg'
+			]}
+			aria-expanded={open}
+			aria-controls={panelId}
+			onclick={() => (open = !open)}
+		>
+			<span class="col-start-1 row-start-1 flex flex-wrap items-center gap-x-2 gap-y-1 sm:contents">
+				<span class="kicker sm:col-start-1 sm:row-start-1 sm:pr-1">Notifications</span>
+				<span class="inline-flex items-center sm:col-start-2 sm:row-start-1 sm:row-span-3 sm:self-center sm:justify-self-end">
+					<Badge tone={status.tone}>
+						<span class="inline-flex items-center gap-1 whitespace-nowrap">
+							<Icon name={status.icon} class="text-[13px]" />
+							<span>{status.label}</span>
+						</span>
+					</Badge>
+				</span>
+			</span>
+			<span class="display col-start-1 row-start-2 mt-1 block text-base font-semibold text-ink sm:mt-0.5 sm:pr-1">
+				Push notification settings
+			</span>
+			<span class="col-start-1 row-start-3 mt-0.5 block font-sans text-xs font-normal leading-relaxed text-muted sm:pr-1">
+				{status.summary}
+			</span>
+			<Icon
+				name="expand_more"
+				class={[
+					'col-start-2 row-start-1 row-span-3 shrink-0 self-center text-[20px] text-muted transition-transform duration-150 motion-reduce:transition-none sm:col-start-3',
+					open && 'rotate-180'
+				]}
+			/>
+		</button>
+	</h2>
+
+	{#if open}
+		<div id={panelId} class="border-t border-line p-4">
+			<p class="mb-3 text-xs leading-relaxed text-muted">
+				{scheme === 'doctor'
+					? 'Receive browser and mobile alerts for appointments, chart access approvals, patient self-reports, and colleague invites.'
+					: 'Receive browser and mobile alerts for tasks, appointments, chart access requests, finalized consultations, and invoices.'}
+			</p>
 
 	{#if !settings.configured}
 		<p class="mb-3 rounded-lg border border-line bg-surface-subtle px-3 py-2 text-xs text-muted">
@@ -448,4 +566,6 @@
 			</button>
 		</div>
 	</form>
-</CollapsibleCard>
+		</div>
+	{/if}
+</article>
