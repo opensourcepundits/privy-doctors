@@ -4237,6 +4237,7 @@ export async function prescriptionPhotoAccess(id: number) {
 	const [row] = await client<
 		{
 			id: number;
+			consultation_id: number;
 			stored_name: string;
 			file_name: string;
 			content_type: string;
@@ -4245,7 +4246,7 @@ export async function prescriptionPhotoAccess(id: number) {
 			eyes_only: boolean | null;
 		}[]
 	>`
-		SELECT p.id, p.stored_name, p.file_name, p.content_type, c.patient_id, c.doctor_id, c.eyes_only
+		SELECT p.id, p.consultation_id, p.stored_name, p.file_name, p.content_type, c.patient_id, c.doctor_id, c.eyes_only
 		FROM prescription_photos p
 		JOIN consultations c ON c.id = p.consultation_id
 		WHERE p.id = ${id}

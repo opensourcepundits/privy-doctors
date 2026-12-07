@@ -4,6 +4,7 @@
 	import EyesOnly from '#lib/components/EyesOnly.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Mention from '#lib/components/Mention.svelte';
+	import ShareEventButton from '#lib/components/ShareEventButton.svelte';
 	import type { TimelineEvent } from '#lib/history';
 
 	let {
@@ -105,7 +106,7 @@
 								</button>
 							{/if}
 						</div>
-					{:else if (event.href && event.link) || (removeAction && event.removable)}
+					{:else if (event.href && event.link) || event.share || (removeAction && event.removable)}
 						<div class="mt-2 flex flex-wrap items-center gap-2">
 							{#if event.href && event.link}
 								<span class="btn-sm">{event.link}</span>
@@ -121,6 +122,14 @@
 								>
 									<Icon name="download" class="text-[18px]" />
 								</a>
+							{/if}
+							{#if event.share}
+								<ShareEventButton
+									kind={event.share.kind}
+									id={event.share.id}
+									pid={event.share.pid}
+									title={event.share.title || event.title}
+								/>
 							{/if}
 							{#if removeAction && event.removable}
 								{@const item = event.removable}

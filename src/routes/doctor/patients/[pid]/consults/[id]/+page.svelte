@@ -7,4 +7,8 @@
 </script>
 
 <SignupLink class="px-4 pt-5 lg:px-0" link={data.signupLink} name={data.patient.first_name} />
-<VisitRecord record={data.record} pid={data.patient.pid} />
+<VisitRecord
+	record={data.record}
+	pid={data.patient.pid}
+	share={{ kind: 'consultation', id: data.consultId, pid: data.patient.pid }}
+/>

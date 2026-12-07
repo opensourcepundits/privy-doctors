@@ -38,7 +38,12 @@
 	</div>
 {/if}
 
-<ReportRecord report={report} backHref="/patient/history?view=reports" backLabel="History" />
+<ReportRecord
+	report={report}
+	backHref="/patient/history?view=reports"
+	backLabel="History"
+	share={!data.preview ? { id: report.id } : undefined}
+/>
 
 {#if report.added_by}
 	<section class="mx-4 max-w-xl pb-2 lg:mx-0">

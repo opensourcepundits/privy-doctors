@@ -40,6 +40,12 @@ export type TimelineEvent = {
 		id: number;
 		label: string;
 	};
+	share?: {
+		kind: 'encounter' | 'consultation' | 'report';
+		id: number;
+		pid?: string;
+		title?: string;
+	};
 };
 
 export function byRecent(a: { at: number; rank?: number }, b: { at: number; rank?: number }) {
@@ -279,6 +285,8 @@ export function historyEvents(
 		medications?: () => string;
 		privacy?: boolean;
 		removable?: boolean;
+		share?: boolean;
+		pid?: string;
 	}
 ) {
 	const include = new Set(parts[slice]);
@@ -301,7 +309,10 @@ export function historyEvents(
 				link: links.visit ? 'Open consultation' : '',
 				download: links.download ? links.download(visit.id) : '',
 				image: '',
-				privacy: links.privacy ? { kind: 'encounter', id: visit.id, on: eyesOn(visit.eyes_only) } : undefined
+				privacy: links.privacy ? { kind: 'encounter', id: visit.id, on: eyesOn(visit.eyes_only) } : undefined,
+				share: links.share
+					? { kind: 'encounter', id: visit.id, pid: links.pid, title: visit.focus ?? 'Consultation' }
+					: undefined
 			});
 		}
 	}
@@ -338,7 +349,10 @@ export function historyEvents(
 					image: file.content_type.startsWith('image/')
 				})),
 				privacy: links.privacy ? { kind: 'report', id: report.id, on: eyesOn(report.eyes_only) } : undefined,
-				removable: links.removable ? { kind: 'report', id: report.id, label: report.title } : undefined
+				removable: links.removable ? { kind: 'report', id: report.id, label: report.title } : undefined,
+				share: links.share
+					? { kind: 'report', id: report.id, pid: links.pid, title: report.title }
+					: undefined
 			});
 		}
 	}

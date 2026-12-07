@@ -5,6 +5,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import MedicineNotes from '#lib/components/MedicineNotes.svelte';
 	import Mention from '#lib/components/Mention.svelte';
+	import ShareEventButton from '#lib/components/ShareEventButton.svelte';
 	import { eyesOn } from '#lib/eyes';
 	import { formatDate, formatTime, isoDate, liveCopy, restDays } from '#lib/format';
 	import { priorityClass, priorityOf } from '#lib/priority';
@@ -18,7 +19,9 @@
 		backLabel = 'Chart',
 		reportHref = '',
 		privacy = false,
-		privacyBack = ''
+		privacyBack = '',
+		share,
+		sharedToken = ''
 	}: {
 		record: VisitRecord;
 		pid: string;
@@ -28,14 +31,21 @@
 		reportHref?: string;
 		privacy?: boolean;
 		privacyBack?: string;
+		share?: { kind: 'encounter' | 'consultation'; id: number; pid?: string };
+		sharedToken?: string;
 	} = $props();
 
 	let deleteDialogOpen = $state(false);
 	let pendingDeleteForm = $state<HTMLFormElement | null>(null);
 	let confirmedDeleteForm: HTMLFormElement | null = null;
 
-	const back = $derived(backHref || `/doctor/patients/${pid}`);
+	const isSharedView = $derived(Boolean(sharedToken));
+	const back = $derived(isSharedView ? '' : backHref || `/doctor/patients/${pid}`);
 	const eyesBack = $derived(privacyBack || back);
+	const photoHref = (photoId: number) =>
+		sharedToken
+			? `/files/prescriptions/${photoId}?share=${encodeURIComponent(sharedToken)}`
+			: `/files/prescriptions/${photoId}`;
 
 	const modes: Record<string, string> = {
 		in_person: 'In person',
@@ -63,10 +73,11 @@
 			: 'Notes, prescriptions, orders, tasks, referrals, the medical certificate, the bill, and uploaded files will be removed. This cannot be undone.'
 	);
 	const hasHeaderActions = $derived(
-		Boolean(
-			reportHref ||
-				(portal === 'doctor' && (record.continueHref || record.editHref || record.deleteId))
-		)
+		!isSharedView &&
+			Boolean(
+				reportHref ||
+					(portal === 'doctor' && (record.continueHref || record.editHref || record.deleteId))
+			)
 	);
 
 	function handleDeleteSubmit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
@@ -89,17 +100,26 @@
 </script>
 
 <header class="px-4 pt-5 lg:px-0">
-	<a class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand hover:underline pointer-coarse:min-h-11" href={back}>
-		<Icon name="arrow_back" class="text-base" />
-		{backLabel}
-	</a>
-	<p class="kicker mt-3">
+	{#if back}
+		<a class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand hover:underline pointer-coarse:min-h-11" href={back}>
+			<Icon name="arrow_back" class="text-base" />
+			{backLabel}
+		</a>
+	{/if}
+	<p class={['kicker', back && 'mt-3']}>
 		{statusLabel(record.status)} · <span class="nums">{formatDate(record.when)}</span>{#if record.code} · <span class="nums">{record.code}</span>{/if}
 	</p>
 	<div class="flex items-start justify-between gap-3">
 		<h1 class="display text-2xl font-bold text-ink">{record.focus}</h1>
-		{#if privacy && record.encounterId}
-			<EyesOnly kind="encounter" id={record.encounterId} on={Boolean(record.eyesOnly)} back={eyesBack} />
+		{#if !isSharedView && (share || (privacy && record.encounterId))}
+			<div class="flex shrink-0 items-center gap-2">
+				{#if share}
+					<ShareEventButton kind={share.kind} id={share.id} pid={share.pid} title={record.focus} />
+				{/if}
+				{#if privacy && record.encounterId}
+					<EyesOnly kind="encounter" id={record.encounterId} on={Boolean(record.eyesOnly)} back={eyesBack} />
+				{/if}
+			</div>
 		{/if}
 	</div>
 	<p class="text-sm text-muted"><Mention text={record.doctor} />{#if record.role} · {record.role}{/if}</p>
@@ -192,14 +212,16 @@
 									{formatDate(order.ordered_at)} · {formatTime(order.ordered_at)} · {order.status}{#if order.completes_on} · Completes {formatDate(order.completes_on)}{/if}
 								</p>
 							</div>
-							<div class="flex shrink-0 items-center gap-2">
-								{#if privacy}
-									<EyesOnly kind="prescription" id={Number(order.id)} on={eyesOn(order.eyes_only)} back={eyesBack} />
-								{/if}
-								{#if portal === 'doctor'}
-									<a class="btn-sm shrink-0" href="/doctor/patients/{pid}/prescriptions/{order.id}">Open</a>
-								{/if}
-							</div>
+							{#if !isSharedView}
+								<div class="flex shrink-0 items-center gap-2">
+									{#if privacy}
+										<EyesOnly kind="prescription" id={Number(order.id)} on={eyesOn(order.eyes_only)} back={eyesBack} />
+									{/if}
+									{#if portal === 'doctor'}
+										<a class="btn-sm shrink-0" href="/doctor/patients/{pid}/prescriptions/{order.id}">Open</a>
+									{/if}
+								</div>
+							{/if}
 						</div>
 						<p class="mt-2 text-sm text-ink"><Mention text={order.prescriber} />{#if order.specialty} · {order.specialty}{/if}</p>
 						{#if order.facility}<p class="text-sm text-muted">{order.facility}</p>{/if}
@@ -239,8 +261,8 @@
 			<ul class="mt-3 space-y-2">
 				{#each record.photos as photo (photo.id)}
 					<li>
-						<a class="block overflow-hidden rounded-lg border border-line" href="/files/prescriptions/{photo.id}" target="_blank" rel="noreferrer">
-							<img class="max-h-64 w-full bg-surface object-contain" src="/files/prescriptions/{photo.id}" alt={photo.file_name} loading="lazy" decoding="async" />
+						<a class="block overflow-hidden rounded-lg border border-line" href={photoHref(photo.id)} target="_blank" rel="noreferrer">
+							<img class="max-h-64 w-full bg-surface object-contain" src={photoHref(photo.id)} alt={photo.file_name} loading="lazy" decoding="async" />
 							<span class="block px-3 py-2 text-xs text-muted">{photo.file_name}</span>
 						</a>
 					</li>
@@ -263,17 +285,19 @@
 							{#if days} · {days} {days === 1 ? 'day' : 'days'}{/if}
 						</p>
 						<p class="nums text-muted">Certificate date {formatDate(certificate.issued_on)}</p>
-						{#if certificate.status === 'issued'}
-							<a
-								class="btn-sm mt-2"
-								href={portal === 'patient'
-									? `/patient/certificates/${certificate.id}`
-									: `/doctor/patients/${pid}/certificates/${certificate.id}`}
-							>
-								Open certificate
-							</a>
-						{:else}
-							<p class="mt-2 text-xs text-muted">Draft. It is issued when this consultation is finalized.</p>
+						{#if !isSharedView}
+							{#if certificate.status === 'issued'}
+								<a
+									class="btn-sm mt-2"
+									href={portal === 'patient'
+										? `/patient/certificates/${certificate.id}`
+										: `/doctor/patients/${pid}/certificates/${certificate.id}`}
+								>
+									Open certificate
+								</a>
+							{:else}
+								<p class="mt-2 text-xs text-muted">Draft. It is issued when this consultation is finalized.</p>
+							{/if}
 						{/if}
 					</li>
 				{/each}
@@ -346,12 +370,14 @@
 		<article class="card">
 			<div class="flex items-center justify-between gap-2">
 				<p class="kicker">Monitoring plans</p>
-				<a
-					class="text-xs font-semibold text-brand hover:underline"
-					href={portal === 'patient' ? '/patient/monitoring' : `/doctor/patients/${pid}/monitoring`}
-				>
-					Open graphs
-				</a>
+				{#if !isSharedView}
+					<a
+						class="text-xs font-semibold text-brand hover:underline"
+						href={portal === 'patient' ? '/patient/monitoring' : `/doctor/patients/${pid}/monitoring`}
+					>
+						Open graphs
+					</a>
+				{/if}
 			</div>
 			<ul class="mt-3 space-y-2">
 				{#each monitoringOrders as order (order.id)}

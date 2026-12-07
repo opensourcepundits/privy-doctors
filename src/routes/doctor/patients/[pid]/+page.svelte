@@ -106,7 +106,9 @@
 			vaccine: () => `/doctor/patients/${data.patient.pid}?tab=tasks`,
 			tasks: () => `/doctor/patients/${data.patient.pid}?tab=tasks`,
 			monitoring: (planId: number) => `/doctor/patients/${data.patient.pid}/monitoring?plan=${planId}`,
-			prescriptions: (id: number) => `/doctor/patients/${data.patient.pid}/prescriptions/${id}`
+			prescriptions: (id: number) => `/doctor/patients/${data.patient.pid}/prescriptions/${id}`,
+			share: true,
+			pid: data.patient.pid
 		};
 		const events = historyEvents(
 			{
@@ -146,7 +148,13 @@
 					note: '',
 					href: live ? `/doctor/patients/${data.patient.pid}/consult` : `/doctor/patients/${data.patient.pid}/consults/${consult.id}`,
 					link: live ? 'Resume consultation' : 'Open consultation',
-					image: ''
+					image: '',
+					share: {
+						kind: 'consultation',
+						id: consult.id,
+						pid: data.patient.pid,
+						title: note.split('\n')[0]?.slice(0, 80) || 'Consultation'
+					}
 				});
 			}
 			events.sort((a, b) => b.at - a.at);

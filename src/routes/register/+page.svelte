@@ -5,12 +5,19 @@
 	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import type { PageProps } from './$types';
 
-	let { form }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 	let sex = $derived(form?.sex === 'Female' || form?.sex === 'Male' ? form.sex : '');
 	let busy = $state(false);
+	const loginHref = $derived(data.next ? `/login?next=${encodeURIComponent(data.next)}` : '/login');
 </script>
 
-<AuthShell role="patient" title="Create an account" intro="This opens your chart. Doctor accounts are issued after verification.">
+<AuthShell
+	role="patient"
+	title="Create an account"
+	intro={data.next
+		? 'Create a careOS account to unlock full medical history and return to your shared event.'
+		: 'This opens your chart. Doctor accounts are issued after verification.'}
+>
 	<form
 		method="POST"
 		class="space-y-3"
@@ -25,6 +32,9 @@
 			};
 		}}
 	>
+		{#if data.next}
+			<input type="hidden" name="next" value={data.next} />
+		{/if}
 		<p class="text-xs text-muted">Fields marked <span class="font-semibold text-danger-fg" aria-hidden="true">*</span> are required.</p>
 		<div class="grid gap-3 sm:grid-cols-2">
 			<div>
@@ -111,7 +121,7 @@
 		</div>
 	</form>
 	{#snippet footer()}
-		<p>Already registered? <a class="font-semibold text-brand hover:underline" href="/login">Sign in</a></p>
+		<p>Already registered? <a class="font-semibold text-brand hover:underline" href={loginHref}>Sign in</a></p>
 		<p class="mt-2">Seen at the clinic already? Open the link your clinician sent. It keeps those consultations on your timeline.</p>
 	{/snippet}
 </AuthShell>
