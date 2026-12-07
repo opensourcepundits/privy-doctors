@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import type { ClassValue } from 'svelte/elements';
 	import Icon from '#lib/components/Icon.svelte';
-	import { formatDate } from '#lib/format';
+	import { formatExactDate } from '#lib/format';
 
 	let {
 		kind,
@@ -128,7 +128,13 @@
 		window.location.href = href;
 	}
 
-	function enhanceCreate() {
+	function deviceLocalStamp(date = new Date()) {
+		const pad = (n: number) => String(n).padStart(2, '0');
+		return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+	}
+
+	function enhanceCreate({ formData }: { formData: FormData }) {
+		formData.set('device_now', deviceLocalStamp());
 		busy = true;
 		errorMessage = '';
 		revokedNotice = '';
@@ -155,7 +161,8 @@
 		};
 	}
 
-	function enhanceRevoke() {
+	function enhanceRevoke({ formData }: { formData: FormData }) {
+		formData.set('device_now', deviceLocalStamp());
 		revoking = true;
 		errorMessage = '';
 		copied = false;
@@ -262,7 +269,7 @@
 			</label>
 			{#if expiresAt}
 				<p class="mt-1.5 text-xs text-muted">
-					Active until <span class="nums font-medium text-ink-secondary">{formatDate(expiresAt)}</span>.
+					Active until <span class="nums font-medium text-ink-secondary">{formatExactDate(expiresAt)}</span>.
 				</p>
 			{/if}
 

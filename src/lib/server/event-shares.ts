@@ -11,12 +11,60 @@ import {
 	visitByEncounter,
 	type VisitRecord
 } from './clinic';
+import { clockNow } from './clock';
 import { client } from './db';
 
 export type ShareEventKind = 'encounter' | 'consultation' | 'report';
 
+const SHARE_TTL_DAYS = 30;
+const WALL_STAMP = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/;
+
 export function isShareEventKind(value: unknown): value is ShareEventKind {
 	return value === 'encounter' || value === 'consultation' || value === 'report';
+}
+
+function parseWallStamp(raw: string | null | undefined) {
+	const text = (raw ?? '').trim();
+	const match = WALL_STAMP.exec(text);
+	if (!match) return null;
+	const [, y, m, d, hh, mm, ss] = match;
+	const year = Number(y);
+	const month = Number(m);
+	const day = Number(d);
+	const hour = Number(hh);
+	const minute = Number(mm);
+	const second = Number(ss);
+	if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+	if (hour > 23 || minute > 59 || second > 59) return null;
+	const check = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+	if (
+		check.getUTCFullYear() !== year ||
+		check.getUTCMonth() + 1 !== month ||
+		check.getUTCDate() !== day
+	) {
+		return null;
+	}
+	return `${y}-${m}-${d} ${hh}:${mm}:${ss}`;
+}
+
+function addDaysWallStamp(stamp: string, days: number) {
+	const match = WALL_STAMP.exec(stamp)!;
+	const date = new Date(
+		Date.UTC(
+			Number(match[1]),
+			Number(match[2]) - 1,
+			Number(match[3]) + days,
+			Number(match[4]),
+			Number(match[5]),
+			Number(match[6])
+		)
+	);
+	const pad = (n: number) => String(n).padStart(2, '0');
+	return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`;
+}
+
+function resolveNowStamp(deviceNow?: string | null) {
+	return parseWallStamp(deviceNow) ?? clockNow().stamp;
 }
 
 function normalizeToken(raw: string | null | undefined) {
@@ -132,21 +180,27 @@ export async function issueEventShare(params: {
 	eventId: number;
 	pid?: string;
 	rotate?: boolean;
+	deviceNow?: string | null;
 }) {
 	const auth = await authorizeEventShare(params.user, params.kind, params.eventId, params.pid);
 	if (!auth.ok) return auth;
 
+	const nowStamp = resolveNowStamp(params.deviceNow);
+	const expiresStamp = addDaysWallStamp(nowStamp, SHARE_TTL_DAYS);
+
 	try {
 		if (!params.rotate) {
-			const [existing] = await client<{ token: string; expires_at: Date | string | null }[]>`
-				SELECT token, expires_at
+			const [existing] = await client<{ token: string; expires_at: string | null }[]>`
+				SELECT token, to_char(expires_at, 'YYYY-MM-DD HH24:MI:SS') AS expires_at
 				FROM event_shares
 				WHERE patient_id = ${auth.target.patientId}
 				  AND created_by_user_id = ${params.user.id}
 				  AND event_kind = ${params.kind}
 				  AND event_id = ${params.eventId}
 				  AND revoked_at IS NULL
-				  AND (expires_at IS NULL OR expires_at > now())
+				  AND created_at <= ${nowStamp}
+				  AND expires_at > ${nowStamp}
+				  AND expires_at <= ${expiresStamp}
 				ORDER BY created_at DESC
 				LIMIT 1
 			`;
@@ -154,14 +208,14 @@ export async function issueEventShare(params: {
 				return {
 					ok: true as const,
 					token: existing.token,
-					expiresAt: existing.expires_at ? new Date(existing.expires_at).toISOString() : null,
+					expiresAt: existing.expires_at,
 					eventTitle: auth.target.eventTitle
 				};
 			}
 		} else {
 			await client`
 				UPDATE event_shares
-				SET revoked_at = now()
+				SET revoked_at = ${nowStamp}
 				WHERE patient_id = ${auth.target.patientId}
 				  AND created_by_user_id = ${params.user.id}
 				  AND event_kind = ${params.kind}
@@ -171,22 +225,23 @@ export async function issueEventShare(params: {
 		}
 
 		const token = randomBytes(24).toString('hex');
-		const [inserted] = await client<{ token: string; expires_at: Date | string | null }[]>`
-			INSERT INTO event_shares (token, patient_id, created_by_user_id, event_kind, event_id, expires_at)
+		const [inserted] = await client<{ token: string; expires_at: string | null }[]>`
+			INSERT INTO event_shares (token, patient_id, created_by_user_id, event_kind, event_id, created_at, expires_at)
 			VALUES (
 				${token},
 				${auth.target.patientId},
 				${params.user.id},
 				${params.kind},
 				${params.eventId},
-				now() + interval '30 days'
+				${nowStamp},
+				${expiresStamp}
 			)
-			RETURNING token, expires_at
+			RETURNING token, to_char(expires_at, 'YYYY-MM-DD HH24:MI:SS') AS expires_at
 		`;
 		return {
 			ok: true as const,
 			token: inserted.token,
-			expiresAt: inserted.expires_at ? new Date(inserted.expires_at).toISOString() : null,
+			expiresAt: inserted.expires_at,
 			eventTitle: auth.target.eventTitle
 		};
 	} catch (error) {
@@ -206,15 +261,18 @@ export async function revokeEventShare(params: {
 	kind: ShareEventKind;
 	eventId: number;
 	pid?: string;
+	deviceNow?: string | null;
 }) {
 	const auth = await authorizeEventShare(params.user, params.kind, params.eventId, params.pid);
 	if (!auth.ok) return auth;
+
+	const nowStamp = resolveNowStamp(params.deviceNow);
 
 	try {
 		if (params.user.role === 'patient') {
 			await client`
 				UPDATE event_shares
-				SET revoked_at = now()
+				SET revoked_at = ${nowStamp}
 				WHERE patient_id = ${auth.target.patientId}
 				  AND event_kind = ${params.kind}
 				  AND event_id = ${params.eventId}
@@ -223,7 +281,7 @@ export async function revokeEventShare(params: {
 		} else {
 			await client`
 				UPDATE event_shares
-				SET revoked_at = now()
+				SET revoked_at = ${nowStamp}
 				WHERE patient_id = ${auth.target.patientId}
 				  AND created_by_user_id = ${params.user.id}
 				  AND event_kind = ${params.kind}
@@ -270,6 +328,7 @@ export type LoadedSharedEvent =
 export async function loadSharedEvent(rawToken: string): Promise<LoadedSharedEvent> {
 	const token = normalizeToken(rawToken);
 	if (!token) return { status: 'invalid' };
+	const nowStamp = clockNow().stamp;
 
 	let row:
 		| {
@@ -277,8 +336,8 @@ export async function loadSharedEvent(rawToken: string): Promise<LoadedSharedEve
 				patient_id: number;
 				event_kind: ShareEventKind;
 				event_id: number;
-				created_at: Date | string;
-				expires_at: Date | string | null;
+				created_at: string;
+				expires_at: string | null;
 				creator_role: 'doctor' | 'patient';
 		  }
 		| undefined;
@@ -289,17 +348,24 @@ export async function loadSharedEvent(rawToken: string): Promise<LoadedSharedEve
 				patient_id: number;
 				event_kind: ShareEventKind;
 				event_id: number;
-				created_at: Date | string;
-				expires_at: Date | string | null;
+				created_at: string;
+				expires_at: string | null;
 				creator_role: 'doctor' | 'patient';
 			}[]
 		>`
-			SELECT s.token, s.patient_id, s.event_kind, s.event_id, s.created_at, s.expires_at, u.role AS creator_role
+			SELECT
+				s.token,
+				s.patient_id,
+				s.event_kind,
+				s.event_id,
+				to_char(s.created_at, 'YYYY-MM-DD HH24:MI:SS') AS created_at,
+				to_char(s.expires_at, 'YYYY-MM-DD HH24:MI:SS') AS expires_at,
+				u.role AS creator_role
 			FROM event_shares s
 			JOIN users u ON u.id = s.created_by_user_id
 			WHERE s.token = ${token}
 			  AND s.revoked_at IS NULL
-			  AND (s.expires_at IS NULL OR s.expires_at > now())
+			  AND (s.expires_at IS NULL OR s.expires_at > ${nowStamp})
 			LIMIT 1
 		`;
 	} catch (error) {
@@ -323,8 +389,8 @@ export async function loadSharedEvent(rawToken: string): Promise<LoadedSharedEve
 			token: row.token,
 			kind: row.event_kind,
 			eventId: row.event_id,
-			createdAt: new Date(row.created_at).toISOString(),
-			expiresAt: row.expires_at ? new Date(row.expires_at).toISOString() : null,
+			createdAt: row.created_at,
+			expiresAt: row.expires_at,
 			sharedByRole: row.creator_role
 		},
 		patient: {
@@ -353,6 +419,7 @@ export async function loadSharedEvent(rawToken: string): Promise<LoadedSharedEve
 export async function shareAllowsReportFile(rawToken: string | null, reportId: number) {
 	const token = normalizeToken(rawToken);
 	if (!token || !Number.isInteger(reportId) || reportId <= 0) return false;
+	const nowStamp = clockNow().stamp;
 	try {
 		const [hit] = await client<{ ok: number }[]>`
 			SELECT 1 AS ok
@@ -361,7 +428,7 @@ export async function shareAllowsReportFile(rawToken: string | null, reportId: n
 			  AND event_kind = 'report'
 			  AND event_id = ${reportId}
 			  AND revoked_at IS NULL
-			  AND (expires_at IS NULL OR expires_at > now())
+			  AND (expires_at IS NULL OR expires_at > ${nowStamp})
 			LIMIT 1
 		`;
 		return Boolean(hit);
@@ -374,6 +441,7 @@ export async function shareAllowsReportFile(rawToken: string | null, reportId: n
 export async function shareAllowsPrescriptionPhoto(rawToken: string | null, consultationId: number) {
 	const token = normalizeToken(rawToken);
 	if (!token || !Number.isInteger(consultationId) || consultationId <= 0) return false;
+	const nowStamp = clockNow().stamp;
 	try {
 		const [hit] = await client<{ ok: number }[]>`
 			SELECT 1 AS ok
@@ -381,7 +449,7 @@ export async function shareAllowsPrescriptionPhoto(rawToken: string | null, cons
 			LEFT JOIN encounters e ON s.event_kind = 'encounter' AND e.id = s.event_id
 			WHERE s.token = ${token}
 			  AND s.revoked_at IS NULL
-			  AND (s.expires_at IS NULL OR s.expires_at > now())
+			  AND (s.expires_at IS NULL OR s.expires_at > ${nowStamp})
 			  AND (
 				(s.event_kind = 'consultation' AND s.event_id = ${consultationId})
 				OR (s.event_kind = 'encounter' AND e.consultation_id = ${consultationId})

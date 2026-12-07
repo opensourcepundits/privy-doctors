@@ -146,6 +146,28 @@ export function formatDate(value: Date | string | null | undefined) {
 	});
 }
 
+export function formatExactDate(value: Date | string | null | undefined) {
+	if (!value) return '';
+	if (typeof value === 'string') {
+		const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
+		if (match) {
+			const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+			return new Intl.DateTimeFormat('en-US', {
+				month: 'short',
+				day: 'numeric',
+				year: 'numeric'
+			}).format(date);
+		}
+	}
+	const date = value instanceof Date ? value : new Date(value);
+	if (Number.isNaN(date.getTime())) return '';
+	return new Intl.DateTimeFormat('en-US', {
+		month: 'short',
+		day: 'numeric',
+		year: 'numeric'
+	}).format(date);
+}
+
 export function isoDate(value: Date | string | null | undefined) {
 	if (!value) return '';
 	if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) && isWallClockValue(value)) {
