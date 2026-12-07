@@ -5,14 +5,25 @@ import { hashPassword } from '#lib/server/password';
 
 const sexes = ['Female', 'Male'] as const;
 
-export function load({ locals }) {
-	if (locals.user?.role === 'patient') redirect(303, '/patient');
-	if (locals.user?.role === 'doctor') redirect(303, '/doctor');
+function safeShareNext(value: string | null | undefined) {
+	const text = (value ?? '').trim();
+	return /^\/share\/[0-9a-f]{48}$/.test(text) ? text : '';
+}
+
+export function load({ locals, url }) {
+	const next = safeShareNext(url.searchParams.get('next'));
+	if (locals.user) {
+		if (next) redirect(303, next);
+		if (locals.user.role === 'patient') redirect(303, '/patient');
+		if (locals.user.role === 'doctor') redirect(303, '/doctor');
+	}
+	return { next };
 }
 
 export const actions = {
 	default: async ({ request, cookies, url }) => {
 		const data = await request.formData();
+		const next = safeShareNext(String(data.get('next') ?? url.searchParams.get('next') ?? ''));
 		const firstName = String(data.get('firstName') ?? '').trim();
 		const lastName = String(data.get('lastName') ?? '').trim();
 		const otherNames = String(data.get('otherNames') ?? '').trim();
@@ -48,6 +59,7 @@ export const actions = {
 		if ('error' in created) return fail(400, { ...entered, message: created.error });
 		const sid = await createSession(created.userId);
 		cookies.set('sid', sid, sessionCookie(url));
+		if (next) redirect(303, next);
 		if (created.joined) {
 			redirect(303, '/patient/history?notice=' + encodeURIComponent('Your clinic consultations are on this timeline.'));
 		}

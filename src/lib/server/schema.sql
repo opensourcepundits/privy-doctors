@@ -672,3 +672,20 @@ ALTER TABLE notification_preferences ADD COLUMN IF NOT EXISTS consultation_final
 ALTER TABLE notification_preferences ADD COLUMN IF NOT EXISTS chart_access_approved boolean NOT NULL DEFAULT true;
 ALTER TABLE notification_preferences ADD COLUMN IF NOT EXISTS self_report_alert boolean NOT NULL DEFAULT true;
 ALTER TABLE notification_preferences ADD COLUMN IF NOT EXISTS colleague_joined boolean NOT NULL DEFAULT true;
+
+CREATE TABLE IF NOT EXISTS event_shares (
+  token text PRIMARY KEY,
+  patient_id int NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  created_by_user_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event_kind text NOT NULL CHECK (event_kind IN ('encounter', 'consultation', 'report')),
+  event_id int NOT NULL,
+  created_at timestamp NOT NULL DEFAULT now(),
+  expires_at timestamp,
+  revoked_at timestamp
+);
+
+CREATE INDEX IF NOT EXISTS event_shares_lookup_idx
+  ON event_shares (patient_id, event_kind, event_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS event_shares_creator_idx
+  ON event_shares (created_by_user_id, created_at DESC);

@@ -5,6 +5,7 @@
 
 	let { data, form }: PageProps = $props();
 	let busy = $state(false);
+	const registerHref = $derived(data.next ? `/register?next=${encodeURIComponent(data.next)}` : '/register');
 
 	function carryEmail(event: MouseEvent & { currentTarget: EventTarget & HTMLAnchorElement }) {
 		const formEl = event.currentTarget.closest('form');
@@ -30,6 +31,9 @@
 			};
 		}}
 	>
+		{#if data.next}
+			<input type="hidden" name="next" value={data.next} />
+		{/if}
 		<label class="block text-sm font-semibold text-ink" for="email">Email</label>
 		<input class="field" id="email" name="email" type="email" autocomplete="email" required value={form?.email ?? ''} />
 		<label class="block pt-2 text-sm font-semibold text-ink" for="password">Password</label>
@@ -48,6 +52,6 @@
 		</div>
 	</form>
 	{#snippet footer()}
-		New here? <a class="font-semibold text-brand hover:underline" href="/register">Create an account</a>
+		New here? <a class="font-semibold text-brand hover:underline" href={registerHref}>Create an account</a>
 	{/snippet}
 </AuthShell>

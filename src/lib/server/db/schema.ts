@@ -552,3 +552,18 @@ export const notificationPreferences = pgTable('notification_preferences', {
 	colleagueJoined: boolean('colleague_joined').notNull().default(true),
 	updatedAt: timestamp('updated_at').notNull().defaultNow()
 });
+
+export const eventShares = pgTable('event_shares', {
+	token: text('token').primaryKey(),
+	patientId: integer('patient_id')
+		.notNull()
+		.references(() => patients.id, { onDelete: 'cascade' }),
+	createdByUserId: integer('created_by_user_id')
+		.notNull()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	eventKind: text('event_kind').notNull(),
+	eventId: integer('event_id').notNull(),
+	createdAt: timestamp('created_at').notNull().defaultNow(),
+	expiresAt: timestamp('expires_at'),
+	revokedAt: timestamp('revoked_at')
+});

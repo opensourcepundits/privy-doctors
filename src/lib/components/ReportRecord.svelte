@@ -1,13 +1,16 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
+	import ShareEventButton from '#lib/components/ShareEventButton.svelte';
 	import { formatDate, formatTime } from '#lib/format';
 	import { reportChangeLines, type ReportEdit } from '#lib/history';
 	import { parseBpReportTitle, parseDoctors, parseMeds, reportKindLabel, reportShows } from '#lib/report-form';
 
 	let {
 		report,
-		backHref,
-		backLabel
+		backHref = '',
+		backLabel = '',
+		share,
+		sharedToken = ''
 	}: {
 		report: {
 			title: string;
@@ -26,9 +29,20 @@
 			alerted: string[];
 			edits: ReportEdit[];
 		};
-		backHref: string;
-		backLabel: string;
+		backHref?: string;
+		backLabel?: string;
+		share?: { id: number; pid?: string };
+		sharedToken?: string;
 	} = $props();
+
+	const isSharedView = $derived(Boolean(sharedToken));
+	const fileHref = (fileId: number, download = false) => {
+		const params = new URLSearchParams();
+		if (sharedToken) params.set('share', sharedToken);
+		if (download) params.set('download', '');
+		const qs = params.toString();
+		return qs ? `/files/reports/${fileId}?${qs}` : `/files/reports/${fileId}`;
+	};
 
 	const modules = $derived(reportShows(report.kind, true));
 	const bp = $derived(modules.bp ? parseBpReportTitle(report.title) : null);
@@ -41,15 +55,22 @@
 </script>
 
 <header class="px-4 pt-5 lg:px-0">
-	<a class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand hover:underline pointer-coarse:min-h-11" href={backHref}>
-		<Icon name="arrow_back" class="text-base" />
-		{backLabel}
-	</a>
-	<p class="kicker mt-3">
+	{#if backHref && !isSharedView}
+		<a class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand hover:underline pointer-coarse:min-h-11" href={backHref}>
+			<Icon name="arrow_back" class="text-base" />
+			{backLabel}
+		</a>
+	{/if}
+	<p class={['kicker', backHref && !isSharedView && 'mt-3']}>
 		{reportKindLabel(report.kind) ? `Self report · ${reportKindLabel(report.kind)}` : 'Self report'} · Filed
 		<span class="nums">{formatDate(report.created_at)} · {formatTime(report.created_at)}</span>
 	</p>
-	<h1 class="display text-2xl font-bold text-ink">{report.title}</h1>
+	<div class="flex items-start justify-between gap-3">
+		<h1 class="display text-2xl font-bold text-ink">{report.title}</h1>
+		{#if !isSharedView && share}
+			<ShareEventButton kind="report" id={share.id} pid={share.pid} title={report.title} />
+		{/if}
+	</div>
 </header>
 
 <section class="space-y-3 px-4 py-4 lg:px-0">
@@ -115,11 +136,11 @@
 			<p class="kicker">Files</p>
 			{#each report.files as file (file.id)}
 				{#if file.content_type.startsWith('image/')}
-					<a class="block overflow-hidden rounded-lg border border-line" href="/files/reports/{file.id}" target="_blank" rel="noreferrer">
-						<img class="max-h-80 w-full object-contain" src="/files/reports/{file.id}" alt={file.file_name} loading="lazy" decoding="async" />
+					<a class="block overflow-hidden rounded-lg border border-line" href={fileHref(file.id)} target="_blank" rel="noreferrer">
+						<img class="max-h-80 w-full object-contain" src={fileHref(file.id)} alt={file.file_name} loading="lazy" decoding="async" />
 					</a>
 				{/if}
-				<a class="btn-sm" href="/files/reports/{file.id}?download" download data-sveltekit-preload-data="off">{file.file_name}</a>
+				<a class="btn-sm" href={fileHref(file.id, true)} download data-sveltekit-preload-data="off">{file.file_name}</a>
 			{/each}
 		</article>
 	{/if}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
+	import ShareEventButton from '#lib/components/ShareEventButton.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { formatDate } from '#lib/format';
 	import type { ConsultHistoryItem } from '#lib/server/clinic';
@@ -84,7 +85,15 @@
 							<p class="text-sm font-medium text-ink">{visit.title}</p>
 							{#if visit.specialty}<p class="mt-1 text-sm text-muted">{visit.specialty}</p>{/if}
 						</a>
-						<a class="btn-sm mt-3" href={visit.href}>Open consultation</a>
+						<div class="mt-3 flex flex-wrap items-center gap-2">
+							<a class="btn-sm" href={visit.href}>Open consultation</a>
+							<ShareEventButton
+								kind={visit.kind === 'consult' ? 'consultation' : 'encounter'}
+								id={visit.id}
+								pid={visit.pid}
+								title={visit.title}
+							/>
+						</div>
 					</article>
 				{/each}
 			</div>

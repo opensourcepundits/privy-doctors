@@ -12,6 +12,7 @@
 	backHref="/patient/history?view=consultations"
 	backLabel="History"
 	reportHref="/patient/visits/{data.encounterId}/report"
-	privacy
+	privacy={!data.preview}
 	privacyBack="/patient/visits/{data.encounterId}"
+	share={!data.preview ? { kind: 'encounter', id: data.encounterId } : undefined}
 />

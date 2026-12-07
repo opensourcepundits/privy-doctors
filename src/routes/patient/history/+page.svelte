@@ -152,7 +152,8 @@
 							prescriptions: () => '/patient/prescriptions',
 							medications: () => '/patient/medications',
 							privacy: true,
-							removable: !data.preview
+							removable: !data.preview,
+							share: !data.preview
 						}
 					)}
 			<Timeline

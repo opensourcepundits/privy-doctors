@@ -30,6 +30,9 @@
 			};
 		}}
 	>
+		{#if data.next}
+			<input type="hidden" name="next" value={data.next} />
+		{/if}
 		<label class="block text-sm font-semibold text-ink" for="email">Clinic email</label>
 		<input class="field" id="email" name="email" type="email" autocomplete="username" required value={form?.email ?? ''} />
 		<label class="block pt-2 text-sm font-semibold text-ink" for="password">Password</label>
