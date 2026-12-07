@@ -15,6 +15,7 @@ export const actions = {
 		const id = Number(data.get('id'));
 		const pid = String(data.get('pid') ?? '').trim();
 		const rotate = data.get('rotate') === '1';
+		const deviceNow = String(data.get('device_now') ?? '').trim();
 
 		if (!isShareEventKind(kind) || !Number.isInteger(id) || id <= 0) {
 			return fail(400, { message: 'That event cannot be shared.' });
@@ -25,7 +26,8 @@ export const actions = {
 			kind,
 			eventId: id,
 			pid: pid || undefined,
-			rotate
+			rotate,
+			deviceNow: deviceNow || undefined
 		});
 		if (!result.ok) {
 			return fail(result.status, { message: result.error });
@@ -44,6 +46,7 @@ export const actions = {
 		const kind = data.get('kind');
 		const id = Number(data.get('id'));
 		const pid = String(data.get('pid') ?? '').trim();
+		const deviceNow = String(data.get('device_now') ?? '').trim();
 
 		if (!isShareEventKind(kind) || !Number.isInteger(id) || id <= 0) {
 			return fail(400, { message: 'That share link could not be revoked.' });
@@ -53,7 +56,8 @@ export const actions = {
 			user: locals.user,
 			kind,
 			eventId: id,
-			pid: pid || undefined
+			pid: pid || undefined,
+			deviceNow: deviceNow || undefined
 		});
 		if (!result.ok) {
 			return fail(result.status, { message: result.error });

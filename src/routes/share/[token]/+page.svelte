@@ -3,7 +3,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import ReportRecord from '#lib/components/ReportRecord.svelte';
 	import VisitRecord from '#lib/components/VisitRecord.svelte';
-	import { formatDate } from '#lib/format';
+	import { formatExactDate } from '#lib/format';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -159,7 +159,7 @@
 					<div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
 						<p class="text-ink-secondary">
 							Shared link preview for your chart{share.expiresAt
-								? ` · Expires ${formatDate(share.expiresAt)}`
+								? ` · Expires ${formatExactDate(share.expiresAt)}`
 								: ''}.
 						</p>
 						<a class="font-semibold text-brand hover:underline" href={access.historyHref}>
@@ -207,7 +207,7 @@
 				<p class="text-xs text-muted">
 					Patient: <span class="font-semibold text-ink">{patientName}</span>
 					{#if share.expiresAt}
-						· Link expires <span class="nums">{formatDate(share.expiresAt)}</span>
+						· Link expires <span class="nums">{formatExactDate(share.expiresAt)}</span>
 					{/if}
 				</p>
 			</div>
