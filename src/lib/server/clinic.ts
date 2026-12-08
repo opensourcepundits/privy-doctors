@@ -5749,7 +5749,12 @@ export async function createSelfMonitoringPlan(
 	}
 }
 
-export async function logMonitoringEntry(patientId: number, planId: number, data: FormData) {
+export async function logMonitoringEntry(
+	patientId: number,
+	planId: number,
+	data: FormData,
+	options?: { hidePrivate?: boolean }
+) {
 	try {
 		const [rawPlan] = await client<Record<string, unknown>[]>`
 			SELECT *,
@@ -5758,7 +5763,9 @@ export async function logMonitoringEntry(patientId: number, planId: number, data
 			FROM monitoring_plans
 			WHERE id = ${planId} AND patient_id = ${patientId}
 		`;
-		if (!rawPlan) return { error: 'Monitoring plan not found.' };
+		if (!rawPlan || (options?.hidePrivate && eyesOn(rawPlan.eyes_only))) {
+			return { error: 'Monitoring plan not found.' };
+		}
 		const plan = hydrateMonitoringPlan(await presentChart(patientId, rawPlan));
 		if (!plan) return { error: 'This monitoring plan could not be read.' };
 
