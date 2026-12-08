@@ -16,6 +16,8 @@
 		who = '',
 		role = '',
 		scheme,
+		theme,
+		circleBanner = null,
 		notifications = [],
 		markSeen = '',
 		quickAction = null,
@@ -27,6 +29,8 @@
 		who?: string;
 		role?: string;
 		scheme: 'doctor' | 'patient';
+		theme?: 'doctor' | 'patient' | 'circle';
+		circleBanner?: { ownerName: string; actorName: string; exitAction: string } | null;
 		nav: { href: string; label: string; icon: string; fab?: boolean; badge?: number }[];
 		notifications?: {
 			id: number;
@@ -40,6 +44,9 @@
 		quickAction?: { href: string; label: string; shortLabel?: string; icon: string } | null;
 		children: Snippet;
 	} = $props();
+
+	const activeTheme = $derived(theme ?? scheme);
+	const isCircle = $derived(activeTheme === 'circle');
 
 	const isNavigating = $derived(
 		Boolean(navigating.to?.route.id) &&
@@ -112,11 +119,16 @@
 	}
 </script>
 
-<div class="scheme-{scheme}">
+<div class="scheme-{activeTheme}">
 	<a class="skip-link" href="#main-content">Skip to main content</a>
 	<div class="min-h-dvh bg-canvas">
 		<div class="min-h-dvh w-full bg-canvas lg:grid lg:grid-cols-[244px_minmax(0,1fr)]">
-			<aside class="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface lg:flex">
+			<aside
+				class={[
+					'sticky top-0 hidden h-dvh flex-col border-r border-line lg:flex',
+					isCircle ? 'bg-brand-wash' : 'bg-surface'
+				]}
+			>
 				<a
 					class="flex min-h-16 items-center border-b border-line px-5 text-lg font-semibold tracking-tight text-ink"
 					href="/{scheme}"
@@ -124,7 +136,9 @@
 				>
 					care<span class="font-mono font-medium text-brand">OS</span>
 				</a>
-				<p class="kicker px-5 pt-5 pb-2">{scheme === 'doctor' ? 'Clinic' : 'Patient portal'}</p>
+				<p class="kicker px-5 pt-5 pb-2">
+					{isCircle ? 'Circle chart' : scheme === 'doctor' ? 'Clinic' : 'Patient portal'}
+				</p>
 				<nav class="flex flex-1 flex-col gap-0.5 px-2.5" aria-label="Primary navigation" data-sveltekit-preload-data="hover">
 					{#each nav as item (item.href)}
 						{@const active = current(item.href)}
@@ -134,7 +148,9 @@
 							class={[
 								'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors active:bg-brand-soft motion-reduce:transition-none',
 								active
-									? 'bg-brand-wash font-semibold text-brand-strong'
+									? isCircle
+										? 'bg-brand-soft font-semibold text-brand-strong'
+										: 'bg-brand-wash font-semibold text-brand-strong'
 									: 'font-medium text-muted hover:bg-surface-subtle hover:text-ink'
 							]}
 						>
@@ -148,7 +164,13 @@
 				</nav>
 				{#if who}
 					<div class="flex items-center gap-3 border-t border-line px-5 py-4">
-						<span class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-ink font-mono text-xs font-medium text-surface" aria-hidden="true">{monogram}</span>
+						<span
+							class={[
+								'grid h-9 w-9 shrink-0 place-items-center rounded-md font-mono text-xs font-medium text-surface',
+								isCircle ? 'bg-brand' : 'bg-ink'
+							]}
+							aria-hidden="true">{monogram}</span
+						>
 						<span class="min-w-0">
 							<span class="block truncate text-sm font-semibold text-ink">{who}</span>
 							<span class="block truncate text-xs text-muted">{role}</span>
@@ -157,47 +179,103 @@
 				{/if}
 			</aside>
 			<div class="relative pb-24 lg:min-h-dvh lg:pb-12">
-				<header class="sticky top-0 z-header flex min-h-14 items-center justify-between gap-2 border-b border-line bg-surface/95 px-4 py-1.5 backdrop-blur print:hidden lg:min-h-16 lg:justify-end lg:px-8">
-					{#if isNavigating}
-						<div class="nav-progress" aria-hidden="true"></div>
-					{/if}
-					<a class="text-lg font-semibold tracking-tight text-ink lg:hidden" href="/{scheme}" data-sveltekit-preload-data="hover">care<span class="font-mono font-medium text-brand">OS</span></a>
-					<div class="flex min-w-0 items-center justify-end gap-2">
-						{#if shown}
-							<div
-								class="flex min-w-0 max-w-[min(100%,20rem)] items-center gap-2 rounded-md bg-ink py-1.5 pl-3 pr-1.5 text-sm text-surface"
-								role="status"
-								onmouseenter={() => (noticePaused = true)}
-								onmouseleave={() => (noticePaused = false)}
-								onfocusin={() => (noticePaused = true)}
-								onfocusout={() => (noticePaused = false)}
-							>
-								<span class="line-clamp-2">{shown}</span>
-								<button
-									class="grid h-8 w-8 shrink-0 place-items-center rounded text-surface/85 hover:bg-surface/15 pointer-coarse:h-10 pointer-coarse:w-10"
-									type="button"
-									aria-label="Dismiss notice"
-									onclick={dismiss}
-								>
-									<Icon name="close" class="text-[16px]" />
-								</button>
+				{#if circleBanner}
+					<header class="sticky top-0 z-header border-b border-brand-tint bg-brand-soft/95 backdrop-blur print:hidden">
+						{#if isNavigating}
+							<div class="nav-progress" aria-hidden="true"></div>
+						{/if}
+						<div class="flex min-h-14 flex-wrap items-center justify-between gap-2 px-4 py-2 lg:min-h-16 lg:px-8">
+							<div class="flex min-w-0 items-center gap-2 text-brand-strong">
+								<Icon name="diversity_3" class="shrink-0 text-[20px] text-brand" />
+								<p class="min-w-0 truncate text-sm font-medium">
+									<span class="hidden sm:inline">Viewing </span><strong class="font-semibold text-ink">{circleBanner.ownerName}</strong><span class="hidden sm:inline">&rsquo;s chart</span>
+								</p>
 							</div>
+							<div class="flex min-w-0 items-center justify-end gap-2">
+								{#if shown}
+									<div
+										class="flex min-w-0 max-w-[min(100%,18rem)] items-center gap-2 rounded-md bg-ink py-1.5 pl-3 pr-1.5 text-sm text-surface"
+										role="status"
+										onmouseenter={() => (noticePaused = true)}
+										onmouseleave={() => (noticePaused = false)}
+										onfocusin={() => (noticePaused = true)}
+										onfocusout={() => (noticePaused = false)}
+									>
+										<span class="line-clamp-2">{shown}</span>
+										<button
+											class="grid h-8 w-8 shrink-0 place-items-center rounded text-surface/85 hover:bg-surface/15 pointer-coarse:h-10 pointer-coarse:w-10"
+											type="button"
+											aria-label="Dismiss notice"
+											onclick={dismiss}
+										>
+											<Icon name="close" class="text-[16px]" />
+										</button>
+									</div>
+								{/if}
+								{#if quickAction}
+									<a
+										class={['btn-sm-line shrink-0', activePath === quickAction.href && 'ring-2 ring-brand/25']}
+										href={quickAction.href}
+										data-sveltekit-preload-data="hover"
+										aria-current={activePath === quickAction.href ? 'page' : undefined}
+									>
+										<Icon name={quickAction.icon} class="text-[16px]" />
+										<span class="hidden sm:inline">{quickAction.label}</span>
+										<span class="sm:hidden">{quickAction.shortLabel ?? quickAction.label}</span>
+									</a>
+								{/if}
+								<form method="POST" action={circleBanner.exitAction} class="shrink-0">
+									<button class="btn-sm shrink-0" type="submit">
+										<Icon name="arrow_back" class="text-[16px]" />
+										Back to own account
+									</button>
+								</form>
+							</div>
+						</div>
+					</header>
+				{:else}
+					<header class="sticky top-0 z-header flex min-h-14 items-center justify-between gap-2 border-b border-line bg-surface/95 px-4 py-1.5 backdrop-blur print:hidden lg:min-h-16 lg:justify-end lg:px-8">
+						{#if isNavigating}
+							<div class="nav-progress" aria-hidden="true"></div>
 						{/if}
-						{#if quickAction}
-							<a
-								class={['btn-sm shrink-0', activePath === quickAction.href && 'ring-2 ring-brand/25']}
-								href={quickAction.href}
-								data-sveltekit-preload-data="hover"
-								aria-current={activePath === quickAction.href ? 'page' : undefined}
-							>
-								<Icon name={quickAction.icon} class="text-[16px]" />
-								<span class="hidden sm:inline">{quickAction.label}</span>
-								<span class="sm:hidden">{quickAction.shortLabel ?? quickAction.label}</span>
-							</a>
-						{/if}
-						<Bell notes={notifications} {markSeen} />
-					</div>
-				</header>
+						<a class="text-lg font-semibold tracking-tight text-ink lg:hidden" href="/{scheme}" data-sveltekit-preload-data="hover">care<span class="font-mono font-medium text-brand">OS</span></a>
+						<div class="flex min-w-0 items-center justify-end gap-2">
+							{#if shown}
+								<div
+									class="flex min-w-0 max-w-[min(100%,20rem)] items-center gap-2 rounded-md bg-ink py-1.5 pl-3 pr-1.5 text-sm text-surface"
+									role="status"
+									onmouseenter={() => (noticePaused = true)}
+									onmouseleave={() => (noticePaused = false)}
+									onfocusin={() => (noticePaused = true)}
+									onfocusout={() => (noticePaused = false)}
+								>
+									<span class="line-clamp-2">{shown}</span>
+									<button
+										class="grid h-8 w-8 shrink-0 place-items-center rounded text-surface/85 hover:bg-surface/15 pointer-coarse:h-10 pointer-coarse:w-10"
+										type="button"
+										aria-label="Dismiss notice"
+										onclick={dismiss}
+									>
+										<Icon name="close" class="text-[16px]" />
+									</button>
+								</div>
+							{/if}
+							{#if quickAction}
+								<a
+									class={['btn-sm shrink-0', activePath === quickAction.href && 'ring-2 ring-brand/25']}
+									href={quickAction.href}
+									data-sveltekit-preload-data="hover"
+									aria-current={activePath === quickAction.href ? 'page' : undefined}
+								>
+									<Icon name={quickAction.icon} class="text-[16px]" />
+									<span class="hidden sm:inline">{quickAction.label}</span>
+									<span class="sm:hidden">{quickAction.shortLabel ?? quickAction.label}</span>
+								</a>
+							{/if}
+							<Bell notes={notifications} {markSeen} />
+						</div>
+					</header>
+				{/if}
 				<main id="main-content" tabindex="-1" class="mx-auto w-full max-w-4xl outline-none lg:max-w-6xl lg:px-8 lg:pt-2">
 					<OfflineBanner {scheme} />
 					<PwaInstallBanner />
@@ -208,11 +286,17 @@
 	</div>
 
 	<nav
-		class="fixed inset-x-0 bottom-0 z-nav border-t border-line bg-surface pb-[max(0.35rem,env(safe-area-inset-bottom))] lg:hidden"
+		class={[
+			'fixed inset-x-0 bottom-0 z-nav border-t border-line pb-[max(0.35rem,env(safe-area-inset-bottom))] lg:hidden',
+			isCircle ? 'bg-brand-wash' : 'bg-surface'
+		]}
 		aria-label="Mobile navigation"
 		data-sveltekit-preload-data="hover"
 	>
-		<div class="mx-auto grid max-w-2xl grid-cols-5 items-stretch px-1">
+		<div
+			class="mx-auto grid max-w-2xl items-stretch px-1"
+			style:grid-template-columns="repeat({Math.max(1, nav.length)}, minmax(0, 1fr))"
+		>
 			{#each nav as item (item.href)}
 				{@const active = current(item.href)}
 				<a

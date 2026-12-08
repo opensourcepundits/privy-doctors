@@ -379,7 +379,11 @@ async function billFor(patientId: number, consultId: number | null) {
 	};
 }
 
-export async function loadPatientVisitReport(patientId: number, encounterId: number): Promise<ConsultationReport | null> {
+export async function loadPatientVisitReport(
+	patientId: number,
+	encounterId: number,
+	options?: { hidePrivate?: boolean; redactIdentity?: boolean }
+): Promise<ConsultationReport | null> {
 	if (!Number.isInteger(encounterId) || encounterId <= 0) return null;
 	const [owned] = await client<{ id: number; pid: string; consultation_id: number | null }[]>`
 		SELECT e.id, p.pid, e.consultation_id
@@ -390,7 +394,13 @@ export async function loadPatientVisitReport(patientId: number, encounterId: num
 	if (!owned) return null;
 	const [patient, record] = await Promise.all([
 		patientByPid(owned.pid),
-		visitByEncounter(patientId, encounterId, 0, owned.pid)
+		visitByEncounter(
+			patientId,
+			encounterId,
+			0,
+			owned.pid,
+			options?.hidePrivate ? { hidePrivate: true } : undefined
+		)
 	]);
 	if (!patient || !record) return null;
 	let clinician: Clinician = {
@@ -449,7 +459,18 @@ export async function loadPatientVisitReport(patientId: number, encounterId: num
 		timed: Boolean(owned.consultation_id)
 	});
 	await attachLinked(report, patientId, owned.consultation_id, record);
-	report.bill = await billFor(patientId, owned.consultation_id);
+	if (options?.redactIdentity) {
+		report.patient.dob = null;
+		report.patient.sex = '';
+		report.patient.phone = '';
+		report.patient.insurance = '';
+		report.patient.surgeries = surgeriesOf(
+			(patient.surgeries ?? []).filter((item: { eyes_only?: unknown }) => !item.eyes_only)
+		);
+		report.bill = null;
+	} else {
+		report.bill = await billFor(patientId, owned.consultation_id);
+	}
 	return report;
 }
 

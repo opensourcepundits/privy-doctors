@@ -2,6 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { actingPatient, bookAppointment, bookingBoard, patientAppointments } from '#lib/server/clinic';
 
 export function load({ locals }: { locals: App.Locals }) {
+	if (locals.circle) redirect(303, '/patient');
 	return { board: boardFor(locals) };
 }
 
@@ -15,6 +16,7 @@ async function boardFor(locals: App.Locals) {
 
 export const actions = {
 	book: async ({ request, locals }) => {
+		if (locals.circle) return fail(403, { message: 'Not available while viewing a circle chart.' });
 		if (!locals.user) redirect(303, '/login');
 		const patient = await actingPatient(locals.user);
 		if (!patient) redirect(303, '/login');

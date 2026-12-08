@@ -1,6 +1,7 @@
 import type { Handle } from '@sveltejs/kit/hooks';
 import { setClockProvider } from '#lib/format';
 import { userFromSession } from '#lib/server/auth';
+import { CIRCLE_COOKIE, circleCookieOptions, isAllowedCirclePath, resolveCircleSession } from '#lib/server/circle';
 import { currentUserClock, resolveUserClock, runWithUserClock } from '#lib/server/clock';
 
 setClockProvider(currentUserClock);
@@ -9,6 +10,29 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const clock = resolveUserClock(event.cookies, event.request);
 	return runWithUserClock(clock, async () => {
 		event.locals.user = await userFromSession(event.cookies.get('sid'));
+		event.locals.circle = null;
+
+		const circlePid = event.cookies.get(CIRCLE_COOKIE);
+		if (circlePid) {
+			if (event.locals.user?.role === 'patient') {
+				event.locals.circle = await resolveCircleSession(event.locals.user.id, circlePid);
+			}
+			if (!event.locals.circle) {
+				const { path, httpOnly, sameSite, secure } = circleCookieOptions(event.url);
+				event.cookies.delete(CIRCLE_COOKIE, { path, httpOnly, sameSite, secure });
+			}
+		}
+
+		if (
+			event.locals.circle &&
+			event.url.pathname.startsWith('/patient') &&
+			!isAllowedCirclePath(event.url.pathname, event.locals.circle) &&
+			event.request.method !== 'GET' &&
+			event.request.method !== 'HEAD'
+		) {
+			return new Response('Not allowed while viewing a circle chart', { status: 403 });
+		}
+
 		const response = await resolve(event);
 		response.headers.set('X-Content-Type-Options', 'nosniff');
 		response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');

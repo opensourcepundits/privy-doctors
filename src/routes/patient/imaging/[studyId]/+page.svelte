@@ -26,7 +26,7 @@
 	<p class="kicker mt-2">{data.study.added_by ? `Added by ${data.study.added_by}` : 'Clinically verified'} · {formatDate(data.study.performed_on)}</p>
 	<h1 class="display text-2xl font-bold text-ink">{data.study.title}</h1>
 	{#if data.study.facility}<p class="text-sm text-muted">{data.study.facility}</p>{/if}
-	{#if data.study.added_by && !data.preview}
+	{#if data.study.added_by && !data.readOnly}
 		<div class="mt-3">
 			<button
 				class="btn-icon-danger"
@@ -87,7 +87,9 @@
 			{#if data.study.outlook}<p class="mt-2 text-ink-secondary">{data.study.outlook}</p>{/if}
 		</article>
 	{/if}
-	<a class="btn" href="/patient/help">Message the care team about this result</a>
+	{#if !data.circle}
+		<a class="btn" href="/patient/help">Message the care team about this result</a>
+	{/if}
 </section>
 
 <ConfirmDialog

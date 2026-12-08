@@ -1,16 +1,19 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { ageLabel } from '#lib/format';
 import {
+	CIRCLE_COOKIE,
 	addTrusteeByCode,
 	addTrusteeByQr,
 	addedRecords,
+	circleCookieOptions,
 	circleLists,
 	lookupTrusteeByCode,
 	lookupTrusteeByQr,
 	removeAddedReport,
 	removeAddedScan,
 	removeTrustee,
-	setTrusteePower
+	setTrusteePower,
+	trusteeFor
 } from '#lib/server/circle';
 import { patientForUser } from '#lib/server/clinic';
 
@@ -31,6 +34,16 @@ export async function load({ locals, parent }) {
 }
 
 export const actions = {
+	open: async ({ request, locals, cookies, url }) => {
+		const patient = await signedIn(locals);
+		if (!patient) redirect(303, '/login');
+		const data = await request.formData();
+		const pid = String(data.get('pid') ?? '').trim();
+		const access = await trusteeFor(patient.id, pid);
+		if (!access) return fail(404, { message: 'That chart is not shared with you.' });
+		cookies.set(CIRCLE_COOKIE, access.pid, circleCookieOptions(url));
+		redirect(303, '/patient');
+	},
 	lookupScan: async ({ request, locals }) => {
 		const patient = await signedIn(locals);
 		if (!patient) redirect(303, '/login');

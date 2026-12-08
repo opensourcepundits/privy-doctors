@@ -22,7 +22,7 @@
 		</p>
 	</div>
 	<div class="flex flex-wrap gap-2">
-		{#if !data.preview}
+		{#if !data.readOnly}
 			<a class="btn-sm" href="/patient/tasks/new">
 				<Icon name="add_task" class="text-[16px]" />
 				Start tracking task
@@ -53,7 +53,11 @@
 					<p class="text-sm text-ink-secondary">{visit.duration_min} min · <Mention text={visit.doctor_name} />{#if visit.credentials}, {visit.credentials}{/if}</p>
 					{#if visit.location}<p class="text-sm text-muted">{visit.location}</p>{/if}
 					{#if visit.reason}<p class="mt-1 text-sm text-ink-secondary">{visit.reason}</p>{/if}
-					<BookingActions id={visit.id} status={visit.status} note={visit.response_note} slots={visit.slots} mode="patient" />
+					{#if !data.circle}
+						<BookingActions id={visit.id} status={visit.status} note={visit.response_note} slots={visit.slots} mode="patient" />
+					{:else if visit.response_note}
+						<p class="mt-2 text-sm text-muted">{visit.response_note}</p>
+					{/if}
 				</article>
 			{:else}
 				<p class="text-sm text-muted">No upcoming consultations.</p>
@@ -79,11 +83,11 @@
 			entries={monitoring.entries}
 			today={activeToday}
 			monitorBaseHref="/patient/monitoring"
-			upload
-			vaccinate={!data.preview}
-			canLogMonitoring={!data.preview}
-			canToggleMonitoring={!data.preview}
-			canEditMonitoring={!data.preview}
+			upload={!data.circle}
+			vaccinate={!data.readOnly}
+			canLogMonitoring={!data.readOnly}
+			canToggleMonitoring={!data.readOnly}
+			canEditMonitoring={!data.readOnly}
 			message={form && 'message' in form && !('monitoringBuilder' in form) ? form.message : ''}
 		/>
 	</section>

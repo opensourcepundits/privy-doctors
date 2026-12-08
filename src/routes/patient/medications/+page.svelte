@@ -65,7 +65,7 @@
 <header class="px-4 pt-5 lg:px-0">
 	<a class="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:text-brand-strong pointer-coarse:min-h-11" href="/patient">
 		<Icon name="arrow_back" class="text-[18px]" />
-		Home
+		{data.circle ? 'Chart' : 'Home'}
 	</a>
 	<p class="kicker mt-3">Active care plan</p>
 	<div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -108,7 +108,7 @@
 				{#each current as med (med.id)}
 					<article class="card">
 						<h3 class="font-semibold text-ink">{med.name}</h3>
-						<MedicineNotes itemId={med.id} notes={med.notes} earlier={med.earlier} editable message={noteError(med.id)} />
+						<MedicineNotes itemId={med.id} notes={med.notes} earlier={med.earlier} editable={!data.circle} message={noteError(med.id)} />
 					</article>
 				{/each}
 			</div>
@@ -124,7 +124,7 @@
 				<p class="text-xs text-muted">{med.remaining_label} · {med.refills}</p>
 				{#if med.prescription_completes}<p class="text-xs text-muted">Prescription completes {formatDate(med.prescription_completes)}</p>{/if}
 				{#if med.completes_on}<p class="text-xs text-muted">This medicine completes {formatDate(med.completes_on)}</p>{/if}
-				{#if med.isSelf && !data.preview}
+				{#if med.isSelf && !data.readOnly}
 					<div class="mt-2">
 						<button
 							class="btn-icon-danger"
@@ -138,50 +138,52 @@
 						</button>
 					</div>
 				{/if}
-				<MedicineNotes itemId={med.id} notes={med.notes} earlier={med.earlier} editable message={noteError(med.id)} />
+				<MedicineNotes itemId={med.id} notes={med.notes} earlier={med.earlier} editable={!data.circle} message={noteError(med.id)} />
 			</article>
 		{:else}
 			<p class="card text-sm text-muted">No active medications on file.</p>
 		{/each}
 	{/if}
 
-	<form
-		class="card space-y-3"
-		method="POST"
-		action="?/otc"
-		use:enhance={() => {
-			savingOtc = true;
-			return async ({ update }) => {
-				savingOtc = false;
-				await update();
-			};
-		}}
-	>
-		<h2 class="font-semibold text-ink">Add an over-the-counter supplement</h2>
-		<div class="grid gap-3 sm:grid-cols-2">
-			<div class="space-y-1">
-				<label class="block text-sm font-medium text-ink" for="otc-name">Supplement or medicine name</label>
-				<input class="field" id="otc-name" name="name" placeholder="e.g. Vitamin D3" required />
+	{#if !data.circle}
+		<form
+			class="card space-y-3"
+			method="POST"
+			action="?/otc"
+			use:enhance={() => {
+				savingOtc = true;
+				return async ({ update }) => {
+					savingOtc = false;
+					await update();
+				};
+			}}
+		>
+			<h2 class="font-semibold text-ink">Add an over-the-counter supplement</h2>
+			<div class="grid gap-3 sm:grid-cols-2">
+				<div class="space-y-1">
+					<label class="block text-sm font-medium text-ink" for="otc-name">Supplement or medicine name</label>
+					<input class="field" id="otc-name" name="name" placeholder="e.g. Vitamin D3" required />
+				</div>
+				<div class="space-y-1">
+					<label class="block text-sm font-medium text-ink" for="otc-detail">Dosage and frequency</label>
+					<input class="field" id="otc-detail" name="detail" placeholder="e.g. 1000 IU once daily with food" />
+				</div>
 			</div>
-			<div class="space-y-1">
-				<label class="block text-sm font-medium text-ink" for="otc-detail">Dosage and frequency</label>
-				<input class="field" id="otc-detail" name="detail" placeholder="e.g. 1000 IU once daily with food" />
-			</div>
-		</div>
-		{#if form?.message}
-			<p class="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger-fg" role="alert">{form.message}</p>
-		{/if}
-		<button class="btn" type="submit" disabled={savingOtc} aria-busy={savingOtc}>
-			{savingOtc ? 'Saving…' : 'Save to my records'}
-		</button>
-	</form>
+			{#if form?.message}
+				<p class="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger-fg" role="alert">{form.message}</p>
+			{/if}
+			<button class="btn" type="submit" disabled={savingOtc} aria-busy={savingOtc}>
+				{savingOtc ? 'Saving…' : 'Save to my records'}
+			</button>
+		</form>
+	{/if}
 
 	<h2 class="display text-lg font-semibold text-ink">Past and discontinued</h2>
 	{#each past as med (med.id)}
 		<article class="card">
 			<p class="font-semibold text-ink">{med.name} {med.strength}</p>
 			<p class="text-sm text-ink-secondary capitalize">{med.status} · <Mention text={med.prescriber} /></p>
-			{#if med.isSelf && !data.preview}
+			{#if med.isSelf && !data.readOnly}
 				<div class="mt-2">
 					<button
 						class="btn-icon-danger"
@@ -195,7 +197,7 @@
 					</button>
 				</div>
 			{/if}
-			<MedicineNotes itemId={med.id} notes={med.notes} earlier={med.earlier} editable message={noteError(med.id)} />
+			<MedicineNotes itemId={med.id} notes={med.notes} earlier={med.earlier} editable={!data.circle} message={noteError(med.id)} />
 		</article>
 	{:else}
 		<p class="text-sm text-muted">No past or discontinued medications.</p>

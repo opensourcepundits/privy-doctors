@@ -1,5 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { calendarEventsFromMedGraph } from '#lib/care-calendar';
+import { eyesOn } from '#lib/eyes';
 import { liveDay } from '#lib/format';
 import { buildMedGraphData } from '#lib/med-graphs';
 import {
@@ -9,6 +10,7 @@ import {
 	deleteSelfPrescription,
 	monitoringEntriesForPatient,
 	monitoringPlansForPatient,
+	portalPatientFor,
 	prescriptionsFor,
 	removePrescriptionItemNote,
 	selfReportsFor
@@ -17,15 +19,22 @@ import {
 export async function load({ locals }) {
 	const today = liveDay();
 	if (!locals.user) redirect(303, '/login');
-	const patient = await actingPatient(locals.user);
+	const patient = await portalPatientFor(locals);
 	if (!patient) redirect(303, '/login');
-	const [prescriptions, doseLogs, monitoringPlans, monitoringEntries, selfReports] = await Promise.all([
+	const hidePrivate = Boolean(locals.circle);
+	const [rawPrescriptions, doseLogs, monitoringPlans, rawMonitoringEntries, rawSelfReports] = await Promise.all([
 		prescriptionsFor(patient.id),
 		allDoseLogsFor(patient.id),
-		monitoringPlansForPatient(patient.id),
+		monitoringPlansForPatient(patient.id, hidePrivate ? { forDoctor: true } : undefined),
 		monitoringEntriesForPatient(patient.id),
 		selfReportsFor(patient.id)
 	]);
+	const prescriptions = hidePrivate ? rawPrescriptions.filter((row) => !eyesOn(row.eyes_only)) : rawPrescriptions;
+	const selfReports = hidePrivate ? rawSelfReports.filter((row) => !eyesOn(row.eyes_only)) : rawSelfReports;
+	const visiblePlanIds = new Set(monitoringPlans.map((plan) => plan.id));
+	const monitoringEntries = hidePrivate
+		? rawMonitoringEntries.filter((entry) => visiblePlanIds.has(entry.plan_id))
+		: rawMonitoringEntries;
 	const medData = buildMedGraphData({
 		prescriptions,
 		doseLogs,
@@ -50,6 +59,7 @@ async function reader(locals: App.Locals) {
 
 export const actions = {
 	note: async ({ request, locals }) => {
+		if (locals.circle) return fail(403, { noteMessage: 'This chart is read-only from My circle.' });
 		const patient = await reader(locals);
 		const data = await request.formData();
 		const item = Number(data.get('item'));
@@ -58,6 +68,7 @@ export const actions = {
 		return { noted: true };
 	},
 	removeNote: async ({ request, locals }) => {
+		if (locals.circle) return fail(403, { noteMessage: 'This chart is read-only from My circle.' });
 		const patient = await reader(locals);
 		const data = await request.formData();
 		const result = await removePrescriptionItemNote(patient.id, Number(data.get('id')));
@@ -65,6 +76,7 @@ export const actions = {
 		return { removed: true };
 	},
 	removeSelf: async ({ request, locals }) => {
+		if (locals.circle) return fail(403, { noteMessage: 'This chart is read-only from My circle.' });
 		if (!locals.user || locals.user.role !== 'patient') return fail(401, { noteMessage: 'Sign in required.' });
 		const patient = await reader(locals);
 		const data = await request.formData();

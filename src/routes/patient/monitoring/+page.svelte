@@ -93,7 +93,7 @@
 			value={activeTab}
 			onchange={(next) => (tabOverride = next)}
 		/>
-		{#if !data.preview}
+		{#if !data.readOnly}
 			<a class="btn-sm shrink-0" href="/patient/tasks/new?from=monitoring">
 				<Icon name="add_task" class="text-[16px]" />
 				Start tracking task
@@ -191,7 +191,7 @@
 									<p class="text-sm text-ink-secondary">{plan.instructions}</p>
 								{/if}
 
-								{#if !data.preview}
+								{#if !data.readOnly}
 									<div class="flex flex-wrap items-center gap-2">
 										<button
 											class="btn-sm-line"
@@ -271,7 +271,7 @@
 									entries={planEntries}
 									today={activeToday}
 									initialPlanIds={[plan.id]}
-									allowDeleteEntry={!data.preview}
+									allowDeleteEntry={!data.readOnly}
 									embedded
 								/>
 							</div>
@@ -282,7 +282,7 @@
 		{:else}
 			<article class="card space-y-3 text-sm text-muted">
 				<p>You don’t have any monitoring plans yet. Start one for blood pressure &amp; heart rate, blood glucose, temperature, pain, weight, rehab exercises, or any custom routine.</p>
-				{#if !data.preview}
+				{#if !data.readOnly}
 					<a class="btn" href="/patient/tasks/new?from=monitoring">
 						<Icon name="add_task" class="text-lg" />
 						Start tracking task

@@ -3,7 +3,8 @@ import { liveDay } from '#lib/format';
 import { readMonitoringPlanForm } from '#lib/monitoring';
 import { createSelfMonitoringPlan, patientForUser } from '#lib/server/clinic';
 
-export function load({ url }: { url: URL }) {
+export function load({ locals, url }: { locals: App.Locals; url: URL }) {
+	if (locals.circle) redirect(303, '/patient/tasks');
 	const fromMonitoring = url.searchParams.get('from') === 'monitoring';
 	return {
 		today: liveDay(),
@@ -14,6 +15,9 @@ export function load({ url }: { url: URL }) {
 
 export const actions = {
 	createMonitoring: async ({ request, locals, url }) => {
+		if (locals.circle) {
+			return fail(403, { message: 'This chart is read-only from My circle.' });
+		}
 		if (!locals.user || locals.user.role !== 'patient') {
 			return fail(401, { message: 'Sign in as the patient to start a tracking task.' });
 		}

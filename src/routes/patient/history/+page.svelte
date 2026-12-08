@@ -151,16 +151,16 @@
 							vitals: () => '/patient/vitals',
 							prescriptions: () => '/patient/prescriptions',
 							medications: () => '/patient/medications',
-							privacy: true,
-							removable: !data.preview,
-							share: !data.preview
+							privacy: !data.readOnly,
+							removable: !data.readOnly,
+							share: !data.readOnly
 						}
 					)}
 			<Timeline
 				{events}
 				back={page.url.pathname + page.url.search}
 				emptyHref={view !== 'all' ? '?view=all' : ''}
-				removeAction={!data.preview ? '?/remove' : ''}
+				removeAction={!data.readOnly ? '?/remove' : ''}
 			/>
 		{/if}
 	{:catch}

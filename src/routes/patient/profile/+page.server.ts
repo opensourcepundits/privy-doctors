@@ -19,6 +19,7 @@ import {
 import { pushSettingsForUser, saveNotificationPreferences } from '#lib/server/push';
 
 export function load({ locals }: { locals: App.Locals }) {
+	if (locals.circle) redirect(303, '/patient');
 	const preview = locals.user?.role === 'doctor';
 	const patientPromise = locals.user ? actingPatient(locals.user) : Promise.resolve(null);
 	return {
@@ -78,6 +79,7 @@ export function load({ locals }: { locals: App.Locals }) {
 
 export const actions = {
 	update: async ({ request, locals }) => {
+		if (locals.circle) return fail(403, { message: 'Not available while viewing a circle chart.' });
 		if (!locals.user) redirect(303, '/login');
 		const patient = await actingPatient(locals.user);
 		if (!patient) redirect(303, '/login');
@@ -92,6 +94,7 @@ export const actions = {
 		redirect(303, `/patient/profile?notice=${encodeURIComponent('Profile updated')}`);
 	},
 	code: async ({ locals }) => {
+		if (locals.circle) return fail(403, { message: 'Not available while viewing a circle chart.' });
 		if (!locals.user || locals.user.role !== 'patient') redirect(303, '/login');
 		const patient = await patientForUser(locals.user.id);
 		if (!patient) redirect(303, '/login');
@@ -99,6 +102,7 @@ export const actions = {
 		redirect(303, `/patient/profile?notice=${encodeURIComponent('Access code created')}`);
 	},
 	shred: async ({ locals, request }) => {
+		if (locals.circle) return fail(403, { shred: true, message: 'Not available while viewing a circle chart.' });
 		if (!locals.user || locals.user.role !== 'patient') redirect(303, '/login');
 		const patient = await patientForUser(locals.user.id);
 		if (!patient) redirect(303, '/login');
@@ -113,6 +117,7 @@ export const actions = {
 		redirect(303, `/patient/profile?notice=${encodeURIComponent('Medical record deleted')}`);
 	},
 	notifications: async ({ locals, request }) => {
+		if (locals.circle) return fail(403, { notifications: true, message: 'Not available while viewing a circle chart.' });
 		if (!locals.user || locals.user.role !== 'patient') redirect(303, '/login');
 		const data = await request.formData();
 		const pushEnabled = data.get('push_enabled') === 'yes';

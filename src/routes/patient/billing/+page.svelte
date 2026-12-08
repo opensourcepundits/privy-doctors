@@ -86,10 +86,7 @@
 	{@const isPaid = invoice.status === 'paid'}
 	{@const count = linkedCount(invoice)}
 	<article class="card card-fill">
-		<div class="flex items-center justify-between gap-2">
-			<p class="nums text-xs font-semibold tracking-wide text-muted">{invoice.code}</p>
-			<Badge tone={isPaid ? 'success' : 'warning'}>{isPaid ? 'Paid' : 'Pending'}</Badge>
-		</div>
+		<p class="nums text-xs font-semibold tracking-wide text-muted">{invoice.code}</p>
 
 		<h3 class="display mt-1.5 line-clamp-1 text-base font-semibold text-ink" title={invoice.title}>
 			{invoice.title}
