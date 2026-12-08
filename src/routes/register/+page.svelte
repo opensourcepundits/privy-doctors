@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import AuthShell from '#lib/components/AuthShell.svelte';
+	import PasswordField from '#lib/components/PasswordField.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import type { PageProps } from './$types';
@@ -67,7 +68,15 @@
 			<label class="block text-sm font-semibold text-ink" for="password">
 				Password <span class="text-danger-fg" aria-hidden="true">*</span>
 			</label>
-			<input class="field mt-1" id="password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="password-hint" />
+			<PasswordField
+				class="mt-1"
+				id="password"
+				name="password"
+				autocomplete="new-password"
+				minlength={8}
+				required
+				describedBy="password-hint"
+			/>
 			<p class="mt-1 text-xs text-muted" id="password-hint">At least 8 characters.</p>
 		</div>
 		<div>

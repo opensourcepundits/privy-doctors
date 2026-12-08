@@ -1572,6 +1572,8 @@ export type VisitRecord = {
 	role: string;
 	practice: string;
 	location: string;
+	locationPinUrl?: string;
+	locationPinLabel?: string;
 	kind: string;
 	focus: string;
 	findings: string;
@@ -1974,6 +1976,8 @@ async function consultParts(patientId: number, consultId: number) {
 			specialty: string | null;
 			practice: string | null;
 			location: string | null;
+			location_pin_url: string | null;
+			location_pin_label: string | null;
 			edit_copy: boolean;
 		}[]
 	>`
@@ -2030,6 +2034,8 @@ export async function visitByEncounter(
 			doctor_role: string;
 			practice: string | null;
 			location: string | null;
+			location_pin_url: string | null;
+			location_pin_label: string | null;
 			kind: string;
 			focus: string | null;
 			findings: string | null;
@@ -2065,6 +2071,8 @@ export async function visitByEncounter(
 			role: openedVisit.doctor_role,
 			practice: openedVisit.practice ?? '',
 			location: openedVisit.location ?? '',
+			locationPinUrl: openedVisit.location_pin_url ?? linked?.consult.location_pin_url ?? '',
+			locationPinLabel: openedVisit.location_pin_label ?? linked?.consult.location_pin_label ?? '',
 			kind: openedVisit.kind,
 			focus: openedVisit.focus ?? '',
 			findings: openedVisit.findings ?? '',
@@ -2123,6 +2131,8 @@ export async function visitByConsult(patientId: number, consultId: number, docto
 			role: consult.specialty ?? '',
 			practice: consult.practice ?? '',
 			location: consult.location ?? '',
+			locationPinUrl: consult.location_pin_url ?? '',
+			locationPinLabel: consult.location_pin_label ?? '',
 			kind: consult.specialty ? `${consult.specialty} Consult` : 'Consultation',
 			focus: titled || (consult.narrative?.trim() ? consult.narrative.trim().split('\n')[0] : 'Consultation in progress'),
 			findings: '',
@@ -3525,9 +3535,37 @@ export async function removeConsultEntry(id: number) {
 	await client`DELETE FROM consultation_entries WHERE id = ${id}`;
 }
 
-export async function saveNarrative(consultId: number, narrative: string, modality: string) {
+export async function saveConsultLocationPin(
+	consultId: number,
+	locationPinUrl: string | null,
+	locationPinLabel: string | null
+) {
+	await client`
+		UPDATE consultations
+		SET location_pin_url = ${locationPinUrl}, location_pin_label = ${locationPinUrl ? locationPinLabel : null}
+		WHERE id = ${consultId} AND status = 'in_session'
+	`;
+}
+
+export async function saveNarrative(
+	consultId: number,
+	narrative: string,
+	modality: string,
+	pin?: { locationPinUrl: string | null; locationPinLabel: string | null }
+) {
 	const [consult] = await client<{ patient_id: number }[]>`SELECT patient_id FROM consultations WHERE id = ${consultId}`;
 	if (!consult) return;
+	if (pin) {
+		await client`
+			UPDATE consultations
+			SET narrative = ${await sealText(consult.patient_id, 'narrative', narrative)},
+				modality = ${modality},
+				location_pin_url = ${pin.locationPinUrl},
+				location_pin_label = ${pin.locationPinUrl ? pin.locationPinLabel : null}
+			WHERE id = ${consultId}
+		`;
+		return;
+	}
 	await client`
 		UPDATE consultations
 		SET narrative = ${await sealText(consult.patient_id, 'narrative', narrative)}, modality = ${modality}
@@ -4907,6 +4945,8 @@ export async function finalizeConsult(
 			status: string;
 			uid: string | null;
 			narrative: string | null;
+			location_pin_url: string | null;
+			location_pin_label: string | null;
 			completes_on: Date | string | null;
 		}[]
 	>`SELECT * FROM consultations WHERE id = ${consultId}`;
@@ -4947,14 +4987,14 @@ export async function finalizeConsult(
 	const billCode = chartCode('INV', Number(consult.doctor_id), chart.pid, Number(consult.id));
 	const { date, stamp } = nowLocal();
 	const [encounter] = await client<{ id: number }[]>`
-		INSERT INTO encounters (patient_id, doctor_name, doctor_role, practice, occurred_on, kind, focus, findings, plan, location, status, consultation_id)
+		INSERT INTO encounters (patient_id, doctor_name, doctor_role, practice, occurred_on, kind, focus, findings, plan, location, location_pin_url, location_pin_label, status, consultation_id)
 		VALUES (
 			${consult.patient_id}, ${doctor.name}, ${doctor.specialty}, ${doctor.practice},
 			${date}, ${`${doctor.specialty} Consult`},
 			${await sealText(consult.patient_id, 'focus', focus)},
 			${await sealText(consult.patient_id, 'findings', openedConsult.narrative ?? '')},
 			${await sealText(consult.patient_id, 'plan', 'Orders authorized and transmitted.')},
-			${doctor.location}, 'finalized', ${consult.id}
+			${doctor.location}, ${consult.location_pin_url ?? null}, ${consult.location_pin_label ?? null}, 'finalized', ${consult.id}
 		)
 		RETURNING id
 	`;

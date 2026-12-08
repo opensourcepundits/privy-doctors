@@ -4,16 +4,20 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import ConsultTimer from '#lib/components/ConsultTimer.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import LocationPinCard from '#lib/components/LocationPinCard.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Mention from '#lib/components/Mention.svelte';
 	import SignupLink from '#lib/components/SignupLink.svelte';
 	import { ageOn, formatDate } from '#lib/format';
+	import { googleMapsUrlForCoords, parseGoogleMapsPin } from '#lib/maps';
 	import type { PageProps } from './$types';
 
 	type Modality = 'in_person' | 'telehealth';
 	type LocalDraft = {
 		narrative?: string;
 		modality?: Modality;
+		pinUrl?: string;
+		pinLabel?: string;
 		savedAt?: number;
 	};
 
@@ -21,6 +25,12 @@
 	let modality = $state<Modality>('in_person');
 	let kind = $state('Vital Sign');
 	let narrative = $state('');
+	let pinUrl = $state('');
+	let pinLabel = $state('');
+	let locating = $state(false);
+	let savingPin = $state(false);
+	let pinStatus = $state('');
+	let pinClientError = $state('');
 	let loadedId = 0;
 	let hydratedDraftId = 0;
 	let modalityToast = $state('');
@@ -40,7 +50,18 @@
 
 	const serverModality = $derived<Modality>(data.consult.modality === 'telehealth' ? 'telehealth' : 'in_person');
 	const serverNarrative = $derived(data.consult.narrative ?? '');
-	const dirty = $derived(narrative !== serverNarrative || modality !== serverModality);
+	const serverPinUrl = $derived(data.consult.location_pin_url ?? '');
+	const serverPinLabel = $derived(data.consult.location_pin_label ?? '');
+	const parsedPin = $derived(parseGoogleMapsPin(pinUrl));
+	const pinErrorMessage = $derived(
+		pinClientError || (form && 'pinError' in form && typeof form.pinError === 'string' ? form.pinError : '')
+	);
+	const dirty = $derived(
+		narrative !== serverNarrative ||
+			modality !== serverModality ||
+			pinUrl.trim() !== serverPinUrl ||
+			pinLabel.trim() !== serverPinLabel
+	);
 
 	function draftKey(consultId: number) {
 		return `careos:consult-draft:${consultId}`;
@@ -56,6 +77,8 @@
 			return {
 				narrative: typeof candidate.narrative === 'string' ? candidate.narrative : undefined,
 				modality: candidate.modality === 'telehealth' || candidate.modality === 'in_person' ? candidate.modality : undefined,
+				pinUrl: typeof candidate.pinUrl === 'string' ? candidate.pinUrl : undefined,
+				pinLabel: typeof candidate.pinLabel === 'string' ? candidate.pinLabel : undefined,
 				savedAt: typeof candidate.savedAt === 'number' ? candidate.savedAt : undefined
 			};
 		} catch {
@@ -63,9 +86,20 @@
 		}
 	}
 
-	function writeDraft(consultId: number, nextNarrative: string, nextModality: Modality) {
+	function writeDraft(
+		consultId: number,
+		nextNarrative: string,
+		nextModality: Modality,
+		nextPinUrl = pinUrl,
+		nextPinLabel = pinLabel
+	) {
 		try {
-			if (nextNarrative === serverNarrative && nextModality === serverModality) {
+			if (
+				nextNarrative === serverNarrative &&
+				nextModality === serverModality &&
+				nextPinUrl.trim() === serverPinUrl &&
+				nextPinLabel.trim() === serverPinLabel
+			) {
 				window.localStorage.removeItem(draftKey(consultId));
 				draftStatus = 'clean';
 				return;
@@ -73,6 +107,8 @@
 			const payload: LocalDraft = {
 				narrative: nextNarrative,
 				modality: nextModality,
+				pinUrl: nextPinUrl,
+				pinLabel: nextPinLabel,
 				savedAt: Date.now()
 			};
 			window.localStorage.setItem(draftKey(consultId), JSON.stringify(payload));
@@ -94,7 +130,45 @@
 	function revertLocalDraft() {
 		narrative = serverNarrative;
 		modality = serverModality;
+		pinUrl = serverPinUrl;
+		pinLabel = serverPinLabel;
+		pinClientError = '';
+		pinStatus = '';
 		clearDraft(data.consult.id);
+	}
+
+	function handlePinInput() {
+		pinClientError = '';
+		pinStatus = '';
+		writeDraft(data.consult.id, narrative, modality, pinUrl, pinLabel);
+	}
+
+	function useCurrentLocation() {
+		if (locating) return;
+		pinClientError = '';
+		pinStatus = '';
+		if (!navigator.geolocation) {
+			pinClientError = 'Location services are not available in this browser. Paste a Google Maps link instead.';
+			return;
+		}
+		locating = true;
+		navigator.geolocation.getCurrentPosition(
+			(pos) => {
+				locating = false;
+				pinUrl = googleMapsUrlForCoords(pos.coords.latitude, pos.coords.longitude);
+				pinStatus = 'Current location captured. Save pin or continue to orders to keep it.';
+				writeDraft(data.consult.id, narrative, modality, pinUrl, pinLabel);
+			},
+			(err) => {
+				locating = false;
+				if (err.code === err.PERMISSION_DENIED) {
+					pinClientError = 'Location permission was blocked. Allow location access or paste a Google Maps link.';
+				} else {
+					pinClientError = 'Could not read your current location. Try again or paste a Google Maps link.';
+				}
+			},
+			{ enableHighAccuracy: true, timeout: 10000 }
+		);
 	}
 
 	function chooseModality(value: Modality) {
@@ -167,6 +241,8 @@
 		loadedId = data.consult.id;
 		modality = serverModality;
 		narrative = serverNarrative;
+		pinUrl = serverPinUrl;
+		pinLabel = serverPinLabel;
 		draftStatus = 'clean';
 	});
 
@@ -178,9 +254,14 @@
 		if (!saved) return;
 		const hasNarrativeDiff = typeof saved.narrative === 'string' && saved.narrative.trim().length > 0 && saved.narrative !== serverNarrative;
 		const hasModalityDiff = saved.modality != null && saved.modality !== serverModality;
-		if (hasNarrativeDiff || hasModalityDiff) {
+		const hasPinDiff =
+			(typeof saved.pinUrl === 'string' && saved.pinUrl.trim() !== serverPinUrl) ||
+			(typeof saved.pinLabel === 'string' && saved.pinLabel.trim() !== serverPinLabel);
+		if (hasNarrativeDiff || hasModalityDiff || hasPinDiff) {
 			if (typeof saved.narrative === 'string') narrative = saved.narrative;
 			if (saved.modality) modality = saved.modality;
+			if (typeof saved.pinUrl === 'string') pinUrl = saved.pinUrl;
+			if (typeof saved.pinLabel === 'string') pinLabel = saved.pinLabel;
 			draftStatus = 'restored';
 		} else {
 			clearDraft(id);
@@ -311,6 +392,134 @@
 		{#if modalityToast}
 			<p class="mt-2 rounded-full bg-ink px-3 py-1 text-center text-xs font-medium text-surface" role="status">{modalityToast}</p>
 		{/if}
+	</article>
+
+	<article class="card space-y-3">
+		<div class="flex flex-wrap items-start justify-between gap-2">
+			<div>
+				<h3 class="display flex items-center gap-1.5 text-[15px] font-bold text-ink">
+					<Icon name="location_on" class="text-brand" />
+					Consultation location pin
+				</h3>
+				<p class="mt-0.5 text-xs text-muted">
+					Attach a Google Maps pin for this visit (clinic room, hospital wing, or house call).
+				</p>
+			</div>
+			<div class="flex flex-wrap items-center gap-2">
+				<button
+					class="btn-sm-line"
+					type="button"
+					disabled={locating}
+					onclick={useCurrentLocation}
+				>
+					<Icon name="my_location" class="text-[16px]" />
+					{locating ? 'Locating…' : 'Use current location'}
+				</button>
+				<a
+					class="btn-sm-line"
+					href="https://www.google.com/maps"
+					target="_blank"
+					rel="noopener noreferrer"
+				>
+					<Icon name="map" class="text-[16px]" />
+					Find on Google Maps
+				</a>
+			</div>
+		</div>
+
+		<form
+			class="space-y-3"
+			method="POST"
+			action="?/pin"
+			use:enhance={() => {
+				savingPin = true;
+				pinClientError = '';
+				pinStatus = '';
+				return async ({ result, update }) => {
+					savingPin = false;
+					if (result.type === 'success') {
+						pinStatus = pinUrl.trim() ? 'Location pin saved to consultation.' : 'Location pin removed.';
+						await update({ reset: false });
+						writeDraft(data.consult.id, narrative, modality, pinUrl, pinLabel);
+						return;
+					}
+					await update({ reset: false });
+				};
+			}}
+		>
+			<div class="grid gap-3 sm:grid-cols-2">
+				<label class="block text-xs font-semibold text-ink" for="consult-pin-url">
+					Google Maps link or coordinates
+					<input
+						class="field mt-1"
+						id="consult-pin-url"
+						name="location_pin_url"
+						type="text"
+						autocomplete="off"
+						bind:value={pinUrl}
+						oninput={handlePinInput}
+						placeholder="https://maps.app.goo.gl/... or 25.2048, 55.2708"
+					/>
+				</label>
+				<label class="block text-xs font-semibold text-ink" for="consult-pin-label">
+					Place label <span class="font-normal text-muted">(optional)</span>
+					<input
+						class="field mt-1"
+						id="consult-pin-label"
+						name="location_pin_label"
+						type="text"
+						maxlength="120"
+						autocomplete="off"
+						bind:value={pinLabel}
+						oninput={handlePinInput}
+						placeholder="e.g. Patient's home, Clinic Suite 204"
+					/>
+				</label>
+			</div>
+
+			{#if pinErrorMessage}
+				<p class="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-xs text-danger-fg" role="alert">
+					{pinErrorMessage}
+				</p>
+			{:else if pinUrl.trim() && parsedPin.error}
+				<p class="rounded-lg border border-warning-border bg-warning-soft px-3 py-2 text-xs text-warning-fg" role="status">
+					{parsedPin.error}
+				</p>
+			{:else if pinStatus}
+				<p class="text-xs font-semibold text-success-fg" role="status">{pinStatus}</p>
+			{/if}
+
+			{#if parsedPin.url}
+				<LocationPinCard url={parsedPin.url} label={pinLabel} compact showMapByDefault={false} />
+			{/if}
+
+			<div class="flex flex-wrap items-center gap-2">
+				<button
+					class="btn-sm"
+					type="submit"
+					disabled={savingPin || (Boolean(pinUrl.trim()) && Boolean(parsedPin.error))}
+				>
+					<Icon name="pin_drop" class="text-[16px]" />
+					{savingPin ? 'Saving pin…' : serverPinUrl ? 'Update location pin' : 'Save location pin'}
+				</button>
+				{#if serverPinUrl || pinUrl.trim()}
+					<button
+						class="btn-sm-line"
+						type="button"
+						disabled={savingPin}
+						onclick={() => {
+							pinUrl = '';
+							pinLabel = '';
+							pinClientError = '';
+							pinStatus = serverPinUrl ? 'Pin cleared — save or continue to remove from chart.' : '';
+							writeDraft(data.consult.id, narrative, modality, '', '');
+						}}
+					>
+						Clear
+					</button>
+				{/if}
+			</div>
+		</form>
 	</article>
 
 	<div class="grid items-start gap-4 lg:grid-cols-2">
@@ -489,6 +698,8 @@
 			};
 		}}
 	>
+		<input type="hidden" name="location_pin_url" value={pinUrl} />
+		<input type="hidden" name="location_pin_label" value={pinLabel} />
 		<button class="btn btn-block" type="submit" disabled={continuing}>
 			{continuing ? 'Saving notes…' : 'Proceed to orders and disposition'}
 			<Icon name="arrow_forward" class="text-xl" />

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import AuthShell from '#lib/components/AuthShell.svelte';
+	import PasswordField from '#lib/components/PasswordField.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -37,7 +38,7 @@
 		<label class="block text-sm font-semibold text-ink" for="email">Email</label>
 		<input class="field" id="email" name="email" type="email" autocomplete="email" required value={form?.email ?? ''} />
 		<label class="block pt-2 text-sm font-semibold text-ink" for="password">Password</label>
-		<input class="field" id="password" name="password" type="password" autocomplete="current-password" required />
+		<PasswordField id="password" name="password" autocomplete="current-password" required />
 		<p class="text-right text-sm">
 			<a class="inline-flex min-h-9 items-center font-semibold text-brand hover:underline pointer-coarse:min-h-11" href="/login/forgot" onclick={carryEmail}>
 				Forgot password?
