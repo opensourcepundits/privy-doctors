@@ -667,6 +667,17 @@
 				<p class="font-semibold text-ink">{pass.clinician.name}, {pass.clinician.credentials}</p>
 				<p class="text-ink-secondary">{pass.clinician.specialty} · {pass.clinician.practice}</p>
 				<p class="text-muted">{pass.clinician.location}</p>
+				{#if pass.clinician.location_pin_url}
+					<a
+						class="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+						href={pass.clinician.location_pin_url}
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						<Icon name="location_on" class="text-[15px]" />
+						Open practice in Google Maps
+					</a>
+				{/if}
 				{#if pass.clinician.phone}<p class="mt-1 text-ink-secondary">Clinic line {pass.clinician.phone}</p>{/if}
 			{/if}
 		</CollapsibleCard>

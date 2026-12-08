@@ -10,6 +10,7 @@ function attach<T, E extends Record<string, unknown>>(row: T, extra: E): T & E {
 }
 import { tagsFrom } from '#lib/doses';
 import { eyesOn } from '#lib/eyes';
+import { parseGoogleMapsPin } from '#lib/maps';
 import {
 	describeMonitoringPlan,
 	extractBpHrFromEntry,
@@ -90,7 +91,15 @@ export async function doctorForUser(userId: number) {
 export async function updateDoctorProfile(
 	doctorId: number,
 	userId: number | null,
-	input: { name: string; credentials: string; specialty: string; practice: string; location: string; phone: string }
+	input: {
+		name: string;
+		credentials: string;
+		specialty: string;
+		practice: string;
+		location: string;
+		locationPinUrl?: string;
+		phone: string;
+	}
 ) {
 	const name = input.name.trim();
 	const credentials = input.credentials.trim();
@@ -98,11 +107,13 @@ export async function updateDoctorProfile(
 	const practice = input.practice.trim();
 	const location = input.location.trim();
 	const phone = input.phone.trim();
+	const parsedPin = parseGoogleMapsPin(input.locationPinUrl ?? '');
 	if (name.length < 2 || name.length > 80) return { error: 'Enter the name as it should appear on the profile.' };
 	if (credentials.length < 2 || credentials.length > 40) return { error: 'Enter the credentials, such as MD, FACC.' };
 	if (specialty.length < 2 || specialty.length > 80) return { error: 'Enter the specialty.' };
 	if (practice.length < 2 || practice.length > 160) return { error: 'Enter the practice name.' };
 	if (location.length < 2 || location.length > 160) return { error: 'Enter the practice location.' };
+	if (parsedPin.error) return { error: parsedPin.error };
 	if (phone && (phone.length > 40 || !/^[+0-9()\-.\s]+$/.test(phone))) {
 		return { error: 'Enter a phone number using digits, spaces, and + ( ) - .' };
 	}
@@ -110,7 +121,8 @@ export async function updateDoctorProfile(
 		await sql`
 			UPDATE doctors
 			SET name = ${name}, credentials = ${credentials}, specialty = ${specialty},
-				practice = ${practice}, location = ${location}, phone = ${phone || null}
+				practice = ${practice}, location = ${location}, location_pin_url = ${parsedPin.url},
+				phone = ${phone || null}
 			WHERE id = ${doctorId}
 		`;
 		if (userId) await sql`UPDATE users SET name = ${name} WHERE id = ${userId}`;
@@ -366,7 +378,7 @@ export async function todayAppointments(doctorId: number) {
 
 export async function patientAppointments(patientId: number) {
 	const rows = await client`
-		SELECT a.*, d.name AS doctor_name, d.credentials, d.specialty,
+		SELECT a.*, d.name AS doctor_name, d.credentials, d.specialty, d.location_pin_url,
 			(a.starts_at::date = ${CLINIC_DAY}::date) AS on_clinic_day
 		FROM appointments a
 		JOIN doctors d ON d.id = a.doctor_id
@@ -461,10 +473,11 @@ export async function bookingBoard() {
 			gender: string;
 			practice: string;
 			location: string;
+			location_pin_url: string | null;
 			phone: string | null;
 		}[]
 	>`
-		SELECT id, name, credentials, specialty, gender, practice, location, phone
+		SELECT id, name, credentials, specialty, gender, practice, location, location_pin_url, phone
 		FROM doctors d
 		WHERE EXISTS (SELECT 1 FROM availability a WHERE a.doctor_id = d.id)
 		ORDER BY name
@@ -736,10 +749,11 @@ export async function taskVisits(patientId: number) {
 			doctor_id: number;
 			doctor_name: string;
 			credentials: string | null;
+			location_pin_url: string | null;
 		}[]
 	>`
 		SELECT a.id, a.starts_at, a.duration_min, a.title, a.reason, a.status, a.location, a.response_note,
-			a.doctor_id, d.name AS doctor_name, d.credentials
+			a.doctor_id, d.name AS doctor_name, d.credentials, d.location_pin_url
 		FROM appointments a
 		JOIN doctors d ON d.id = a.doctor_id
 		WHERE a.patient_id = ${patientId}
@@ -1572,8 +1586,6 @@ export type VisitRecord = {
 	role: string;
 	practice: string;
 	location: string;
-	locationPinUrl?: string;
-	locationPinLabel?: string;
 	kind: string;
 	focus: string;
 	findings: string;
@@ -1976,8 +1988,6 @@ async function consultParts(patientId: number, consultId: number) {
 			specialty: string | null;
 			practice: string | null;
 			location: string | null;
-			location_pin_url: string | null;
-			location_pin_label: string | null;
 			edit_copy: boolean;
 		}[]
 	>`
@@ -2034,8 +2044,6 @@ export async function visitByEncounter(
 			doctor_role: string;
 			practice: string | null;
 			location: string | null;
-			location_pin_url: string | null;
-			location_pin_label: string | null;
 			kind: string;
 			focus: string | null;
 			findings: string | null;
@@ -2071,8 +2079,6 @@ export async function visitByEncounter(
 			role: openedVisit.doctor_role,
 			practice: openedVisit.practice ?? '',
 			location: openedVisit.location ?? '',
-			locationPinUrl: openedVisit.location_pin_url ?? linked?.consult.location_pin_url ?? '',
-			locationPinLabel: openedVisit.location_pin_label ?? linked?.consult.location_pin_label ?? '',
 			kind: openedVisit.kind,
 			focus: openedVisit.focus ?? '',
 			findings: openedVisit.findings ?? '',
@@ -2131,8 +2137,6 @@ export async function visitByConsult(patientId: number, consultId: number, docto
 			role: consult.specialty ?? '',
 			practice: consult.practice ?? '',
 			location: consult.location ?? '',
-			locationPinUrl: consult.location_pin_url ?? '',
-			locationPinLabel: consult.location_pin_label ?? '',
 			kind: consult.specialty ? `${consult.specialty} Consult` : 'Consultation',
 			focus: titled || (consult.narrative?.trim() ? consult.narrative.trim().split('\n')[0] : 'Consultation in progress'),
 			findings: '',
@@ -3535,37 +3539,9 @@ export async function removeConsultEntry(id: number) {
 	await client`DELETE FROM consultation_entries WHERE id = ${id}`;
 }
 
-export async function saveConsultLocationPin(
-	consultId: number,
-	locationPinUrl: string | null,
-	locationPinLabel: string | null
-) {
-	await client`
-		UPDATE consultations
-		SET location_pin_url = ${locationPinUrl}, location_pin_label = ${locationPinUrl ? locationPinLabel : null}
-		WHERE id = ${consultId} AND status = 'in_session'
-	`;
-}
-
-export async function saveNarrative(
-	consultId: number,
-	narrative: string,
-	modality: string,
-	pin?: { locationPinUrl: string | null; locationPinLabel: string | null }
-) {
+export async function saveNarrative(consultId: number, narrative: string, modality: string) {
 	const [consult] = await client<{ patient_id: number }[]>`SELECT patient_id FROM consultations WHERE id = ${consultId}`;
 	if (!consult) return;
-	if (pin) {
-		await client`
-			UPDATE consultations
-			SET narrative = ${await sealText(consult.patient_id, 'narrative', narrative)},
-				modality = ${modality},
-				location_pin_url = ${pin.locationPinUrl},
-				location_pin_label = ${pin.locationPinUrl ? pin.locationPinLabel : null}
-			WHERE id = ${consultId}
-		`;
-		return;
-	}
 	await client`
 		UPDATE consultations
 		SET narrative = ${await sealText(consult.patient_id, 'narrative', narrative)}, modality = ${modality}
@@ -3593,7 +3569,7 @@ export async function setFiledCompletion(consultId: number, completesOn: string 
 export async function doctorById(id: number | null) {
 	if (!id) return null;
 	const [doctor] = await client`
-		SELECT name, credentials, specialty, phone, practice, location FROM doctors WHERE id = ${id}
+		SELECT name, credentials, specialty, phone, practice, location, location_pin_url FROM doctors WHERE id = ${id}
 	`;
 	return doctor ?? null;
 }
@@ -3614,7 +3590,7 @@ export async function clinicianDirectory() {
 
 export async function clinicianById(id: number) {
 	const [doctor] = await client`
-		SELECT id, name, credentials, specialty, gender, practice, location, phone
+		SELECT id, name, credentials, specialty, gender, practice, location, location_pin_url, phone
 		FROM doctors WHERE id = ${id}
 	`;
 	if (!doctor) return null;
@@ -4945,8 +4921,6 @@ export async function finalizeConsult(
 			status: string;
 			uid: string | null;
 			narrative: string | null;
-			location_pin_url: string | null;
-			location_pin_label: string | null;
 			completes_on: Date | string | null;
 		}[]
 	>`SELECT * FROM consultations WHERE id = ${consultId}`;
@@ -4987,14 +4961,14 @@ export async function finalizeConsult(
 	const billCode = chartCode('INV', Number(consult.doctor_id), chart.pid, Number(consult.id));
 	const { date, stamp } = nowLocal();
 	const [encounter] = await client<{ id: number }[]>`
-		INSERT INTO encounters (patient_id, doctor_name, doctor_role, practice, occurred_on, kind, focus, findings, plan, location, location_pin_url, location_pin_label, status, consultation_id)
+		INSERT INTO encounters (patient_id, doctor_name, doctor_role, practice, occurred_on, kind, focus, findings, plan, location, status, consultation_id)
 		VALUES (
 			${consult.patient_id}, ${doctor.name}, ${doctor.specialty}, ${doctor.practice},
 			${date}, ${`${doctor.specialty} Consult`},
 			${await sealText(consult.patient_id, 'focus', focus)},
 			${await sealText(consult.patient_id, 'findings', openedConsult.narrative ?? '')},
 			${await sealText(consult.patient_id, 'plan', 'Orders authorized and transmitted.')},
-			${doctor.location}, ${consult.location_pin_url ?? null}, ${consult.location_pin_label ?? null}, 'finalized', ${consult.id}
+			${doctor.location}, 'finalized', ${consult.id}
 		)
 		RETURNING id
 	`;

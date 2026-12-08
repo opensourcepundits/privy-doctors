@@ -6,6 +6,7 @@
 	import { onMount } from 'svelte';
 	import Badge from '#lib/components/Badge.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import LocationPinCard from '#lib/components/LocationPinCard.svelte';
 	import Mention from '#lib/components/Mention.svelte';
 	import SegmentedControl from '#lib/components/SegmentedControl.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -357,6 +358,15 @@
 									<p class="text-sm text-muted">{chosen.location}</p>
 								</div>
 							</div>
+
+							{#if chosen.location_pin_url}
+								<LocationPinCard
+									url={chosen.location_pin_url}
+									label={chosen.practice || chosen.location}
+									compact
+									showMapByDefault={false}
+								/>
+							{/if}
 
 							<div class="grid gap-4 rounded-lg border border-line bg-surface-subtle p-3 sm:grid-cols-2">
 								<div>

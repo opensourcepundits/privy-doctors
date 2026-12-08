@@ -18,7 +18,7 @@
 	const coords = $derived(extractCoordinates(url));
 	const embedUrl = $derived(googleMapsEmbedUrl(url, label));
 	const mapOpen = $derived(mapOverride ?? showMapByDefault);
-	const heading = $derived(label?.trim() || 'Pinned consultation location');
+	const heading = $derived(label?.trim() || 'Practice location');
 </script>
 
 <div class="overflow-hidden rounded-lg border border-line bg-surface">

@@ -152,6 +152,17 @@
 							<p class="text-sm text-ink-secondary">{next.title}</p>
 							<p class="mt-2 text-sm font-semibold text-ink"><Mention text={next.doctor_name} />, {next.credentials}</p>
 							<p class="text-sm text-muted">{next.location}</p>
+							{#if next.location_pin_url && next.location !== 'At home'}
+								<a
+									class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+									href={next.location_pin_url}
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									<Icon name="location_on" class="text-[15px]" />
+									Open practice in Google Maps
+								</a>
+							{/if}
 							{#if next.response_note}<p class="mt-1 text-sm text-muted">{next.response_note}</p>{/if}
 						</div>
 					</article>

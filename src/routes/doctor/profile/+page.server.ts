@@ -36,6 +36,7 @@ export const actions = {
 			specialty: String(data.get('specialty') ?? ''),
 			practice: String(data.get('practice') ?? ''),
 			location: String(data.get('location') ?? ''),
+			locationPinUrl: String(data.get('location_pin_url') ?? ''),
 			phone: String(data.get('phone') ?? '')
 		};
 		const result = await updateDoctorProfile(doctor.id, doctor.user_id, input);
