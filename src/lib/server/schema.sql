@@ -16,6 +16,7 @@ CREATE TABLE doctors (
   npi text,
   practice text NOT NULL,
   location text NOT NULL,
+  location_pin_url text,
   phone text
 );
 
@@ -81,8 +82,6 @@ CREATE TABLE encounters (
   findings text,
   plan text,
   location text,
-  location_pin_url text,
-  location_pin_label text,
   status text NOT NULL DEFAULT 'finalized'
 );
 
@@ -247,8 +246,6 @@ CREATE TABLE consultations (
   modality text NOT NULL,
   narrative text,
   pharmacy text,
-  location_pin_url text,
-  location_pin_label text,
   completes_on date,
   started_at timestamptz NOT NULL,
   ended_at timestamptz

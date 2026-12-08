@@ -55,6 +55,17 @@
 					<p class="mt-1 font-semibold text-ink">{formatLongDate(visit.starts_at)} · {formatTime(visit.starts_at)}</p>
 					<p class="text-sm text-ink-secondary">{visit.duration_min} min · <Mention text={visit.doctor_name} />{#if visit.credentials}, {visit.credentials}{/if}</p>
 					{#if visit.location}<p class="text-sm text-muted">{visit.location}</p>{/if}
+					{#if visit.location_pin_url && visit.location !== 'At home'}
+						<a
+							class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+							href={visit.location_pin_url}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							<Icon name="location_on" class="text-[15px]" />
+							Open practice in Google Maps
+						</a>
+					{/if}
 					{#if visit.reason}<p class="mt-1 text-sm text-ink-secondary">{visit.reason}</p>{/if}
 					{#if !data.circle}
 						<BookingActions id={visit.id} status={visit.status} note={visit.response_note} slots={visit.slots} mode="patient" />

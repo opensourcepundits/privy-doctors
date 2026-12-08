@@ -7,9 +7,11 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import InviteColleague from '#lib/components/InviteColleague.svelte';
+	import LocationPinCard from '#lib/components/LocationPinCard.svelte';
 	import NotificationSettingsCard from '#lib/components/NotificationSettingsCard.svelte';
 	import OfflineStatusCard from '#lib/components/OfflineStatusCard.svelte';
 	import Select from '#lib/components/Select.svelte';
+	import { googleMapsUrlForCoords, parseGoogleMapsPin } from '#lib/maps';
 	import { pwa } from '#lib/pwa.svelte';
 	import { WEEKDAYS, formatClock, groupByWeekday } from '#lib/schedule';
 	import Skeleton from '#lib/components/Skeleton.svelte';
@@ -44,6 +46,53 @@
 	let savingDetails = $state(false);
 	let savingClinic = $state(false);
 	let savingHome = $state(false);
+	let pinDraft = $state<string | null>(null);
+	let locating = $state(false);
+	let pinNotice = $state('');
+	let pinClientError = $state('');
+	const pinValue = $derived(pinDraft ?? (form && 'locationPinUrl' in form && typeof form.locationPinUrl === 'string' ? form.locationPinUrl : data.doctor.location_pin_url ?? ''));
+	const parsedPin = $derived(parseGoogleMapsPin(pinValue));
+
+	function startEditingDetails() {
+		pinDraft = data.doctor.location_pin_url ?? '';
+		pinNotice = '';
+		pinClientError = '';
+		editing = true;
+	}
+
+	function cancelEditingDetails() {
+		pinDraft = null;
+		pinNotice = '';
+		pinClientError = '';
+		editing = false;
+	}
+
+	function useCurrentPracticeLocation() {
+		if (locating) return;
+		pinClientError = '';
+		pinNotice = '';
+		if (!navigator.geolocation) {
+			pinClientError = 'Location services are not available in this browser. Paste a Google Maps link instead.';
+			return;
+		}
+		locating = true;
+		navigator.geolocation.getCurrentPosition(
+			(pos) => {
+				locating = false;
+				pinDraft = googleMapsUrlForCoords(pos.coords.latitude, pos.coords.longitude);
+				pinNotice = 'Current location captured. Save details to publish this pin on your profile.';
+			},
+			(err) => {
+				locating = false;
+				if (err.code === err.PERMISSION_DENIED) {
+					pinClientError = 'Location permission was blocked. Allow location access or paste a Google Maps link.';
+				} else {
+					pinClientError = 'Could not read your current location. Try again or paste a Google Maps link.';
+				}
+			},
+			{ enableHighAccuracy: true, timeout: 10000 }
+		);
+	}
 	let notificationsOpen = $derived(
 		page.url.searchParams.get('notice') === 'Notification preferences saved' ||
 			Boolean(form && 'notifications' in form && form.notifications)
@@ -200,9 +249,19 @@
 	>
 		<p><span class="text-muted">Practice</span><br />{data.doctor.practice}</p>
 		<p><span class="text-muted">Location</span><br />{data.doctor.location}</p>
+		{#if !editing && data.doctor.location_pin_url}
+			<div class="pt-1">
+				<LocationPinCard
+					url={data.doctor.location_pin_url}
+					label={data.doctor.practice || data.doctor.location}
+					compact
+					showMapByDefault={false}
+				/>
+			</div>
+		{/if}
 		<p><span class="text-muted">Concierge line</span><br />{data.doctor.phone || '—'}</p>
 		{#if !editing}
-			<button class="btn mt-3" type="button" onclick={() => (editing = true)}>Edit details</button>
+			<button class="btn mt-3" type="button" onclick={startEditingDetails}>Edit details</button>
 		{:else}
 			<form
 				class="mt-3 grid gap-3 border-t border-line pt-3"
@@ -210,8 +269,14 @@
 				action="?/save"
 				use:enhance={() => {
 					savingDetails = true;
-					return async ({ update }) => {
+					return async ({ result, update }) => {
 						savingDetails = false;
+						if (result.type === 'redirect' || result.type === 'success') {
+							pinDraft = null;
+							pinNotice = '';
+							pinClientError = '';
+							editing = false;
+						}
 						await update();
 					};
 				}}
@@ -238,13 +303,97 @@
 					Location
 					<input class="field mt-1" id="profile-location" name="location" required value={form?.location ?? data.doctor.location} />
 				</label>
+				<div class="space-y-2 rounded-lg border border-line bg-surface-subtle p-3">
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<label class="block font-semibold text-ink" for="profile-location-pin">
+							Google Maps pin <span class="font-normal text-muted">(optional)</span>
+						</label>
+						<div class="flex flex-wrap items-center gap-2">
+							<button
+								class="btn-sm-line"
+								type="button"
+								disabled={locating}
+								onclick={useCurrentPracticeLocation}
+							>
+								<Icon name="my_location" class="text-[16px]" />
+								{locating ? 'Locating…' : 'Use current location'}
+							</button>
+							<a
+								class="btn-sm-line"
+								href="https://www.google.com/maps"
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								<Icon name="map" class="text-[16px]" />
+								Find on Google Maps
+							</a>
+						</div>
+					</div>
+					<input
+						class="field"
+						id="profile-location-pin"
+						name="location_pin_url"
+						type="text"
+						autocomplete="off"
+						value={pinValue}
+						oninput={(event) => {
+							pinDraft = event.currentTarget.value;
+							pinClientError = '';
+							pinNotice = '';
+						}}
+						placeholder="https://maps.app.goo.gl/... or 25.2048, 55.2708"
+					/>
+					<p class="text-xs text-muted">
+						Paste your clinic&rsquo;s Google Maps share link or coordinates so patients can navigate directly to where consultations are held.
+					</p>
+					{#if pinClientError}
+						<p class="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-xs text-danger-fg" role="alert">
+							{pinClientError}
+						</p>
+					{:else if pinValue.trim() && parsedPin.error}
+						<p class="rounded-lg border border-warning-border bg-warning-soft px-3 py-2 text-xs text-warning-fg" role="status">
+							{parsedPin.error}
+						</p>
+					{:else if pinNotice}
+						<p class="text-xs font-semibold text-success-fg" role="status">{pinNotice}</p>
+					{/if}
+					{#if parsedPin.url}
+						<LocationPinCard
+							url={parsedPin.url}
+							label={data.doctor.practice || data.doctor.location}
+							compact
+							showMapByDefault={false}
+						/>
+					{/if}
+					{#if pinValue.trim()}
+						<div>
+							<button
+								class="btn-sm-line"
+								type="button"
+								onclick={() => {
+									pinDraft = '';
+									pinClientError = '';
+									pinNotice = '';
+								}}
+							>
+								Clear pin
+							</button>
+						</div>
+					{/if}
+				</div>
 				<label class="block font-semibold text-ink" for="profile-phone">
 					Phone number
 					<input class="field mt-1" id="profile-phone" name="phone" type="tel" autocomplete="tel" value={form?.phone ?? data.doctor.phone ?? ''} />
 				</label>
 				<div class="flex flex-col gap-3 sm:flex-row">
-					<button class="btn" type="submit" disabled={savingDetails}>{savingDetails ? 'Saving…' : 'Save details'}</button>
-					<button class="btn-line" type="button" onclick={() => (editing = false)}>Cancel</button>
+					<button
+						class="btn"
+						type="submit"
+						disabled={savingDetails || (Boolean(pinValue.trim()) && Boolean(parsedPin.error))}
+					>
+						{savingDetails ? 'Saving…' : 'Save details'}
+					</button>
+					<button class="btn-line" type="button" onclick={cancelEditingDetails}>Cancel</button>
 				</div>
 			</form>
 		{/if}
