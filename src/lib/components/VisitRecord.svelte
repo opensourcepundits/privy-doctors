@@ -3,6 +3,7 @@
 	import DoseMarks from '#lib/components/DoseMarks.svelte';
 	import EyesOnly from '#lib/components/EyesOnly.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import LocationPinCard from '#lib/components/LocationPinCard.svelte';
 	import MedicineNotes from '#lib/components/MedicineNotes.svelte';
 	import Mention from '#lib/components/Mention.svelte';
 	import ShareEventButton from '#lib/components/ShareEventButton.svelte';
@@ -128,6 +129,11 @@
 	{/if}
 	{#if record.modality}
 		<p class="mt-1 text-sm text-ink-secondary">{modes[record.modality] ?? record.modality}</p>
+	{/if}
+	{#if record.locationPinUrl}
+		<div class="mt-3">
+			<LocationPinCard url={record.locationPinUrl} label={record.locationPinLabel} showMapByDefault={false} />
+		</div>
 	{/if}
 	{#if hasHeaderActions}
 		<div class="action-row mt-4">

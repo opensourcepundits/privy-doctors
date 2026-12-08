@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import PasswordField from '#lib/components/PasswordField.svelte';
 	import { formatDate } from '#lib/format';
 	import type { PageProps } from './$types';
 
@@ -53,7 +54,15 @@
 					</div>
 					<div>
 						<label class="block text-sm font-semibold text-ink" for="password">Password</label>
-						<input class="field mt-1" id="password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="join-password-hint" />
+						<PasswordField
+							class="mt-1"
+							id="password"
+							name="password"
+							autocomplete="new-password"
+							minlength={8}
+							required
+							describedBy="join-password-hint"
+						/>
 						<p class="mt-1 text-xs text-muted" id="join-password-hint">At least 8 characters.</p>
 					</div>
 					<label class="block text-sm font-semibold text-ink" for="nic">

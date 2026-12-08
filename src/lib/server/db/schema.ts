@@ -100,6 +100,8 @@ export const encounters = pgTable('encounters', {
 	findings: text('findings'),
 	plan: text('plan'),
 	location: text('location'),
+	locationPinUrl: text('location_pin_url'),
+	locationPinLabel: text('location_pin_label'),
 	status: text('status').notNull(),
 	consultationId: integer('consultation_id'),
 	eyesOnly: boolean('eyes_only').notNull().default(false)
@@ -284,6 +286,8 @@ export const consultations = pgTable('consultations', {
 	modality: text('modality').notNull(),
 	narrative: text('narrative'),
 	pharmacy: text('pharmacy'),
+	locationPinUrl: text('location_pin_url'),
+	locationPinLabel: text('location_pin_label'),
 	completesOn: date('completes_on'),
 	startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
 	endedAt: timestamp('ended_at', { withTimezone: true }),

@@ -324,6 +324,17 @@
 				</p>
 				<h1 class="display truncate text-base font-bold text-ink lg:text-xl">Orders and disposition</h1>
 				<p class="truncate text-xs text-muted">{data.patient.first_name} {data.patient.last_name} · {data.patient.pid}</p>
+				{#if data.consult.location_pin_url}
+					<a
+						class="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+						href={data.consult.location_pin_url}
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						<Icon name="location_on" class="text-[14px]" />
+						<span>{data.consult.location_pin_label || 'Pinned location on Google Maps'}</span>
+					</a>
+				{/if}
 			</div>
 		</div>
 		<div class="flex items-center gap-2">

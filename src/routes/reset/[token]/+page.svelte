@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import AuthShell from '#lib/components/AuthShell.svelte';
+	import PasswordField from '#lib/components/PasswordField.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -26,10 +27,10 @@
 			}}
 		>
 			<label class="block text-sm font-semibold text-ink" for="password">New password</label>
-			<input class="field" id="password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="reset-password-hint" />
+			<PasswordField id="password" name="password" autocomplete="new-password" minlength={8} required describedBy="reset-password-hint" />
 			<p class="text-xs text-muted" id="reset-password-hint">At least 8 characters.</p>
 			<label class="block pt-2 text-sm font-semibold text-ink" for="confirm">Confirm password</label>
-			<input class="field" id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required />
+			<PasswordField id="confirm" name="confirm" autocomplete="new-password" minlength={8} required />
 			{#if form?.message}<p class="text-sm text-danger-fg" role="alert">{form.message}</p>{/if}
 			<div class="pt-3">
 				<button class="btn btn-block" type="submit" disabled={busy}>
