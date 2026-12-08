@@ -29,6 +29,9 @@
 
 	const activeTab = $derived(tabOverride ?? data.initialView);
 	const activeToday = $derived(browser ? liveDay() : data.today);
+	const canLogMonitoring = $derived(
+		data.circle ? data.circle.view_chart && data.circle.add_records : !data.preview
+	);
 	const requestedPlanId = $derived.by(() => {
 		const raw = Number(page.url.searchParams.get('plan'));
 		return Number.isInteger(raw) && raw > 0 ? raw : null;
@@ -251,19 +254,19 @@
 											/>
 										</div>
 									{/if}
+								{/if}
 
-									{#if plan.status === 'active'}
-										<div class="space-y-2 border-t border-line pt-3">
-											<p class="text-xs font-semibold text-muted">
-												Quick check-in · Today ({formatDate(activeToday)})
-											</p>
-											<MonitoringCheckIn
-												{plan}
-												entries={planEntries}
-												today={activeToday}
-											/>
-										</div>
-									{/if}
+								{#if canLogMonitoring && plan.status === 'active'}
+									<div class="space-y-2 border-t border-line pt-3">
+										<p class="text-xs font-semibold text-muted">
+											Quick check-in · Today ({formatDate(activeToday)})
+										</p>
+										<MonitoringCheckIn
+											{plan}
+											entries={planEntries}
+											today={activeToday}
+										/>
+									</div>
 								{/if}
 
 								<MonitoringChartStack

@@ -22,6 +22,9 @@
 		{ value: 'calendar', label: 'Calendar' }
 	] as const;
 	const activeToday = $derived(browser ? liveDay() : data.today);
+	const canLogMonitoring = $derived(
+		data.circle ? data.circle.view_chart && data.circle.add_records : !data.preview
+	);
 	const clock = (value: Date | string) => formatTime(value).replace(/\s+/g, ' ');
 	const dayParts = (value: Date | string) => {
 		const date = toLive(value);
@@ -241,7 +244,7 @@
 											{/if}
 										</p>
 										<div class="mt-2 flex flex-wrap items-center gap-2">
-											{#if !done && !data.readOnly}
+											{#if !done && canLogMonitoring}
 												<a class="btn-sm" href="/patient/tasks">
 													<Icon name={isMedicine ? 'medication' : 'add'} class="text-[16px]" />
 													{isMedicine ? 'Log dose' : 'Log reading'}

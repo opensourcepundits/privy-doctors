@@ -11,6 +11,9 @@
 
 	let { data, form }: PageProps = $props();
 	const activeToday = $derived(browser ? liveDay() : data.today);
+	const canLogMonitoring = $derived(
+		data.circle ? data.circle.view_chart && data.circle.add_records : !data.preview
+	);
 </script>
 
 <header class="flex flex-col gap-3 px-4 pt-5 lg:flex-row lg:items-end lg:justify-between lg:px-0">
@@ -85,7 +88,7 @@
 			monitorBaseHref="/patient/monitoring"
 			upload={!data.circle}
 			vaccinate={!data.readOnly}
-			canLogMonitoring={!data.readOnly}
+			{canLogMonitoring}
 			canToggleMonitoring={!data.readOnly}
 			canEditMonitoring={!data.readOnly}
 			message={form && 'message' in form && !('monitoringBuilder' in form) ? form.message : ''}

@@ -145,7 +145,17 @@ export const actions = {
 		redirect(303, `/patient/monitoring?plan=${created.id}&notice=${encodeURIComponent('Monitoring plan created')}`);
 	},
 	logMonitoring: async ({ request, locals }) => {
-		if (locals.circle) return fail(403, { message: 'This chart is read-only from My circle.' });
+		if (locals.circle) {
+			if (!locals.circle.view_chart || !locals.circle.add_records) {
+				return fail(403, { message: 'You do not have permission to log readings on this chart.' });
+			}
+			const data = await request.formData();
+			const planId = Number(data.get('plan_id'));
+			if (!Number.isInteger(planId) || planId <= 0) return fail(400, { message: 'Choose a monitoring plan.' });
+			const result = await logMonitoringEntry(locals.circle.ownerId, planId, data, { hidePrivate: true });
+			if ('error' in result) return fail(400, { message: result.error });
+			return { logged: result.id, planId: result.planId };
+		}
 		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in required.' });
 		const patient = await patientForUser(locals.user.id);
 		if (!patient) return fail(401, { message: 'Sign in required.' });
