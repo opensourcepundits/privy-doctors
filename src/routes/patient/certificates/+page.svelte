@@ -11,9 +11,12 @@
 </script>
 
 <header class="px-4 pt-5 lg:px-0">
-	<a class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand hover:underline pointer-coarse:min-h-11" href="/patient/profile">
+	<a
+		class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand hover:underline pointer-coarse:min-h-11"
+		href={data.circle ? '/patient' : '/patient/profile'}
+	>
 		<Icon name="arrow_back" class="text-[18px]" />
-		Profile
+		{data.circle ? 'Chart' : 'Profile'}
 	</a>
 	<h1 class="display mt-2 text-2xl font-bold text-ink">My certificates</h1>
 	<p class="nums text-sm text-muted">{data.certificates.length} {data.certificates.length === 1 ? 'certificate' : 'certificates'}</p>

@@ -35,24 +35,41 @@
 
 <header class="flex flex-col gap-4 px-4 pt-5 lg:flex-row lg:items-end lg:justify-between lg:px-0 lg:pt-6">
 	<div class="flex min-w-0 items-center gap-3">
-		<a class="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-brand font-mono text-sm font-medium text-surface" href="/patient/profile" aria-label="Your profile">
-			{initials(data.patient.first_name, data.patient.last_name)}
-		</a>
+		{#if data.circle}
+			<div class="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-brand font-mono text-sm font-medium text-surface" aria-hidden="true">
+				{initials(data.patient.first_name, data.patient.last_name)}
+			</div>
+		{:else}
+			<a class="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-brand font-mono text-sm font-medium text-surface" href="/patient/profile" aria-label="Your profile">
+				{initials(data.patient.first_name, data.patient.last_name)}
+			</a>
+		{/if}
 		<div class="min-w-0">
-			<p class="kicker">Patient · <span class="nums">{data.patient.pid}</span></p>
+			<p class="kicker">{data.circle ? 'Circle chart' : 'Patient'} · <span class="nums">{data.patient.pid}</span></p>
 			<h1 class="display truncate text-2xl lg:text-[1.75rem]">{data.patient.first_name} {data.patient.last_name}</h1>
 		</div>
 	</div>
-	<div class="grid grid-cols-2 gap-2 lg:flex lg:flex-row-reverse">
-		<a class="btn" href="/patient/book">
-			<Icon name="calendar_month" class="text-lg" />
-			<span class="lg:hidden">Book a visit</span><span class="hidden lg:inline">Book an appointment</span>
-		</a>
-		<a class="btn-line" href="/patient/report">
-			<Icon name="edit_note" class="text-lg" />
-			<span class="lg:hidden">Report</span><span class="hidden lg:inline">Report something</span>
-		</a>
-	</div>
+	{#if data.circle}
+		{#if data.circle.add_records}
+			<div class="flex flex-wrap gap-2">
+				<a class="btn-line" href="/patient/circle/add">
+					<Icon name="note_add" class="text-lg" />
+					Add treatment or scan
+				</a>
+			</div>
+		{/if}
+	{:else}
+		<div class="grid grid-cols-2 gap-2 lg:flex lg:flex-row-reverse">
+			<a class="btn" href="/patient/book">
+				<Icon name="calendar_month" class="text-lg" />
+				<span class="lg:hidden">Book a visit</span><span class="hidden lg:inline">Book an appointment</span>
+			</a>
+			<a class="btn-line" href="/patient/report">
+				<Icon name="edit_note" class="text-lg" />
+				<span class="lg:hidden">Report</span><span class="hidden lg:inline">Report something</span>
+			</a>
+		</div>
+	{/if}
 </header>
 
 {#await data.home}
@@ -75,6 +92,19 @@
 		</section>
 	{/if}
 
+	{#if data.circle && !data.circle.view_chart}
+		<section class="px-4 pt-5 pb-8 lg:px-0">
+			<article class="card space-y-2 text-sm text-muted">
+				<p class="font-semibold text-ink">Chart viewing is turned off</p>
+				<p>
+					{data.patient.first_name} {data.patient.last_name} has not turned on <strong class="font-medium text-ink">View chart</strong> for you in My circle.
+					{#if data.circle.accept_access && !home.requests.length}
+						No doctor access requests are waiting right now.
+					{/if}
+				</p>
+			</article>
+		</section>
+	{:else}
 	{#if home.certificates.length}
 		<section class="px-4 pt-5 lg:px-0">
 			<div class="flex items-baseline justify-between gap-3 pb-2">
@@ -138,7 +168,9 @@
 						</ol>
 					{/if}
 				{:else}
-					<p class="rounded-lg border border-dashed border-line-strong bg-surface-subtle px-4 py-5 text-sm text-muted">No visits are booked. <a class="font-semibold text-brand hover:text-brand-strong" href="/patient/book">Book an appointment</a></p>
+					<p class="rounded-lg border border-dashed border-line-strong bg-surface-subtle px-4 py-5 text-sm text-muted">
+						No visits are booked.{#if !data.circle} <a class="font-semibold text-brand hover:text-brand-strong" href="/patient/book">Book an appointment</a>{/if}
+					</p>
 				{/if}
 			</section>
 
@@ -158,7 +190,7 @@
 								</div>
 								<p class="text-sm text-ink-secondary">{dayRelation(visit.starts_at)} · {formatLongDate(visit.starts_at)} · <span class="nums">{clock(visit.starts_at)}</span></p>
 								<p class="text-sm text-muted"><Mention text={visit.doctor_name} /></p>
-								{#if visit.status === 'accepted' || visit.status === 'confirmed' || visit.status === 'rescheduled'}
+								{#if !data.circle && (visit.status === 'accepted' || visit.status === 'confirmed' || visit.status === 'rescheduled')}
 									<a class="mt-1 inline-flex items-center text-sm font-semibold text-brand hover:text-brand-strong pointer-coarse:min-h-11" href="/patient/tasks#visits">Reschedule</a>
 								{/if}
 							</li>
@@ -209,7 +241,7 @@
 											{/if}
 										</p>
 										<div class="mt-2 flex flex-wrap items-center gap-2">
-											{#if !done}
+											{#if !done && !data.readOnly}
 												<a class="btn-sm" href="/patient/tasks">
 													<Icon name={isMedicine ? 'medication' : 'add'} class="text-[16px]" />
 													{isMedicine ? 'Log dose' : 'Log reading'}
@@ -222,14 +254,18 @@
 										</div>
 									{:else if isVaccine}
 										{#if done}
-											<p class="text-sm text-success-fg">Recorded on your vaccination card</p>
-										{:else}
+											<p class="text-sm text-success-fg">Recorded on vaccination card</p>
+										{:else if !data.readOnly}
 											<a class="mt-1 inline-flex items-center text-sm font-semibold text-brand hover:text-brand-strong pointer-coarse:min-h-11" href="/patient/tasks">Record vaccination</a>
+										{:else}
+											<p class="text-sm text-muted">Pending vaccination</p>
 										{/if}
 									{:else if task.stored_name}
 										<p class="text-sm text-success-fg">Result PDF received</p>
-									{:else}
+									{:else if !data.readOnly}
 										<a class="mt-1 inline-flex items-center text-sm font-semibold text-brand hover:text-brand-strong pointer-coarse:min-h-11" href="/patient/tasks">Upload the result PDF</a>
+									{:else}
+										<p class="text-sm text-muted">Awaiting result PDF</p>
 									{/if}
 								</div>
 							</li>
@@ -322,6 +358,7 @@
 			</section>
 		</div>
 	</div>
+	{/if}
 {:catch}
 	<div class="mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger-border bg-danger-soft px-4 py-3 text-sm text-danger-fg lg:mx-0" role="alert">
 		<p>The home page could not be loaded.</p>

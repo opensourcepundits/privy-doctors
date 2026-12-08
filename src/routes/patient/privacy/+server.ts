@@ -10,6 +10,7 @@ function safeBack(value: string) {
 }
 
 export async function POST({ locals, request }) {
+	if (locals.circle) error(403, 'Not allowed while viewing a circle chart');
 	if (!locals.user || locals.user.role !== 'patient') error(401, 'Sign in');
 	const patient = await patientForUser(locals.user.id);
 	if (!patient) error(401, 'Sign in');

@@ -12,6 +12,7 @@ import {
 	monitoringEntriesForPatient,
 	monitoringPlansForPatient,
 	patientForUser,
+	portalPatientFor,
 	recordOrderedVaccination,
 	rescheduleOwnAppointment,
 	saveTaskResult,
@@ -25,19 +26,24 @@ import { optionalImage, saveTaskPdf } from '#lib/server/uploads';
 
 export function load({ locals, url }: { locals: App.Locals; url: URL }) {
 	if (url.searchParams.get('new') === 'monitoring') {
-		redirect(303, '/patient/tasks/new');
+		redirect(303, locals.circle ? '/patient/tasks' : '/patient/tasks/new');
 	}
-	const patientPromise = locals.user ? actingPatient(locals.user) : Promise.resolve(null);
+	const hidePrivate = Boolean(locals.circle);
+	const patientPromise = locals.user ? portalPatientFor(locals) : Promise.resolve(null);
 	return {
 		today: liveDay(),
-		tasks: patientPromise.then((patient) => (patient ? tasksForPatient(patient.id) : [])),
+		tasks: patientPromise.then((patient) =>
+			patient ? tasksForPatient(patient.id, hidePrivate ? { forDoctor: true } : undefined) : []
+		),
 		visits: patientPromise.then((patient) => (patient ? taskVisits(patient.id) : [])),
 		monitoring: patientPromise.then(async (patient) => {
 			if (!patient) return { plans: [], entries: [] };
-			const [plans, entries] = await Promise.all([
-				monitoringPlansForPatient(patient.id),
+			const [plans, rawEntries] = await Promise.all([
+				monitoringPlansForPatient(patient.id, hidePrivate ? { forDoctor: true } : undefined),
 				monitoringEntriesForPatient(patient.id)
 			]);
+			const visiblePlanIds = new Set(plans.map((plan) => plan.id));
+			const entries = hidePrivate ? rawEntries.filter((entry) => visiblePlanIds.has(entry.plan_id)) : rawEntries;
 			return { plans, entries };
 		})
 	};
@@ -45,6 +51,7 @@ export function load({ locals, url }: { locals: App.Locals; url: URL }) {
 
 export const actions = {
 	upload: async ({ request, locals }) => {
+		if (locals.circle) return fail(403, { message: 'This chart is read-only from My circle.' });
 		if (!locals.user) return fail(401, { message: 'Sign in required.' });
 		const patient = await actingPatient(locals.user);
 		if (!patient) return fail(401, { message: 'Sign in required.' });
@@ -62,6 +69,7 @@ export const actions = {
 		return { uploaded: task.id };
 	},
 	vaccination: async ({ request, locals }) => {
+		if (locals.circle) return fail(403, { message: 'This chart is read-only from My circle.' });
 		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in as the patient to record a vaccination.' });
 		const patient = await patientForUser(locals.user.id);
 		if (!patient) return fail(401, { message: 'Sign in as the patient to record a vaccination.' });
@@ -73,6 +81,7 @@ export const actions = {
 		redirect(303, '/patient/tasks?notice=Vaccination recorded on your card');
 	},
 	reschedule: async ({ request, locals }) => {
+		if (locals.circle) return fail(403, { message: 'This chart is read-only from My circle.' });
 		if (!locals.user) return fail(401, { message: 'Sign in required.' });
 		const patient = await actingPatient(locals.user);
 		if (!patient || locals.user.role !== 'patient') return fail(401, { message: 'Sign in required.' });
@@ -82,6 +91,7 @@ export const actions = {
 		redirect(303, '/patient/tasks?notice=Appointment rescheduled');
 	},
 	cancel: async ({ request, locals }) => {
+		if (locals.circle) return fail(403, { message: 'This chart is read-only from My circle.' });
 		if (!locals.user) return fail(401, { message: 'Sign in required.' });
 		const patient = await actingPatient(locals.user);
 		if (!patient || locals.user.role !== 'patient') return fail(401, { message: 'Sign in required.' });
@@ -91,6 +101,7 @@ export const actions = {
 		redirect(303, '/patient/tasks?notice=Appointment cancelled');
 	},
 	createMonitoring: async ({ request, locals }) => {
+		if (locals.circle) return fail(403, { message: 'This chart is read-only from My circle.' });
 		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in as the patient to add a monitoring plan.' });
 		const patient = await patientForUser(locals.user.id);
 		if (!patient) return fail(401, { message: 'Sign in required.' });
@@ -102,6 +113,7 @@ export const actions = {
 		redirect(303, `/patient/tasks?notice=${encodeURIComponent('Monitoring plan added to your to-do list')}`);
 	},
 	logMonitoring: async ({ request, locals }) => {
+		if (locals.circle) return fail(403, { message: 'This chart is read-only from My circle.' });
 		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in as the patient to log a reading.' });
 		const patient = await patientForUser(locals.user.id);
 		if (!patient) return fail(401, { message: 'Sign in required.' });
@@ -113,6 +125,7 @@ export const actions = {
 		return { logged: result.id, planId: result.planId };
 	},
 	toggleMonitoringStatus: async ({ request, locals }) => {
+		if (locals.circle) return fail(403, { message: 'This chart is read-only from My circle.' });
 		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in required.' });
 		const patient = await patientForUser(locals.user.id);
 		if (!patient) return fail(401, { message: 'Sign in required.' });
@@ -126,6 +139,7 @@ export const actions = {
 		return { updatedPlan: planId };
 	},
 	updateMonitoring: async ({ request, locals }) => {
+		if (locals.circle) return fail(403, { message: 'This chart is read-only from My circle.' });
 		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in required.' });
 		const patient = await patientForUser(locals.user.id);
 		if (!patient) return fail(401, { message: 'Sign in required.' });
@@ -139,6 +153,7 @@ export const actions = {
 		return { updatedPlan: planId };
 	},
 	deleteEntry: async ({ request, locals }) => {
+		if (locals.circle) return fail(403, { message: 'This chart is read-only from My circle.' });
 		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in required.' });
 		const patient = await patientForUser(locals.user.id);
 		if (!patient) return fail(401, { message: 'Sign in required.' });
@@ -149,6 +164,7 @@ export const actions = {
 		return { deletedEntry: entryId };
 	},
 	deletePlan: async ({ request, locals }) => {
+		if (locals.circle) return fail(403, { message: 'This chart is read-only from My circle.' });
 		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in required.' });
 		const patient = await patientForUser(locals.user.id);
 		if (!patient) return fail(401, { message: 'Sign in required.' });

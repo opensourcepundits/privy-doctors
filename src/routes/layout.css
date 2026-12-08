@@ -221,6 +221,26 @@
 	--color-ring: #1d4f8a;
 }
 
+.scheme-circle {
+	--color-canvas: #fefce8;
+	--color-surface: #ffffff;
+	--color-surface-subtle: #fef9c3;
+	--color-surface-muted: #fef08a;
+	--color-shell: #fef9c3;
+	--color-shell-desk: #fefce8;
+	--color-line: #ebe0a0;
+	--color-line-strong: #d8c76c;
+	--color-field-border: #a69138;
+	--color-field-border-hover: #7c6918;
+	--color-brand: #9a5b04;
+	--color-brand-strong: #713f12;
+	--color-brand-soft: #fef08a;
+	--color-brand-tint: #fde047;
+	--color-brand-wash: #fef9c3;
+	--color-brand-accent: #ca8a04;
+	--color-ring: #9a5b04;
+}
+
 /* ==========================================================================
    Base Layer & Browser Surfaces
    ========================================================================== */

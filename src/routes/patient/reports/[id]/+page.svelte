@@ -32,7 +32,7 @@
 	});
 </script>
 
-{#if !data.preview}
+{#if !data.readOnly}
 	<div class="flex justify-end px-4 pt-4 lg:px-0">
 		<EyesOnly kind="report" id={report.id} on={eyesOn(report.eyes_only)} back="/patient/reports/{report.id}" />
 	</div>
@@ -42,7 +42,7 @@
 	report={report}
 	backHref="/patient/history?view=reports"
 	backLabel="History"
-	share={!data.preview ? { id: report.id } : undefined}
+	share={!data.readOnly ? { id: report.id } : undefined}
 />
 
 {#if report.added_by}
@@ -51,7 +51,7 @@
 	</section>
 {/if}
 
-{#if !data.preview}
+{#if !data.readOnly}
 	<section class="mx-4 max-w-xl space-y-4 pb-6 lg:mx-0">
 		<div class="flex flex-wrap items-center gap-2">
 			<button

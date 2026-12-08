@@ -344,6 +344,13 @@ export async function actingPatient(user: { id: number; role: 'doctor' | 'patien
 	return patientForUser(user.id);
 }
 
+export async function portalPatientFor(locals: App.Locals) {
+	if (!locals.user) return null;
+	if (locals.user.role === 'doctor') return portalPatient();
+	if (locals.circle) return patientByPid(locals.circle.pid);
+	return patientForUser(locals.user.id);
+}
+
 export async function todayAppointments(doctorId: number) {
 	const rows = await client`
 		SELECT a.*, p.first_name, p.last_name, p.pid, p.dob, p.sex

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { applyAction, enhance } from '$app/forms';
+	import { goto } from '$app/navigation';
 	import { onMount, tick } from 'svelte';
 	import jsQR from 'jsqr';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
@@ -299,7 +300,23 @@
 							{on.length ? on.join(' · ') : 'No permissions are turned on'}
 						</p>
 					</div>
-					<a class="btn-sm shrink-0" href="/patient/circle/{person.pid}">Open</a>
+					<form
+						method="POST"
+						action="?/open"
+						class="shrink-0"
+						use:enhance={() => {
+							return async ({ result }) => {
+								if (result.type === 'redirect') {
+									await goto(result.location, { invalidateAll: true });
+								} else {
+									await applyAction(result);
+								}
+							};
+						}}
+					>
+						<input type="hidden" name="pid" value={person.pid} />
+						<button class="btn-sm shrink-0" type="submit">Open</button>
+					</form>
 				</article>
 			{/each}
 		{:else}

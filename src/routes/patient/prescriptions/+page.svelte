@@ -76,7 +76,7 @@
 						<DoseMarks {item} />
 						{#if item.sig}<p class="mt-1 text-sm text-ink">{item.sig}</p>{/if}
 						<p class="mt-1 text-xs text-muted">{[item.supply_label, item.refills, item.completes_on ? `Completes ${formatDate(item.completes_on)}` : ''].filter(Boolean).join(' · ')}</p>
-						<MedicineNotes itemId={item.id} notes={item.notes} earlier={item.earlier} editable message={noteError(item.id)} />
+						<MedicineNotes itemId={item.id} notes={item.notes} earlier={item.earlier} editable={!data.circle} message={noteError(item.id)} />
 					</div>
 				{/each}
 				{#each order.photos as photo (photo.id)}
@@ -84,7 +84,7 @@
 						<img class="max-h-64 w-full object-contain" src="/files/prescriptions/{photo.id}" alt={photo.file_name} loading="lazy" decoding="async" />
 					</a>
 				{/each}
-				{#if !data.preview && (order.code === 'OTC-SELF' || order.prescriber === 'Self-reported')}
+				{#if !data.readOnly && (order.code === 'OTC-SELF' || order.prescriber === 'Self-reported')}
 					<div>
 						<button
 							class="btn-icon-danger"
@@ -104,9 +104,11 @@
 				{/if}
 			</div>
 		</details>
-		<div class="pt-2">
-			<EyesOnly kind="prescription" id={Number(order.id)} on={eyesOn(order.eyes_only)} back="/patient/prescriptions" />
-		</div>
+		{#if !data.readOnly}
+			<div class="pt-2">
+				<EyesOnly kind="prescription" id={Number(order.id)} on={eyesOn(order.eyes_only)} back="/patient/prescriptions" />
+			</div>
+		{/if}
 	</div>
 {/snippet}
 
@@ -154,12 +156,14 @@
 				/>
 			</div>
 		{:else if rxView === 'today'}
-			{#each active as order (order.id)}
-				<div class="flex items-center justify-between gap-3 border-t border-line px-4 py-2">
-					<p class="min-w-0 truncate text-sm font-semibold text-ink">{order.items.length ? order.items.map((item) => item.name).join(', ') : order.code}</p>
-					<EyesOnly kind="prescription" id={Number(order.id)} on={eyesOn(order.eyes_only)} back="/patient/prescriptions" />
-				</div>
-			{/each}
+			{#if !data.readOnly}
+				{#each active as order (order.id)}
+					<div class="flex items-center justify-between gap-3 border-t border-line px-4 py-2">
+						<p class="min-w-0 truncate text-sm font-semibold text-ink">{order.items.length ? order.items.map((item) => item.name).join(', ') : order.code}</p>
+						<EyesOnly kind="prescription" id={Number(order.id)} on={eyesOn(order.eyes_only)} back="/patient/prescriptions" />
+					</div>
+				{/each}
+			{/if}
 			<div class="border-t border-line bg-surface-subtle px-4 py-3">
 				<p class="mb-2 text-xs text-ink-secondary">Each dose is listed in the order you take it today. A medicine taken more than once appears once for each dose.</p>
 				<DayPlan items={activeMeds} />
@@ -169,7 +173,7 @@
 						{#each activeMeds as item (item.id)}
 							<article class="rounded-lg border border-line bg-surface px-3 py-2.5">
 								<p class="font-semibold text-ink">{item.name}</p>
-								<MedicineNotes itemId={item.id} notes={item.notes} earlier={item.earlier} editable message={noteError(item.id)} />
+								<MedicineNotes itemId={item.id} notes={item.notes} earlier={item.earlier} editable={!data.circle} message={noteError(item.id)} />
 							</article>
 						{/each}
 					</div>

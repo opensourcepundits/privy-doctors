@@ -5,13 +5,15 @@ import { sealPatientFile } from '#lib/server/chart-crypto';
 import { addReportFile, addSelfReport, alertClinicians, alertReportDoctors, patientForUser } from '#lib/server/clinic';
 import { saveReportFile, sniffDocument } from '#lib/server/uploads';
 
-export async function load({ parent }: { parent: () => Promise<{ patient: { id: number } }> }) {
+export async function load({ locals, parent }: { locals: App.Locals; parent: () => Promise<{ patient: { id: number } }> }) {
+	if (locals.circle) redirect(303, '/patient');
 	const { patient } = await parent();
 	return { today: liveDay(), clinicians: await alertClinicians(patient.id) };
 }
 
 export const actions = {
 	default: async ({ request, locals }) => {
+		if (locals.circle) return fail(403, { message: 'Not available while viewing a circle chart.' });
 		if (!locals.user || locals.user.role !== 'patient') redirect(303, '/login');
 		const patient = await patientForUser(locals.user.id);
 		if (!patient) redirect(303, '/login');

@@ -51,7 +51,7 @@ function addSafePath(set: Set<string>, path: unknown) {
 }
 
 export const GET: RequestHandler = async ({ locals }) => {
-	if (!locals.user) {
+	if (!locals.user || locals.circle) {
 		return json({ authenticated: false }, { status: 401, headers: NO_STORE });
 	}
 

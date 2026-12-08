@@ -1,11 +1,27 @@
+import { fail, redirect } from '@sveltejs/kit';
 import { calendarEventsFromMedGraph } from '#lib/care-calendar';
 import { eyesOn } from '#lib/eyes';
 import { certificateActive, isoDate, liveDay } from '#lib/format';
 import { buildMedGraphData } from '#lib/med-graphs';
 import { describeMonitoringPlan, formatDateRange, formatMedicineSchedule, isMedicinePlan, monitoringPlanActiveOn, type MonitoringPlanRecord } from '#lib/monitoring';
 import { parseMeds } from '#lib/report-form';
-import { actingPatient, allDoseLogsFor, careOrdersFor, certificatesForPatient, latestVital, monitoringEntriesForPatient, monitoringPlansForPatient, patientAppointments, pendingChartRequests, prescriptionsFor, selfReportsFor, tasksForPatient, taskVisits } from '#lib/server/clinic';
 import { answerChartRequest } from '#lib/server/answers';
+import { trusteeDecide } from '#lib/server/circle';
+import {
+	allDoseLogsFor,
+	careOrdersFor,
+	certificatesForPatient,
+	latestVital,
+	monitoringEntriesForPatient,
+	monitoringPlansForPatient,
+	patientAppointments,
+	pendingChartRequests,
+	portalPatientFor,
+	prescriptionsFor,
+	selfReportsFor,
+	tasksForPatient,
+	taskVisits
+} from '#lib/server/clinic';
 
 export function load({ locals }: { locals: App.Locals }) {
 	return { home: homeFor(locals), today: liveDay() };
@@ -14,22 +30,36 @@ export function load({ locals }: { locals: App.Locals }) {
 async function homeFor(locals: App.Locals) {
 	const empty = { today: [], upcoming: [], active: [], reported: [], trackedMedsToday: [], trackedMedsAll: [], medCalendarEvents: [], orders: [], vital: null, tasks: [], requests: [], visitTasks: [], certificates: [], monitoringPlans: [], monitoringEntries: [] };
 	if (!locals.user) return empty;
-	const patient = await actingPatient(locals.user);
+	const patient = await portalPatientFor(locals);
 	if (!patient) return empty;
-	const [visits, prescriptions, reports, orders, vital, tasks, requests, visitTasks, certificates, monitoringPlans, monitoringEntries, doseLogs] = await Promise.all([
+	const circle = locals.circle;
+
+	if (circle && !circle.view_chart) {
+		const requests = circle.accept_access ? await pendingChartRequests(patient.id) : [];
+		return { ...empty, requests };
+	}
+
+	const hidePrivate = Boolean(circle);
+	const [visits, rawPrescriptions, rawReports, orders, vital, tasks, requests, visitTasks, certificates, monitoringPlans, rawMonitoringEntries, doseLogs] = await Promise.all([
 		patientAppointments(patient.id),
 		prescriptionsFor(patient.id),
 		selfReportsFor(patient.id),
 		careOrdersFor(patient.id),
 		latestVital(patient.id),
-		tasksForPatient(patient.id),
-		pendingChartRequests(patient.id),
+		tasksForPatient(patient.id, hidePrivate ? { forDoctor: true } : undefined),
+		circle ? (circle.accept_access ? pendingChartRequests(patient.id) : Promise.resolve([])) : pendingChartRequests(patient.id),
 		taskVisits(patient.id),
 		certificatesForPatient(patient.id),
-		monitoringPlansForPatient(patient.id),
+		monitoringPlansForPatient(patient.id, hidePrivate ? { forDoctor: true } : undefined),
 		monitoringEntriesForPatient(patient.id),
 		allDoseLogsFor(patient.id)
 	]);
+	const prescriptions = hidePrivate ? rawPrescriptions.filter((row) => !eyesOn(row.eyes_only)) : rawPrescriptions;
+	const reports = hidePrivate ? rawReports.filter((row) => !eyesOn(row.eyes_only)) : rawReports;
+	const visiblePlanIds = new Set(monitoringPlans.map((plan) => plan.id));
+	const monitoringEntries = hidePrivate
+		? rawMonitoringEntries.filter((entry) => visiblePlanIds.has(entry.plan_id))
+		: rawMonitoringEntries;
 	const today = liveDay();
 	const active = prescriptions.filter((item) => item.status === 'active');
 	const tracked = trackedMedicineDoses(monitoringPlans, today);
@@ -148,6 +178,19 @@ function stillFollowed(report: { occurred_on: Date | string; ended_on?: Date | s
 }
 
 export const actions = {
-	allow: async ({ request, locals }) => answerChartRequest(locals, request, true, '/patient'),
-	deny: async ({ request, locals }) => answerChartRequest(locals, request, false, '/patient')
+	allow: async ({ request, locals }) => decideRequest(locals, request, true),
+	deny: async ({ request, locals }) => decideRequest(locals, request, false)
 };
+
+async function decideRequest(locals: App.Locals, request: Request, allow: boolean) {
+	if (locals.circle) {
+		if (!locals.circle.accept_access) {
+			return fail(403, { message: 'You cannot answer requests for this chart.' });
+		}
+		const data = await request.formData();
+		const result = await trusteeDecide(locals.circle.actorId, locals.circle.pid, Number(data.get('id')), allow);
+		if ('error' in result) return fail(400, { message: result.error });
+		redirect(303, `/patient?notice=${encodeURIComponent(allow ? 'Request allowed' : 'Request declined')}`);
+	}
+	return answerChartRequest(locals, request, allow, '/patient');
+}

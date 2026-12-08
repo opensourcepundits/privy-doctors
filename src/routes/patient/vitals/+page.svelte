@@ -76,7 +76,7 @@
 <header class="px-4 pt-5 lg:px-0">
 	<a class="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:text-brand-strong pointer-coarse:min-h-11" href="/patient">
 		<Icon name="arrow_back" class="text-[18px]" />
-		Home
+		{data.circle ? 'Chart' : 'Home'}
 	</a>
 	<h1 class="display mt-2 text-2xl font-bold text-ink">Vitals and health stats</h1>
 	<p class="text-sm text-muted">{data.patient.first_name} {data.patient.last_name} · At-home vitals</p>
@@ -230,7 +230,7 @@
 							{/if}
 						</div>
 					</div>
-					{#if !data.preview && isSelfReported(selected.source)}
+					{#if !data.readOnly && isSelfReported(selected.source)}
 						<form
 							{@attach (node) => {
 								removeForm = node;
@@ -279,47 +279,49 @@
 		</article>
 	{/each}
 
-	<form
-		class="card space-y-3"
-		method="POST"
-		action="?/log"
-		use:enhance={({ formData }) => {
-			formData.set('recorded_at', localStamp(new Date()));
-			saving = true;
-			return async ({ update }) => {
-				saving = false;
-				await update();
-			};
-		}}
-	>
-		<h2 class="font-semibold text-ink">Log today’s at-home vitals</h2>
-		<div class="grid gap-3 sm:grid-cols-3">
-			<div class="space-y-1">
-				<label class="block text-sm font-medium text-ink" for="vital-systolic">
-					Systolic <span class="font-normal text-muted">(mmHg)</span>
-				</label>
-				<input class="field" id="vital-systolic" name="systolic" inputmode="numeric" placeholder="e.g. 120" required />
+	{#if !data.circle}
+		<form
+			class="card space-y-3"
+			method="POST"
+			action="?/log"
+			use:enhance={({ formData }) => {
+				formData.set('recorded_at', localStamp(new Date()));
+				saving = true;
+				return async ({ update }) => {
+					saving = false;
+					await update();
+				};
+			}}
+		>
+			<h2 class="font-semibold text-ink">Log today’s at-home vitals</h2>
+			<div class="grid gap-3 sm:grid-cols-3">
+				<div class="space-y-1">
+					<label class="block text-sm font-medium text-ink" for="vital-systolic">
+						Systolic <span class="font-normal text-muted">(mmHg)</span>
+					</label>
+					<input class="field" id="vital-systolic" name="systolic" inputmode="numeric" placeholder="e.g. 120" required />
+				</div>
+				<div class="space-y-1">
+					<label class="block text-sm font-medium text-ink" for="vital-diastolic">
+						Diastolic <span class="font-normal text-muted">(mmHg)</span>
+					</label>
+					<input class="field" id="vital-diastolic" name="diastolic" inputmode="numeric" placeholder="e.g. 78" required />
+				</div>
+				<div class="space-y-1">
+					<label class="block text-sm font-medium text-ink" for="vital-heart-rate">
+						Heart rate <span class="font-normal text-muted">(bpm)</span>
+					</label>
+					<input class="field" id="vital-heart-rate" name="heartRate" inputmode="numeric" placeholder="e.g. 68" required />
+				</div>
 			</div>
-			<div class="space-y-1">
-				<label class="block text-sm font-medium text-ink" for="vital-diastolic">
-					Diastolic <span class="font-normal text-muted">(mmHg)</span>
-				</label>
-				<input class="field" id="vital-diastolic" name="diastolic" inputmode="numeric" placeholder="e.g. 78" required />
-			</div>
-			<div class="space-y-1">
-				<label class="block text-sm font-medium text-ink" for="vital-heart-rate">
-					Heart rate <span class="font-normal text-muted">(bpm)</span>
-				</label>
-				<input class="field" id="vital-heart-rate" name="heartRate" inputmode="numeric" placeholder="e.g. 68" required />
-			</div>
-		</div>
-		{#if form?.message}
-			<p class="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger-fg" role="alert">{form.message}</p>
-		{/if}
-		<button class="btn" type="submit" disabled={saving} aria-busy={saving}>
-			{saving ? 'Saving…' : 'Save reading'}
-		</button>
-	</form>
+			{#if form?.message}
+				<p class="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger-fg" role="alert">{form.message}</p>
+			{/if}
+			<button class="btn" type="submit" disabled={saving} aria-busy={saving}>
+				{saving ? 'Saving…' : 'Save reading'}
+			</button>
+		</form>
+	{/if}
 </section>
 
 <ConfirmDialog

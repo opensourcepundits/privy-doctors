@@ -14,9 +14,12 @@
 </script>
 
 <header class="px-4 pt-6 lg:px-0">
-	<a class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand hover:underline pointer-coarse:min-h-11" href="/patient/profile">
+	<a
+		class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand hover:underline pointer-coarse:min-h-11"
+		href={data.circle ? '/patient/history?view=vaccinations' : '/patient/profile'}
+	>
 		<Icon name="arrow_back" class="text-[18px]" />
-		Profile
+		{data.circle ? 'Timeline' : 'Profile'}
 	</a>
 	<div class="mt-1 flex items-center gap-2">
 		<Icon name="vaccines" class="text-brand" />
@@ -30,24 +33,26 @@
 {#await data.card}
 	<div class="px-4 py-4 lg:px-0"><Skeleton count={3} /></div>
 {:then card}
-	<div class="mx-4 mt-4 flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3 lg:mx-0 lg:max-w-xl">
-		<div>
-			<p class="text-sm font-semibold text-ink">{adding ? 'Add a vaccination' : 'Vaccinations done'}</p>
-			<p class="text-xs text-muted">{adding ? 'Record a dose you received elsewhere.' : `${card.vaccinations.length} on this card`}</p>
+	{#if !data.circle}
+		<div class="mx-4 mt-4 flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3 lg:mx-0 lg:max-w-xl">
+			<div>
+				<p class="text-sm font-semibold text-ink">{adding ? 'Add a vaccination' : 'Vaccinations done'}</p>
+				<p class="text-xs text-muted">{adding ? 'Record a dose you received elsewhere.' : `${card.vaccinations.length} on this card`}</p>
+			</div>
+			<button
+				class="inline-flex min-h-9 shrink-0 items-center justify-center rounded-full pointer-coarse:min-h-11"
+				type="button"
+				role="switch"
+				aria-checked={adding}
+				aria-label={adding ? 'Show vaccinations done' : 'Add a vaccination'}
+				onclick={() => (adding = !adding)}
+			>
+				<span class="relative block h-7 w-12 rounded-full transition-colors motion-reduce:transition-none {adding ? 'bg-brand' : 'bg-line-strong'}">
+					<span class="absolute top-0.5 h-6 w-6 rounded-full bg-surface shadow-sm transition-all motion-reduce:transition-none {adding ? 'left-5' : 'left-0.5'}"></span>
+				</span>
+			</button>
 		</div>
-		<button
-			class="inline-flex min-h-9 shrink-0 items-center justify-center rounded-full pointer-coarse:min-h-11"
-			type="button"
-			role="switch"
-			aria-checked={adding}
-			aria-label={adding ? 'Show vaccinations done' : 'Add a vaccination'}
-			onclick={() => (adding = !adding)}
-		>
-			<span class="relative block h-7 w-12 rounded-full transition-colors motion-reduce:transition-none {adding ? 'bg-brand' : 'bg-line-strong'}">
-				<span class="absolute top-0.5 h-6 w-6 rounded-full bg-surface shadow-sm transition-all motion-reduce:transition-none {adding ? 'left-5' : 'left-0.5'}"></span>
-			</span>
-		</button>
-	</div>
+	{/if}
 
 	{#if !adding}
 		<section class="space-y-3 px-4 py-4 lg:px-0">

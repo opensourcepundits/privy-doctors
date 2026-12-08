@@ -1,8 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { eyesOn } from '#lib/eyes';
 import { liveDay } from '#lib/format';
 import { removeAddedScan } from '#lib/server/circle';
 import {
-	actingPatient,
 	allDoseLogsFor,
 	certificatesForPatient,
 	deleteSelfMonitoringPlan,
@@ -17,6 +17,7 @@ import {
 	monitoringPlansForPatient,
 	patientAppointments,
 	patientForUser,
+	portalPatientFor,
 	prescriptionsFor,
 	selfReportsFor,
 	tasksForPatient,
@@ -30,19 +31,21 @@ export function load({ locals }: { locals: App.Locals }) {
 
 async function historyFor(locals: App.Locals) {
 	if (!locals.user) return null;
-	const patient = await actingPatient(locals.user);
+	if (locals.circle && !locals.circle.view_chart) return null;
+	const patient = await portalPatientFor(locals);
 	if (!patient) return null;
+	const hidePrivate = Boolean(locals.circle);
 	const [
-		encounters,
-		imaging,
-		labs,
-		reports,
-		vaccinations,
+		rawEncounters,
+		rawImaging,
+		rawLabs,
+		rawReports,
+		rawVaccinations,
 		tasks,
 		monitoringPlans,
-		monitoringEntries,
+		rawMonitoringEntries,
 		vitals,
-		prescriptions,
+		rawPrescriptions,
 		appointments,
 		certificates,
 		doseLogs
@@ -52,8 +55,8 @@ async function historyFor(locals: App.Locals) {
 		labsFor(patient.id),
 		selfReportsFor(patient.id),
 		vaccinationsForPatient(patient.id),
-		tasksForPatient(patient.id),
-		monitoringPlansForPatient(patient.id),
+		tasksForPatient(patient.id, hidePrivate ? { forDoctor: true } : undefined),
+		monitoringPlansForPatient(patient.id, hidePrivate ? { forDoctor: true } : undefined),
 		monitoringEntriesForPatient(patient.id),
 		vitalsFor(patient.id),
 		prescriptionsFor(patient.id),
@@ -61,17 +64,20 @@ async function historyFor(locals: App.Locals) {
 		certificatesForPatient(patient.id),
 		allDoseLogsFor(patient.id)
 	]);
+	const visiblePlanIds = new Set(monitoringPlans.map((plan) => plan.id));
 	return {
-		encounters,
-		imaging,
-		labs,
-		reports,
-		vaccinations,
+		encounters: hidePrivate ? rawEncounters.filter((row) => !eyesOn(row.eyes_only)) : rawEncounters,
+		imaging: hidePrivate ? rawImaging.filter((row) => !eyesOn(row.eyes_only)) : rawImaging,
+		labs: hidePrivate ? rawLabs.filter((row) => !eyesOn(row.eyes_only)) : rawLabs,
+		reports: hidePrivate ? rawReports.filter((row) => !eyesOn(row.eyes_only)) : rawReports,
+		vaccinations: hidePrivate ? rawVaccinations.filter((row) => !eyesOn(row.eyes_only)) : rawVaccinations,
 		tasks,
 		monitoringPlans,
-		monitoringEntries,
+		monitoringEntries: hidePrivate
+			? rawMonitoringEntries.filter((entry) => visiblePlanIds.has(entry.plan_id))
+			: rawMonitoringEntries,
 		vitals,
-		prescriptions,
+		prescriptions: hidePrivate ? rawPrescriptions.filter((row) => !eyesOn(row.eyes_only)) : rawPrescriptions,
 		appointments: [...appointments.today, ...appointments.upcoming],
 		certificates,
 		doseLogs
@@ -80,6 +86,7 @@ async function historyFor(locals: App.Locals) {
 
 export const actions = {
 	remove: async ({ request, locals, url }) => {
+		if (locals.circle) return fail(403, { message: 'This chart is read-only from My circle.' });
 		if (!locals.user || locals.user.role !== 'patient') return fail(401, { message: 'Sign in required.' });
 		const patient = await patientForUser(locals.user.id);
 		if (!patient) return fail(401, { message: 'Sign in required.' });

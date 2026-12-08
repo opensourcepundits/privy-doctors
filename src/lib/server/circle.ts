@@ -12,6 +12,7 @@ import {
 	monitoringPlansForPatient,
 	normalizeAccessCode,
 	patientByPid,
+	patientForUser,
 	pendingChartRequests,
 	prescriptionsFor,
 	selfReportsFor,
@@ -558,6 +559,100 @@ export async function removeAddedScan(ownerId: number, studyId: number) {
 	if (!row) return false;
 	await deleteCircleScan(studyId);
 	return true;
+}
+
+export const CIRCLE_COOKIE = 'circle_pid';
+
+export function circleCookieOptions(url: URL) {
+	return {
+		path: '/',
+		httpOnly: true,
+		sameSite: 'lax' as const,
+		secure: url.protocol === 'https:',
+		maxAge: 60 * 60 * 12
+	};
+}
+
+export async function resolveCircleSession(userId: number, pid: string | undefined): Promise<App.CircleSession | null> {
+	const cleaned = pid?.trim();
+	if (!cleaned) return null;
+	const actor = await patientForUser(userId);
+	if (!actor) return null;
+	const access = await trusteeFor(actor.id, cleaned);
+	if (!access) return null;
+	return {
+		actorId: actor.id,
+		actorName: `${actor.first_name} ${actor.last_name}`.trim(),
+		ownerId: access.ownerId,
+		pid: access.pid,
+		name: access.name,
+		view_chart: access.view_chart,
+		accept_access: access.accept_access,
+		add_records: access.add_records
+	};
+}
+
+const CIRCLE_VIEW_PATHS = [
+	/^\/patient\/tasks$/,
+	/^\/patient\/history$/,
+	/^\/patient\/history\/procedures$/,
+	/^\/patient\/monitoring$/,
+	/^\/patient\/vitals$/,
+	/^\/patient\/prescriptions$/,
+	/^\/patient\/medications$/,
+	/^\/patient\/vaccinations$/,
+	/^\/patient\/certificates(?:\/\d+)?$/,
+	/^\/patient\/imaging\/\d+$/,
+	/^\/patient\/labs\/\d+$/,
+	/^\/patient\/visits\/\d+(?:\/report)?$/,
+	/^\/patient\/reports\/\d+$/,
+	/^\/patient\/doctors\/\d+$/
+];
+
+export function isAllowedCirclePath(pathname: string, circle: App.CircleSession) {
+	const normalized = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+	if (normalized === '/patient' || normalized === '/patient/circle/leave') return true;
+	if (/^\/patient\/circle\/[^/]+$/.test(normalized) && normalized !== '/patient/circle/add') return true;
+	if (normalized === '/patient/circle/add') return circle.add_records;
+	if (!circle.view_chart) return false;
+	return CIRCLE_VIEW_PATHS.some((pattern) => pattern.test(normalized));
+}
+
+export function redactCirclePatient<
+	T extends {
+		other_names?: string | null;
+		dob?: Date | string | null;
+		sex?: string | null;
+		nic?: string | null;
+		passport?: string | null;
+		phone?: string | null;
+		insurance_name?: string | null;
+		insurance_group?: string | null;
+		insurance_member?: string | null;
+		primary_doctor_id?: number | null;
+		user_id?: number | null;
+		record_token?: string | null;
+		invite_token?: string | null;
+		surgeries?: { year: string; name: string; eyes_only?: boolean }[];
+	}
+>(patient: T): T {
+	return {
+		...patient,
+		other_names: null,
+		dob: null,
+		sex: '',
+		nic: null,
+		passport: null,
+		phone: null,
+		insurance_name: null,
+		insurance_group: null,
+		insurance_member: null,
+		primary_doctor_id: null,
+		user_id: null,
+		record_token: null,
+		invite_token: null,
+		surgeries: (patient.surgeries ?? []).filter((item) => !eyesOn(item.eyes_only))
+	};
 }
 
 export async function prepareTrusteeFile(file: File) {
