@@ -978,7 +978,7 @@ export function isReadingInTarget(metric: MonitoringMetric, value: MonitoringRea
 	return null;
 }
 
-export function targetLabel(metric: MonitoringMetric) {
+export function normalRangeLabel(metric: MonitoringMetric) {
 	if (metric.kind === 'bp') {
 		const sys =
 			metric.targetSysMin != null && metric.targetSysMax != null
@@ -992,22 +992,24 @@ export function targetLabel(metric: MonitoringMetric) {
 				: metric.targetDiaMax != null
 					? `≤${metric.targetDiaMax}`
 					: '';
-		if (sys && dia) return `Target ${sys} / ${dia} mmHg`;
-		if (sys) return `Target sys ${sys} mmHg`;
+		if (sys && dia) return `Normal range ${sys} / ${dia} mmHg`;
+		if (sys) return `Normal range sys ${sys} mmHg`;
 		return '';
 	}
 	if (metric.kind === 'number') {
 		const unit = metric.unit ? ` ${metric.unit}` : '';
-		if (metric.targetMin != null && metric.targetMax != null) return `Target ${metric.targetMin}–${metric.targetMax}${unit}`;
-		if (metric.targetMin != null) return `Target ≥${metric.targetMin}${unit}`;
-		if (metric.targetMax != null) return `Target ≤${metric.targetMax}${unit}`;
+		if (metric.targetMin != null && metric.targetMax != null) return `Normal range ${metric.targetMin}–${metric.targetMax}${unit}`;
+		if (metric.targetMin != null) return `Normal range ≥${metric.targetMin}${unit}`;
+		if (metric.targetMax != null) return `Normal range ≤${metric.targetMax}${unit}`;
 		return '';
 	}
 	if (metric.kind === 'scale' && metric.targetMax != null) {
-		return `Target ≤${metric.targetMax}/${metric.max ?? 10}`;
+		return `Normal range ≤${metric.targetMax}/${metric.max ?? 10}`;
 	}
 	return '';
 }
+
+export const targetLabel = normalRangeLabel;
 
 export type TimeRangeKey = 'plan' | '7d' | '14d' | '30d' | 'all';
 

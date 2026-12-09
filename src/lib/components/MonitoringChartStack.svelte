@@ -9,13 +9,14 @@
 		computeAdherence,
 		entryIsoDate,
 		entryTimeMs,
+		enumerateDays,
 		findMissingSessions,
 		formatEntrySummary,
 		isBpReading,
 		isReadingInTarget,
+		normalRangeLabel,
 		slotColorAt,
 		summarizeMetric,
-		targetLabel,
 		type MonitoringEntryRecord,
 		type MonitoringMetric,
 		type MonitoringPlanRecord,
@@ -200,32 +201,68 @@
 		entries.filter((entry) => selectedPlanIds.includes(entry.plan_id))
 	);
 
-	const days = $derived(
+	function slotForEntry(plan: MonitoringPlanRecord, entry: MonitoringEntryRecord) {
+		const byId = entry.slot_id ? plan.formula.slots.find((s) => s.id === entry.slot_id) : undefined;
+		if (byId) return byId;
+		const lbl = (entry.slot_label ?? '').trim().toLowerCase();
+		if (lbl) return plan.formula.slots.find((s) => s.label.trim().toLowerCase() === lbl);
+		return undefined;
+	}
+
+	function slotCategoryKey(plan: MonitoringPlanRecord, entry: MonitoringEntryRecord) {
+		const matched = slotForEntry(plan, entry);
+		if (matched) return matched.id;
+		const fallback = (entry.slot_label || entry.slot_id || '_unassigned').trim().toLowerCase();
+		return fallback || '_unassigned';
+	}
+
+	const slotFilteredEntries = $derived.by(() => {
+		if (!selectedSlotKeys.length) return selectedEntries;
+		return selectedEntries.filter((entry) => {
+			const plan = selectedPlans.find((p) => p.id === entry.plan_id);
+			const matched = plan ? slotForEntry(plan, entry) : undefined;
+			const label = (matched?.label ?? entry.slot_label ?? '').trim().toLowerCase();
+			return selectedSlotKeys.includes(label);
+		});
+	});
+
+	const baseDays = $derived(
 		buildDateWindow(
 			range,
-			selectedEntries.map((entry) => entryIsoDate(entry)),
+			slotFilteredEntries.map((entry) => entryIsoDate(entry)),
 			activeToday,
 			selectedPlans
 		)
 	);
+
+	const baseStartDay = $derived(baseDays[0] ?? activeToday);
+	const baseEndDay = $derived(baseDays.at(-1) ?? activeToday);
+
+	const filteredEntries = $derived.by(() => {
+		return slotFilteredEntries
+			.filter((entry) => {
+				const day = entryIsoDate(entry);
+				return day >= baseStartDay && day <= baseEndDay;
+			})
+			.sort((a, b) => entryTimeMs(a) - entryTimeMs(b));
+	});
+
+	const days = $derived.by(() => {
+		if (selectedSlotKeys.length && filteredEntries.length) {
+			const firstDay = entryIsoDate(filteredEntries[0]);
+			const lastDay = entryIsoDate(filteredEntries.at(-1)!);
+			if (firstDay && lastDay) {
+				return enumerateDays(firstDay, lastDay);
+			}
+		}
+		return baseDays;
+	});
 
 	const windowStartDay = $derived(days[0] ?? activeToday);
 	const windowEndDay = $derived(days.at(-1) ?? activeToday);
 	const windowStartMs = $derived(Date.parse(`${windowStartDay}T00:00:00`));
 	const windowEndMs = $derived(Date.parse(`${windowEndDay}T23:59:59`));
 	const windowSpanMs = $derived(Math.max(86_400_000, windowEndMs - windowStartMs));
-
-	const filteredEntries = $derived.by(() => {
-		return selectedEntries.filter((entry) => {
-			const day = entryIsoDate(entry);
-			if (day < windowStartDay || day > windowEndDay) return false;
-			if (!selectedSlotKeys.length) return true;
-			const plan = selectedPlans.find((p) => p.id === entry.plan_id);
-			const matched = plan?.formula.slots.find((s) => s.id === entry.slot_id);
-			const label = (matched?.label ?? entry.slot_label ?? '').toLowerCase();
-			return selectedSlotKeys.includes(label);
-		});
-	});
 
 	function missingForPlan(plan: MonitoringPlanRecord) {
 		return findMissingSessions(plan, allWindowEntriesForPlan(plan.id), days, activeToday, {
@@ -292,19 +329,45 @@
 	}
 
 	function slotColorFor(plan: MonitoringPlanRecord, entry: MonitoringEntryRecord) {
-		const idx = plan.formula.slots.findIndex((s) => s.id === entry.slot_id);
-		if (idx >= 0) return plan.formula.slots[idx].color || slotColorAt(idx);
+		const matched = slotForEntry(plan, entry);
+		if (matched) {
+			const idx = plan.formula.slots.indexOf(matched);
+			return matched.color || slotColorAt(Math.max(0, idx));
+		}
 		return '#475569';
 	}
 
 	function slotLabelFor(plan: MonitoringPlanRecord, entry: MonitoringEntryRecord) {
-		const found = plan.formula.slots.find((s) => s.id === entry.slot_id);
-		return found?.label ?? entry.slot_label ?? 'Check-in';
+		const matched = slotForEntry(plan, entry);
+		return matched?.label ?? entry.slot_label ?? 'Check-in';
 	}
 
 	function slotShapeIndex(plan: MonitoringPlanRecord, entry: MonitoringEntryRecord) {
-		const idx = plan.formula.slots.findIndex((s) => s.id === entry.slot_id);
+		const matched = slotForEntry(plan, entry);
+		const idx = matched ? plan.formula.slots.indexOf(matched) : -1;
 		return idx >= 0 ? idx % 4 : 0;
+	}
+
+	function groupPointsByCategory<T extends { entry: MonitoringEntryRecord; color: string }>(
+		plan: MonitoringPlanRecord,
+		points: T[]
+	) {
+		const lookup: Record<string, { key: string; color: string; points: T[] }> = {};
+		const list: { key: string; color: string; points: T[] }[] = [];
+		for (const pt of points) {
+			const key = slotCategoryKey(plan, pt.entry);
+			let group = lookup[key];
+			if (!group) {
+				group = { key, color: pt.color, points: [] };
+				lookup[key] = group;
+				list.push(group);
+			}
+			group.points.push(pt);
+		}
+		for (const group of list) {
+			group.points.sort((a, b) => entryTimeMs(a.entry) - entryTimeMs(b.entry));
+		}
+		return list;
 	}
 
 	function shortDayTick(day: string) {
@@ -330,16 +393,30 @@
 			const val = entry.readings[metric.key];
 			if (typeof val === 'number' && Number.isFinite(val)) nums.push(val);
 		}
-		if (metric.kind === 'scale') {
-			return { min: metric.min ?? 0, max: metric.max ?? 10 };
+		if (!nums.length) {
+			if (metric.targetMin != null || metric.targetMax != null) {
+				const lo = metric.targetMin ?? Math.max(0, (metric.targetMax ?? 100) - 20);
+				const hi = metric.targetMax ?? lo + 20;
+				const pad = Math.max(1, (hi - lo) * 0.15);
+				return { min: Math.floor(lo - pad), max: Math.ceil(hi + pad) };
+			}
+			return { min: 0, max: 100 };
 		}
-		if (metric.targetMin != null) nums.push(metric.targetMin);
-		if (metric.targetMax != null) nums.push(metric.targetMax);
-		if (!nums.length) return { min: 0, max: 100 };
 		const rawMin = Math.min(...nums);
 		const rawMax = Math.max(...nums);
-		const pad = Math.max(2, (rawMax - rawMin) * 0.18 || Math.abs(rawMax) * 0.1 || 5);
-		return { min: Math.floor(rawMin - pad), max: Math.ceil(rawMax + pad) };
+		const isDecimal = metric.step != null && metric.step < 1;
+		if (isDecimal) {
+			const span = rawMax - rawMin;
+			const pad = Math.max((metric.step ?? 0.1) * 2, span * 0.18 || 0.4);
+			const min = Math.floor((rawMin - pad) * 10) / 10;
+			const max = Math.ceil((rawMax + pad) * 10) / 10;
+			return { min, max: max > min ? max : min + 1 };
+		}
+		const span = rawMax - rawMin;
+		const pad = Math.max(2, span * 0.18 || Math.min(5, Math.max(2, Math.abs(rawMax) * 0.05)));
+		const min = Math.floor(rawMin - pad);
+		const max = Math.ceil(rawMax + pad);
+		return { min, max: max > min ? max : min + 4 };
 	}
 
 	function domainForBp(metric: MonitoringMetric, planEntries: MonitoringEntryRecord[]) {
@@ -350,15 +427,53 @@
 				nums.push(val.sys, val.dia);
 			}
 		}
-		if (metric.targetSysMax != null) nums.push(metric.targetSysMax);
-		if (metric.targetDiaMin != null) nums.push(metric.targetDiaMin);
-		if (!nums.length) return { min: 50, max: 160 };
+		if (!nums.length) {
+			const lo = metric.targetDiaMin ?? 60;
+			const hi = metric.targetSysMax ?? 140;
+			return { min: Math.max(30, Math.floor((lo - 10) / 10) * 10), max: Math.ceil((hi + 15) / 10) * 10 };
+		}
 		const rawMin = Math.min(...nums);
 		const rawMax = Math.max(...nums);
-		return {
-			min: Math.max(30, Math.floor((rawMin - 12) / 10) * 10),
-			max: Math.ceil((rawMax + 12) / 10) * 10
-		};
+		const span = rawMax - rawMin;
+		const pad = Math.max(4, Math.min(10, span * 0.12));
+		const min = Math.max(30, Math.floor((rawMin - pad) / 5) * 5);
+		const max = Math.ceil((rawMax + pad) / 5) * 5;
+		return { min, max: max > min ? max : min + 10 };
+	}
+
+	function domainForScale(metric: MonitoringMetric, planEntries: MonitoringEntryRecord[]) {
+		const baseLo = metric.min ?? 0;
+		const baseHi = metric.max ?? 10;
+		const nums: number[] = [];
+		for (const entry of planEntries) {
+			const val = entry.readings[metric.key];
+			if (typeof val === 'number' && Number.isFinite(val)) nums.push(val);
+		}
+		if (!nums.length) return { min: baseLo, max: baseHi };
+		const rawMin = Math.min(...nums);
+		const rawMax = Math.max(...nums);
+		const min = Math.max(baseLo, Math.floor(rawMin - 1));
+		const max = Math.min(baseHi, Math.ceil(rawMax + 1));
+		if (max <= min) {
+			return { min: Math.max(baseLo, min - 1), max: Math.min(baseHi, max + 1) };
+		}
+		return { min, max };
+	}
+
+	function normalBandRect(
+		bandMin: number | null | undefined,
+		bandMax: number | null | undefined,
+		dom: { min: number; max: number }
+	) {
+		if (bandMin == null && bandMax == null) return null;
+		const lo = bandMin ?? dom.min;
+		const hi = bandMax ?? dom.max;
+		if (hi <= dom.min || lo >= dom.max) return null;
+		const topVal = Math.min(hi, dom.max);
+		const botVal = Math.max(lo, dom.min);
+		const yTop = yForVal(topVal, dom.min, dom.max);
+		const yBot = yForVal(botVal, dom.min, dom.max);
+		return { y: yTop, height: Math.max(1, yBot - yTop) };
 	}
 
 	function yForVal(val: number, min: number, max: number) {
@@ -371,9 +486,15 @@
 		const list: number[] = [];
 		for (let i = 0; i <= steps; i += 1) {
 			const v = min + ((max - min) * i) / steps;
-			list.push(Math.round(v * 10) / 10);
+			const rounded = Math.round(v * 10) / 10;
+			if (!list.includes(rounded)) list.push(rounded);
 		}
 		return list;
+	}
+
+	function scaleTicks(min: number, max: number) {
+		const list = [min, Math.round((min + max) / 2), max];
+		return list.filter((val, idx) => list.indexOf(val) === idx);
 	}
 
 	function severityColor(val: number, min: number, max: number) {
@@ -684,7 +805,7 @@
 							{@const planEntries = entriesForPlan(track.plan.id)}
 							{@const planMissing = highlightMissing ? missingForPlan(track.plan) : []}
 							{@const summary = summarizeMetric(track.metric, planEntries, track.plan.formula.slots)}
-							{@const targetText = targetLabel(track.metric)}
+							{@const normalRangeText = normalRangeLabel(track.metric)}
 
 							<div class="flex flex-wrap items-start justify-between gap-2">
 								<div class="min-w-0">
@@ -696,8 +817,11 @@
 										{#if selectedPlans.length > 1}
 											<span class="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-muted">{track.plan.title}</span>
 										{/if}
-										{#if targetText}
-											<span class="nums rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">{targetText}</span>
+										{#if normalRangeText}
+											<span class="nums inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+												<span class="h-2 w-2 rounded-xs bg-emerald-500/35 ring-1 ring-emerald-600/40" aria-hidden="true"></span>
+												{normalRangeText}
+											</span>
 										{/if}
 									</div>
 									<div class="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted">
@@ -734,6 +858,8 @@
 							<!-- SVG Metric Track -->
 							{#if track.metric.kind === 'bp'}
 								{@const dom = domainForBp(track.metric, planEntries)}
+								{@const sysBand = normalBandRect(track.metric.targetSysMin, track.metric.targetSysMax, dom)}
+								{@const diaBand = normalBandRect(track.metric.targetDiaMin, track.metric.targetDiaMax, dom)}
 								{@const bpPoints = planEntries
 									.map((entry) => {
 										const val = entry.readings[track.metric.key];
@@ -751,8 +877,7 @@
 										};
 									})
 									.filter((p): p is NonNullable<typeof p> => p !== null)}
-								{@const sysPath = bpPoints.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.ySys.toFixed(1)}`).join(' ')}
-								{@const diaPath = bpPoints.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.yDia.toFixed(1)}`).join(' ')}
+								{@const bpSeries = groupPointsByCategory(track.plan, bpPoints)}
 
 								<div class="mt-2">
 									<svg
@@ -761,23 +886,23 @@
 										role="img"
 										aria-label="{track.metric.label} trend chart"
 									>
-										<!-- Target bands -->
-										{#if track.metric.targetSysMin != null && track.metric.targetSysMax != null}
+										<!-- Normal range bands -->
+										{#if sysBand}
 											<rect
 												x={PAD_L}
-												y={yForVal(track.metric.targetSysMax, dom.min, dom.max)}
+												y={sysBand.y}
 												width={PLOT_W}
-												height={Math.max(2, yForVal(track.metric.targetSysMin, dom.min, dom.max) - yForVal(track.metric.targetSysMax, dom.min, dom.max))}
+												height={sysBand.height}
 												fill="#10b981"
 												fill-opacity="0.10"
 											/>
 										{/if}
-										{#if track.metric.targetDiaMin != null && track.metric.targetDiaMax != null}
+										{#if diaBand}
 											<rect
 												x={PAD_L}
-												y={yForVal(track.metric.targetDiaMax, dom.min, dom.max)}
+												y={diaBand.y}
 												width={PLOT_W}
-												height={Math.max(2, yForVal(track.metric.targetDiaMin, dom.min, dom.max) - yForVal(track.metric.targetDiaMax, dom.min, dom.max))}
+												height={diaBand.height}
 												fill="#0d9488"
 												fill-opacity="0.10"
 											/>
@@ -825,11 +950,15 @@
 											<line x1={crosshairX} y1={PAD_T} x2={crosshairX} y2={PAD_T + PLOT_H} stroke="#26487a" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
 										{/if}
 
-										<!-- Subtle trend lines -->
-										{#if bpPoints.length > 1}
-											<path d={sysPath} fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-opacity="0.55" />
-											<path d={diaPath} fill="none" stroke="#94a3b8" stroke-width="1.25" stroke-dasharray="3 3" stroke-opacity="0.55" />
-										{/if}
+										<!-- Category-linked trend lines (systolic solid, diastolic dashed) -->
+										{#each bpSeries as series (series.key)}
+											{#if series.points.length > 1}
+												{@const sPath = series.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.ySys.toFixed(1)}`).join(' ')}
+												{@const dPath = series.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.yDia.toFixed(1)}`).join(' ')}
+												<path d={sPath} fill="none" stroke={series.color} stroke-width="1.75" stroke-opacity="0.75" stroke-linecap="round" stroke-linejoin="round" />
+												<path d={dPath} fill="none" stroke={series.color} stroke-width="1.4" stroke-dasharray="4 3" stroke-opacity="0.65" stroke-linecap="round" stroke-linejoin="round" />
+											{/if}
+										{/each}
 
 										<!-- Pulse-pressure stems & systolic/diastolic points -->
 										{#each bpPoints as pt (pt.entry.id)}
@@ -872,6 +1001,7 @@
 								</div>
 							{:else if track.metric.kind === 'number'}
 								{@const dom = domainForNumeric(track.metric, planEntries)}
+								{@const numBand = normalBandRect(track.metric.targetMin, track.metric.targetMax, dom)}
 								{@const numPoints = planEntries
 									.map((entry) => {
 										const val = entry.readings[track.metric.key];
@@ -887,7 +1017,7 @@
 										};
 									})
 									.filter((p): p is NonNullable<typeof p> => p !== null)}
-								{@const linePath = numPoints.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+								{@const numSeries = groupPointsByCategory(track.plan, numPoints)}
 
 								<div class="mt-2">
 									<svg
@@ -896,15 +1026,13 @@
 										role="img"
 										aria-label="{track.metric.label} trend chart"
 									>
-										<!-- Target zone -->
-										{#if track.metric.targetMin != null || track.metric.targetMax != null}
-											{@const topVal = track.metric.targetMax ?? dom.max}
-											{@const botVal = track.metric.targetMin ?? dom.min}
+										<!-- Normal range zone -->
+										{#if numBand}
 											<rect
 												x={PAD_L}
-												y={yForVal(topVal, dom.min, dom.max)}
+												y={numBand.y}
 												width={PLOT_W}
-												height={Math.max(2, yForVal(botVal, dom.min, dom.max) - yForVal(topVal, dom.min, dom.max))}
+												height={numBand.height}
 												fill="#10b981"
 												fill-opacity="0.11"
 											/>
@@ -949,9 +1077,12 @@
 											<line x1={crosshairX} y1={PAD_T} x2={crosshairX} y2={PAD_T + PLOT_H} stroke="#26487a" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
 										{/if}
 
-										{#if numPoints.length > 1}
-											<path d={linePath} fill="none" stroke="#64748b" stroke-width="1.75" stroke-opacity="0.65" />
-										{/if}
+										{#each numSeries as series (series.key)}
+											{#if series.points.length > 1}
+												{@const path = series.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+												<path d={path} fill="none" stroke={series.color} stroke-width="1.75" stroke-opacity="0.75" stroke-linecap="round" stroke-linejoin="round" />
+											{/if}
+										{/each}
 
 										{#each numPoints as pt (pt.entry.id)}
 											{@const active = hoverEntryId === pt.entry.id}
@@ -1014,8 +1145,10 @@
 									</svg>
 								</div>
 							{:else if track.metric.kind === 'scale'}
-								{@const lo = track.metric.min ?? 0}
-								{@const hi = track.metric.max ?? 10}
+								{@const baseLo = track.metric.min ?? 0}
+								{@const baseHi = track.metric.max ?? 10}
+								{@const dom = domainForScale(track.metric, planEntries)}
+								{@const scaleBand = normalBandRect(baseLo, track.metric.targetMax, dom)}
 								{@const scalePoints = planEntries
 									.map((entry) => {
 										const val = entry.readings[track.metric.key];
@@ -1023,13 +1156,18 @@
 										return {
 											entry,
 											x: xForEntry(entry),
-											y: yForVal(val, lo, hi),
+											y: yForVal(val, dom.min, dom.max),
 											val,
-											color: severityColor(val, lo, hi)
+											color: severityColor(val, baseLo, baseHi),
+											slotColor: slotColorFor(track.plan, entry)
 										};
 									})
 									.filter((p): p is NonNullable<typeof p> => p !== null)}
-								{@const baseY = yForVal(lo, lo, hi)}
+								{@const scaleSeries = groupPointsByCategory(
+									track.plan,
+									scalePoints.map((p) => ({ ...p, color: p.slotColor }))
+								)}
+								{@const baseY = yForVal(dom.min, dom.min, dom.max)}
 
 								<div class="mt-2">
 									<svg
@@ -1038,13 +1176,12 @@
 										role="img"
 										aria-label="{track.metric.label} rating chart"
 									>
-										{#if track.metric.targetMax != null}
-											{@const ty = yForVal(track.metric.targetMax, lo, hi)}
-											<rect x={PAD_L} y={ty} width={PLOT_W} height={Math.max(2, baseY - ty)} fill="#10b981" fill-opacity="0.09" />
+										{#if scaleBand}
+											<rect x={PAD_L} y={scaleBand.y} width={PLOT_W} height={scaleBand.height} fill="#10b981" fill-opacity="0.09" />
 										{/if}
 
-										{#each [lo, Math.round((lo + hi) / 2), hi] as tick (tick)}
-											{@const ty = yForVal(tick, lo, hi)}
+										{#each scaleTicks(dom.min, dom.max) as tick (tick)}
+											{@const ty = yForVal(tick, dom.min, dom.max)}
 											<line x1={PAD_L} y1={ty} x2={PAD_L + PLOT_W} y2={ty} stroke="#e2e8f0" stroke-width="1" />
 											<text x={PAD_L - 8} y={ty + 3} text-anchor="end" class="fill-[#64748b] font-sans text-[10px]">{tick}</text>
 										{/each}
@@ -1082,6 +1219,13 @@
 											<line x1={crosshairX} y1={PAD_T} x2={crosshairX} y2={PAD_T + PLOT_H} stroke="#26487a" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
 										{/if}
 
+										{#each scaleSeries as series (series.key)}
+											{#if series.points.length > 1}
+												{@const path = series.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+												<path d={path} fill="none" stroke={series.color} stroke-width="1.6" stroke-opacity="0.65" stroke-linecap="round" stroke-linejoin="round" />
+											{/if}
+										{/each}
+
 										{#each scalePoints as pt (pt.entry.id)}
 											{@const active = hoverEntryId === pt.entry.id}
 											<g
@@ -1090,7 +1234,7 @@
 												onclick={() => inspectEntry(pt.entry)}
 												role="button"
 												tabindex="0"
-												aria-label="{formatDate(pt.entry.recorded_at)} {pt.val} of {hi}"
+												aria-label="{formatDate(pt.entry.recorded_at)} {pt.val} of {baseHi}"
 												onkeydown={(event) => {
 													if (event.key === 'Enter' || event.key === ' ') inspectEntry(pt.entry);
 												}}
@@ -1362,7 +1506,7 @@
 				{#each visibleTracks.filter((t) => t.kind === 'metric') as track (track.id)}
 					{@const planEntries = entriesForPlan(track.plan.id)}
 					{@const summary = summarizeMetric(track.metric, planEntries, track.plan.formula.slots)}
-					{@const targetText = targetLabel(track.metric)}
+					{@const normalRangeText = normalRangeLabel(track.metric)}
 
 					<article class={embedded ? 'space-y-3 rounded-lg border border-line bg-surface-subtle p-3' : 'card space-y-3'}>
 						<div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -1372,15 +1516,17 @@
 									Compared by situation · Overall avg <strong class="nums text-ink">{summary.meanText}</strong>
 								</p>
 							</div>
-							{#if targetText}
-								<span class="nums rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">{targetText}</span>
+							{#if normalRangeText}
+								<span class="nums inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+									<span class="h-2 w-2 rounded-xs bg-emerald-500/35 ring-1 ring-emerald-600/40" aria-hidden="true"></span>
+									{normalRangeText}
+								</span>
 							{/if}
 						</div>
 
 						{#if summary.slotStats.length}
 							{@const allMax = Math.max(
-								...summary.slotStats.map((s) => s.maxSys ?? s.maxNum ?? 100),
-								track.metric.targetSysMax ?? track.metric.targetMax ?? 0,
+								...summary.slotStats.map((s) => s.maxSys ?? s.maxNum ?? 0),
 								1
 							)}
 							<div class="space-y-2.5">
