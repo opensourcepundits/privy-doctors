@@ -9,28 +9,39 @@
 	let { data, form }: PageProps = $props();
 	let selectedId = $state<number | null>(null);
 	let chartWidth = $state(420);
+	let rangeFilter = $state<'all' | '30d' | '7d'>('all');
 	let saving = $state(false);
 	let removing = $state(false);
 	let confirmRemoveOpen = $state(false);
 	let removeForm: HTMLFormElement | null = null;
 
+	const visibleVitals = $derived.by(() => {
+		if (rangeFilter === 'all' || !data.vitals.length) return data.vitals;
+		const days = rangeFilter === '7d' ? 7 : 30;
+		const latestTime = Math.max(
+			...data.vitals.map((row) => new Date(row.recorded_at).getTime()).filter((t) => Number.isFinite(t))
+		);
+		const cutoff = latestTime - days * 86_400_000;
+		return data.vitals.filter((row) => new Date(row.recorded_at).getTime() >= cutoff);
+	});
+
 	const latest = $derived(data.vitals.at(-1) ?? null);
 	const selected = $derived(
-		(selectedId != null ? data.vitals.find((row) => row.id === selectedId) : null) ?? latest
+		(selectedId != null ? visibleVitals.find((row) => row.id === selectedId) : null) ?? visibleVitals.at(-1) ?? latest
 	);
 	const selectedIndex = $derived(
-		selected ? data.vitals.findIndex((row) => row.id === selected.id) : -1
+		selected ? visibleVitals.findIndex((row) => row.id === selected.id) : -1
 	);
 
 	const isMobile = $derived(chartWidth < 500);
-	const bpRows = $derived(data.vitals.filter((row) => row.systolic != null && row.diastolic != null));
-	const padL = 36;
+	const bpRows = $derived(visibleVitals.filter((row) => row.systolic != null && row.diastolic != null));
+	const padL = 38;
 	const padR = 14;
 	const padT = 14;
 	const padB = 28;
 	const svgH = $derived(isMobile ? 204 : 180);
 	const plotH = $derived(svgH - padT - padB);
-	const minSlotW = $derived(isMobile ? 44 : 52);
+	const minSlotW = $derived(isMobile ? 48 : 54);
 	const svgW = $derived(
 		Math.max(Math.max(296, chartWidth - 2), padL + padR + Math.max(1, bpRows.length) * minSlotW)
 	);
@@ -38,15 +49,29 @@
 
 	const domain = $derived.by(() => {
 		const nums = bpRows.flatMap((row) => [Number(row.systolic), Number(row.diastolic)]);
-		nums.push(70, 125);
-		const min = Math.max(40, Math.floor((Math.min(...nums) - 10) / 10) * 10);
-		const max = Math.ceil((Math.max(...nums) + 10) / 10) * 10;
-		return { min, max };
+		if (!nums.length) return { min: 50, max: 150 };
+		const rawMin = Math.min(...nums);
+		const rawMax = Math.max(...nums);
+		const pad = Math.max(5, Math.min(10, (rawMax - rawMin) * 0.12));
+		const min = Math.max(40, Math.floor((rawMin - pad) / 5) * 5);
+		const max = Math.ceil((rawMax + pad) / 5) * 5;
+		return { min, max: max > min ? max : min + 10 };
 	});
+
+	function bandFor(lo: number, hi: number) {
+		if (hi <= domain.min || lo >= domain.max) return null;
+		const top = yFor(Math.min(hi, domain.max));
+		const bot = yFor(Math.max(lo, domain.min));
+		return { y: top, height: Math.max(1, bot - top) };
+	}
+
+	const sysRefBand = $derived(bandFor(90, 125));
+	const diaRefBand = $derived(bandFor(60, 80));
 
 	function yFor(val: number) {
 		const span = Math.max(1, domain.max - domain.min);
-		return padT + (1 - (val - domain.min) / span) * plotH;
+		const clamped = Math.max(domain.min, Math.min(domain.max, val));
+		return padT + (1 - (clamped - domain.min) / span) * plotH;
 	}
 
 	function xFor(index: number) {
@@ -56,9 +81,12 @@
 
 	const yTicks = $derived.by(() => {
 		const steps = 4;
-		return Array.from({ length: steps + 1 }, (_, i) =>
-			Math.round(domain.min + ((domain.max - domain.min) * i) / steps)
-		);
+		const list: number[] = [];
+		for (let i = 0; i <= steps; i += 1) {
+			const val = Math.round(domain.min + ((domain.max - domain.min) * i) / steps);
+			if (!list.includes(val)) list.push(val);
+		}
+		return list;
 	});
 
 	function isSelfReported(source: unknown) {
@@ -67,9 +95,9 @@
 	}
 
 	function stepVital(delta: -1 | 1) {
-		if (!data.vitals.length) return;
-		const nextIdx = Math.max(0, Math.min(data.vitals.length - 1, selectedIndex + delta));
-		selectedId = data.vitals[nextIdx]?.id ?? null;
+		if (!visibleVitals.length) return;
+		const nextIdx = Math.max(0, Math.min(visibleVitals.length - 1, selectedIndex + delta));
+		selectedId = visibleVitals[nextIdx]?.id ?? null;
 	}
 </script>
 
@@ -102,18 +130,49 @@
 	{/if}
 
 	<article class="card space-y-3" bind:clientWidth={chartWidth}>
-		<div class="flex flex-wrap items-baseline justify-between gap-2">
+		<div class="flex flex-wrap items-start justify-between gap-2">
 			<div>
 				<h2 class="font-semibold text-ink">Blood pressure history</h2>
 				<p class="text-xs text-muted">Select any reading to inspect values{bpRows.length > 6 ? ' · scroll horizontally for older readings' : ''}.</p>
 			</div>
-			<p class="rounded-md border border-success-border bg-success-soft px-2 py-0.5 text-[11px] font-medium text-success-fg">
-				General adult reference range (discuss personal targets with your doctor)
-			</p>
+			<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Vitals date range">
+				{#each [['7d', '7 days'], ['30d', '30 days'], ['all', 'All']] as [id, label] (id)}
+					<button
+						class={[
+							'inline-flex min-h-8 items-center rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+							rangeFilter === id
+								? 'border-brand bg-brand text-surface'
+								: 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
+						]}
+						type="button"
+						aria-pressed={rangeFilter === id}
+						onclick={() => (rangeFilter = id as 'all' | '30d' | '7d')}
+					>
+						{label}
+					</button>
+				{/each}
+			</div>
+		</div>
+
+		<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
+			<span class="inline-flex items-center gap-1.5">
+				<span class="inline-block h-0.5 w-3.5 rounded-full bg-brand" aria-hidden="true"></span>
+				<span class="-ml-1 inline-block h-2 w-2 rounded-full bg-brand" aria-hidden="true"></span>
+				Systolic
+			</span>
+			<span class="inline-flex items-center gap-1.5">
+				<span class="inline-block w-3.5 border-t-[1.5px] border-dashed border-brand-accent" aria-hidden="true"></span>
+				<span class="-ml-1 inline-block h-2 w-2 rounded-full border-[1.5px] border-brand bg-surface" aria-hidden="true"></span>
+				Diastolic
+			</span>
+			<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800">
+				<span class="h-2 w-2 rounded-xs bg-emerald-500/35 ring-1 ring-emerald-600/40" aria-hidden="true"></span>
+				Normal range 90–125 / 60–80 mmHg
+			</span>
 		</div>
 
 		{#if bpRows.length}
-			<div class="no-scrollbar overflow-x-auto pb-1">
+			<div class="no-scrollbar overflow-x-auto overscroll-x-contain pb-1">
 				<svg
 					class="block select-none"
 					style:width="{svgW > chartWidth ? `${svgW}px` : '100%'}"
@@ -121,28 +180,40 @@
 					role="img"
 					aria-label="Blood pressure systolic and diastolic chart"
 				>
-					<!-- General adult reference bands -->
-					<rect
-						x={padL}
-						y={yFor(125)}
-						width={plotW}
-						height={Math.max(2, yFor(110) - yFor(125))}
-						fill="var(--color-success)"
-						fill-opacity="0.11"
-					/>
-					<rect
-						x={padL}
-						y={yFor(80)}
-						width={plotW}
-						height={Math.max(2, yFor(70) - yFor(80))}
-						fill="var(--color-brand-accent)"
-						fill-opacity="0.11"
-					/>
+					<!-- Normal adult reference bands -->
+					{#if sysRefBand}
+						<rect
+							x={padL}
+							y={sysRefBand.y}
+							width={plotW}
+							height={sysRefBand.height}
+							fill="var(--color-success)"
+							fill-opacity="0.11"
+						/>
+					{/if}
+					{#if diaRefBand}
+						<rect
+							x={padL}
+							y={diaRefBand.y}
+							width={plotW}
+							height={diaRefBand.height}
+							fill="var(--color-brand-accent)"
+							fill-opacity="0.11"
+						/>
+					{/if}
 
-					{#each yTicks as tick (tick)}
+					{#each yTicks as tick, tickIdx (tick)}
 						{@const ty = yFor(tick)}
-						<line x1={padL} y1={ty} x2={padL + plotW} y2={ty} stroke="var(--color-line)" stroke-width="1" />
-						<text x={padL - 6} y={ty + 3.5} text-anchor="end" fill="var(--color-muted)" class="font-sans text-[10px]">{tick}</text>
+						<line
+							x1={padL}
+							y1={ty}
+							x2={padL + plotW}
+							y2={ty}
+							stroke="var(--color-line)"
+							stroke-width="1"
+							stroke-dasharray={tickIdx === 0 ? undefined : '2 3'}
+						/>
+						<text x={padL - 6} y={ty + 3.5} text-anchor="end" fill="var(--color-muted)" class="font-mono text-[10px]">{tick}</text>
 					{/each}
 
 					{#if bpRows.length > 1}
@@ -208,7 +279,7 @@
 							</p>
 						</div>
 						<div class="flex items-center gap-1.5">
-							{#if data.vitals.length > 1}
+							{#if visibleVitals.length > 1}
 								<button
 									class="grid h-9 w-9 place-items-center rounded-md border border-line bg-surface text-ink hover:border-brand disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
 									type="button"
@@ -222,7 +293,7 @@
 									class="grid h-9 w-9 place-items-center rounded-md border border-line bg-surface text-ink hover:border-brand disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
 									type="button"
 									aria-label="Next reading"
-									disabled={selectedIndex >= data.vitals.length - 1}
+									disabled={selectedIndex >= visibleVitals.length - 1}
 									onclick={() => stepVital(1)}
 								>
 									<Icon name="chevron_right" class="text-[18px]" />

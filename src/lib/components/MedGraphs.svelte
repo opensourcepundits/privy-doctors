@@ -209,41 +209,59 @@
 
 			<!-- Medicine filter pills -->
 			{#if series.length > 1}
-				<div class="no-scrollbar flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter medicines">
+				<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter medicines">
 					<button
-						class="shrink-0 rounded-full border px-3 py-1 text-xs font-semibold {filterSeriesId === 'all'
-							? 'border-brand bg-brand text-white'
-							: 'border-line bg-white text-muted'}"
+						class={[
+							'inline-flex min-h-8 items-center rounded-full border px-3 py-1 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+							filterSeriesId === 'all'
+								? 'border-brand bg-brand text-surface'
+								: 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
+						]}
 						type="button"
+						aria-pressed={filterSeriesId === 'all'}
 						onclick={() => (filterSeriesId = 'all')}
 					>
 						All ({series.length})
 					</button>
 					{#each series as item (item.id)}
+						{@const active = filterSeriesId === item.id}
 						<button
-							class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold {filterSeriesId === item.id
-								? 'border-brand bg-brand-soft text-brand'
-								: 'border-line bg-white text-ink'}"
+							class={[
+								'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+								active
+									? 'border-brand bg-brand-soft text-brand'
+									: 'border-line bg-surface text-ink hover:border-line-strong'
+							]}
 							type="button"
+							aria-pressed={active}
 							onclick={() => focusSeries(item)}
 						>
-							<span class="h-2 w-2 rounded-full" style:background={item.color}></span>
+							<span class="h-2 w-2 shrink-0 rounded-full" style:background={item.color} aria-hidden="true"></span>
 							<span class="max-w-[10rem] truncate">{item.name}</span>
 						</button>
 					{/each}
+					{#if filterSeriesId !== 'all'}
+						<button
+							class="inline-flex min-h-8 items-center px-2 text-xs font-semibold text-brand hover:underline pointer-coarse:min-h-11"
+							type="button"
+							onclick={() => (filterSeriesId = 'all')}
+						>
+							Reset
+						</button>
+					{/if}
 				</div>
 			{/if}
 
 			<!-- Legend -->
 			<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
 				<span class="inline-flex items-center gap-1.5">
-					<span class="inline-block h-2.5 w-2.5 rounded-full bg-brand"></span> Dose taken
+					<span class="inline-grid h-3 w-3 place-items-center rounded-full bg-[#16a34a] text-[8px] font-bold text-white" aria-hidden="true">✓</span> Dose taken
 				</span>
 				<span class="inline-flex items-center gap-1.5">
-					<span class="inline-block h-2.5 w-2.5 rounded-full border-2 border-brand bg-white"></span> Skipped
+					<span class="inline-grid h-3 w-3 place-items-center rounded-full border border-[#ca8a04] bg-[#fef08a] text-[8px] font-bold text-[#854d0e]" aria-hidden="true">–</span> Skipped
 				</span>
 				<span class="inline-flex items-center gap-1.5">
-					<span class="inline-block h-2.5 w-2.5 rotate-45 bg-brand"></span> Started / reported / ended
+					<span class="inline-block h-2.5 w-2.5 rotate-45 bg-brand" aria-hidden="true"></span> Started / reported / ended
 				</span>
 			</div>
 
@@ -374,8 +392,8 @@
 									<circle
 										cx={px}
 										cy={lineY}
-										r={active ? (isMobile ? 6.5 : 5.5) : isMobile ? 5.5 : 4.5}
-										fill={pt.color}
+										r={active ? (isMobile ? 7 : 6) : isMobile ? 6 : 5}
+										fill="#16a34a"
 										stroke="white"
 										stroke-width="1.5"
 									/>
@@ -383,11 +401,12 @@
 									<circle
 										cx={px}
 										cy={lineY}
-										r={active ? (isMobile ? 6.5 : 5.5) : isMobile ? 5.5 : 4.5}
-										fill="white"
-										stroke={pt.color}
+										r={active ? (isMobile ? 7 : 6) : isMobile ? 6 : 5}
+										fill="#fef08a"
+										stroke="#ca8a04"
 										stroke-width="2"
 									/>
+									<line x1={px - 2.4} y1={lineY} x2={px + 2.4} y2={lineY} stroke="#854d0e" stroke-width="1.5" stroke-linecap="round" />
 								{:else}
 									{@const sz = active ? (isMobile ? 10 : 9) : isMobile ? 8.5 : 7.5}
 									<rect
@@ -410,7 +429,7 @@
 
 			<!-- Selected Data Point Inspector -->
 			{#if selectedPoint}
-				<div class="rounded-lg border border-brand-tint bg-brand-wash p-3.5 text-sm">
+				<div class="rounded-lg border border-brand-tint bg-brand-wash p-3.5 text-sm" role="status" aria-live="polite">
 					<div class="flex flex-wrap items-start justify-between gap-2">
 						<div class="min-w-0 flex-1">
 							<div class="flex flex-wrap items-center gap-2">
@@ -418,7 +437,7 @@
 								<p class="font-semibold text-ink">
 									{selectedPoint.medicineName}{#if selectedPoint.dose} · {selectedPoint.dose}{/if}
 								</p>
-								<span class="rounded-full border border-brand-tint bg-white px-2 py-0.5 text-[11px] font-semibold text-brand">
+								<span class="rounded-full border border-brand-tint bg-surface px-2 py-0.5 text-[11px] font-semibold text-brand">
 									{selectedPoint.kindLabel}
 								</span>
 							</div>
@@ -427,25 +446,25 @@
 							</p>
 						</div>
 						{#if visiblePoints.length > 1}
-							<div class="flex shrink-0 items-center gap-1">
+							<div class="flex shrink-0 items-center gap-1.5">
 								<button
-									class="grid h-8 w-8 place-items-center rounded-md border border-line bg-white text-ink disabled:opacity-35"
+									class="grid h-9 w-9 place-items-center rounded-md border border-line bg-surface text-ink disabled:opacity-35 pointer-coarse:h-11 pointer-coarse:w-11"
 									type="button"
 									aria-label="Previous data point"
 									disabled={selectedIndex <= 0}
 									onclick={() => stepPoint(-1)}
 								>
-									<span class="material-symbols-outlined text-[18px]">chevron_left</span>
+									<span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
 								</button>
 								<span class="nums px-1 text-xs text-muted">{selectedIndex + 1}/{visiblePoints.length}</span>
 								<button
-									class="grid h-8 w-8 place-items-center rounded-md border border-line bg-white text-ink disabled:opacity-35"
+									class="grid h-9 w-9 place-items-center rounded-md border border-line bg-surface text-ink disabled:opacity-35 pointer-coarse:h-11 pointer-coarse:w-11"
 									type="button"
 									aria-label="Next data point"
 									disabled={selectedIndex >= visiblePoints.length - 1}
 									onclick={() => stepPoint(1)}
 								>
-									<span class="material-symbols-outlined text-[18px]">chevron_right</span>
+									<span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
 								</button>
 							</div>
 						{/if}

@@ -73,12 +73,12 @@
 	}
 
 	const tabs = [
-		['timeline', 'All'],
-		['consults', 'Consults'],
-		['prescriptions', 'Prescriptions'],
-		['images', 'Images'],
-		['labs', 'Labs'],
-		['tasks', 'Tasks']
+		['timeline', 'All', 'view_timeline'],
+		['consults', 'Consults', 'stethoscope'],
+		['prescriptions', 'Prescriptions', 'medication'],
+		['images', 'Images', 'radiology'],
+		['labs', 'Labs', 'biotech'],
+		['tasks', 'Tasks', 'checklist']
 	] as const;
 
 	type Chart = Awaited<PageProps['data']['chart']>;
@@ -277,22 +277,35 @@
 	</a>
 </header>
 
-<div class="mt-4 flex flex-wrap items-center justify-between gap-2 px-4 lg:px-0">
-	<nav class="no-scrollbar flex gap-2 overflow-x-auto pb-0.5" aria-label="Chart sections">
-		{#each tabs as [id, label] (id)}
+<div class="mt-4 flex flex-wrap items-center justify-between gap-3 px-4 lg:px-0">
+	<nav class="flex flex-wrap items-center gap-2" aria-label="Chart sections">
+		{#each tabs as [id, label, icon] (id)}
 			<a
 				class={[
-					'inline-flex shrink-0 items-center rounded-full px-3 py-2 text-sm font-semibold transition-colors pointer-coarse:min-h-11',
+					'inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11 sm:text-sm',
 					tab === id
-						? 'bg-brand text-surface'
-						: 'border border-line bg-surface text-ink-secondary hover:bg-surface-subtle hover:text-ink'
+						? 'border-brand bg-brand text-surface shadow-xs'
+						: 'border-line bg-surface text-ink-secondary hover:border-brand/60 hover:text-ink'
 				]}
 				href="?tab={id}{displayMode === 'calendar' ? '&mode=calendar' : ''}"
 				aria-current={tab === id ? 'page' : undefined}
 				data-sveltekit-preload-data="off"
 				onclick={selectTab}
-			>{label}</a>
+			>
+				<Icon name={icon} class="text-[16px]" />
+				{label}
+			</a>
 		{/each}
+		{#if tab !== 'timeline'}
+			<a
+				class="inline-flex min-h-9 items-center px-2 text-xs font-semibold text-brand hover:underline pointer-coarse:min-h-11"
+				href="?tab=timeline{displayMode === 'calendar' ? '&mode=calendar' : ''}"
+				data-sveltekit-preload-data="off"
+				onclick={selectTab}
+			>
+				Reset
+			</a>
+		{/if}
 	</nav>
 	<SegmentedControl
 		options={displayModeOptions}
@@ -344,9 +357,9 @@
 				<CareCalendar events={calendarEventsFor(loaded)} today={data.today} />
 			</div>
 		{:else if tab === 'timeline' || tab === 'consults' || tab === 'images' || tab === 'labs'}
-			<Timeline events={chartEventsFor(loaded)} />
+			<Timeline events={chartEventsFor(loaded)} today={data.today} />
 		{:else if tab === 'prescriptions'}
-			<Timeline events={prescriptionEventsFor(loaded)} />
+			<Timeline events={prescriptionEventsFor(loaded)} today={data.today} />
 		{:else if tab === 'tasks'}
 			{#if loaded.monitoringPlans.length}
 				<div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand-tint bg-brand-wash px-4 py-3">

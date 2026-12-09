@@ -185,29 +185,47 @@
 
 		<!-- Optional internal category filter pills (only when page has no external filters) -->
 		{#if showFilters && availableCategories.length > 1}
-			<div class="no-scrollbar mt-3 flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter calendar">
+			<div class="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Filter calendar">
 				<button
-					class="shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold {activeCategory === 'all'
-						? 'border-brand bg-brand text-white'
-						: 'border-line bg-white text-muted'}"
+					class={[
+						'inline-flex min-h-8 items-center rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+						activeCategory === 'all'
+							? 'border-brand bg-brand text-surface'
+							: 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
+					]}
 					type="button"
+					aria-pressed={activeCategory === 'all'}
 					onclick={() => (activeCategory = 'all')}
 				>
 					All ({events.length})
 				</button>
 				{#each availableCategories as cat (cat.id)}
+					{@const active = activeCategory === cat.id}
 					<button
-						class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold {activeCategory === cat.id
-							? 'border-brand bg-brand-soft text-brand'
-							: 'border-line bg-white text-ink'}"
+						class={[
+							'inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+							active
+								? 'border-brand bg-brand-soft text-brand'
+								: 'border-line bg-surface text-ink hover:border-line-strong'
+						]}
 						type="button"
-						onclick={() => (activeCategory = activeCategory === cat.id ? 'all' : cat.id)}
+						aria-pressed={active}
+						onclick={() => (activeCategory = active ? 'all' : cat.id)}
 					>
-						<span class="h-2 w-2 rounded-full" style:background={cat.color}></span>
+						<span class="h-2 w-2 shrink-0 rounded-full" style:background={cat.color} aria-hidden="true"></span>
 						{cat.label}
 						<span class="nums opacity-70">{cat.count}</span>
 					</button>
 				{/each}
+				{#if activeCategory !== 'all'}
+					<button
+						class="inline-flex min-h-8 items-center px-2 text-xs font-semibold text-brand hover:underline pointer-coarse:min-h-11"
+						type="button"
+						onclick={() => (activeCategory = 'all')}
+					>
+						Reset
+					</button>
+				{/if}
 			</div>
 		{/if}
 

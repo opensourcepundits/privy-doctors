@@ -563,14 +563,18 @@
 	<div class="space-y-3" bind:clientWidth={chartWidth}>
 		<!-- Top control bar -->
 		<div class={embedded ? 'space-y-3 border-t border-line pt-3' : 'card space-y-3'}>
-			<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-				<div class="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Time range">
+			<div class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+				<div class="flex flex-wrap gap-2" role="group" aria-label="Time range">
 					{#each [['plan', 'Task range'], ['7d', '7 days'], ['14d', '14 days'], ['30d', '30 days'], ['all', 'All']] as [key, label] (key)}
 						<button
-							class="shrink-0 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition {range === key
-								? 'border-brand bg-brand text-white'
-								: 'border-line bg-white text-muted hover:border-line-strong'}"
+							class={[
+								'inline-flex min-h-9 items-center justify-center rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+								range === key
+									? 'border-brand bg-brand text-surface'
+									: 'border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink'
+							]}
 							type="button"
+							aria-pressed={range === key}
 							onclick={() => (range = key as TimeRangeKey)}
 						>
 							{label}
@@ -578,21 +582,29 @@
 					{/each}
 				</div>
 
-				<div class="grid grid-cols-2 gap-0.5 rounded-md border border-line-strong bg-white p-0.5 text-xs font-semibold sm:flex sm:w-fit" role="group" aria-label="Visual mode">
+				<div class="grid grid-cols-2 gap-1 rounded-lg border border-line-strong bg-surface p-0.5 text-xs font-semibold sm:flex sm:w-fit" role="group" aria-label="Visual mode">
 					<button
-						class="inline-flex items-center justify-center gap-1 rounded px-2.5 py-1.5 {viewMode === 'trend' ? 'bg-ink text-white' : 'text-muted'}"
+						class={[
+							'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+							viewMode === 'trend' ? 'bg-ink text-surface' : 'text-muted hover:text-ink'
+						]}
 						type="button"
+						aria-pressed={viewMode === 'trend'}
 						onclick={() => (viewMode = 'trend')}
 					>
-						<span class="material-symbols-outlined text-[15px]">stacked_line_chart</span>
+						<span class="material-symbols-outlined text-[15px]" aria-hidden="true">stacked_line_chart</span>
 						<span class="truncate">Timeline</span>
 					</button>
 					<button
-						class="inline-flex items-center justify-center gap-1 rounded px-2.5 py-1.5 {viewMode === 'slots' ? 'bg-ink text-white' : 'text-muted'}"
+						class={[
+							'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+							viewMode === 'slots' ? 'bg-ink text-surface' : 'text-muted hover:text-ink'
+						]}
 						type="button"
+						aria-pressed={viewMode === 'slots'}
 						onclick={() => (viewMode = 'slots')}
 					>
-						<span class="material-symbols-outlined text-[15px]">bar_chart</span>
+						<span class="material-symbols-outlined text-[15px]" aria-hidden="true">bar_chart</span>
 						<span class="truncate">By time</span>
 					</button>
 				</div>
@@ -600,18 +612,22 @@
 
 			{#if plans.length > 1 && !compact}
 				<div class="border-t border-line pt-2.5">
-					<p class="text-xs font-semibold text-[#64748B]">Stack plans on the same timeline</p>
-					<div class="mt-1.5 flex flex-wrap gap-1.5">
+					<p class="text-xs font-semibold text-muted">Stack plans on the same timeline</p>
+					<div class="mt-2 flex flex-wrap gap-2">
 						{#each plans as plan (plan.id)}
 							{@const active = selectedPlanIds.includes(plan.id)}
 							<button
-								class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition {active
-									? 'border-brand bg-brand-soft text-brand'
-									: 'border-line bg-[#F8FAFC] text-muted hover:border-line-strong'}"
+								class={[
+									'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+									active
+										? 'border-brand bg-brand-soft text-brand'
+										: 'border-line bg-surface-subtle text-muted hover:border-line-strong hover:text-ink'
+								]}
 								type="button"
+								aria-pressed={active}
 								onclick={() => togglePlan(plan.id)}
 							>
-								<span class="material-symbols-outlined text-[14px]">{active ? 'layers' : 'add'}</span>
+								<span class="material-symbols-outlined text-[14px]" aria-hidden="true">{active ? 'layers' : 'add'}</span>
 								{plan.title}
 							</button>
 						{/each}
@@ -621,13 +637,17 @@
 
 			{#if availableSlots.length > 1}
 				<div class="space-y-1.5 border-t border-line pt-2.5">
-					<div class="flex flex-wrap items-center gap-1.5">
-						<span class="mr-1 text-xs font-semibold text-[#64748B]">Filter situations</span>
+					<div class="flex flex-wrap items-center gap-2">
+						<span class="text-xs font-semibold text-muted">Filter situations</span>
 						<button
-							class="rounded-full border px-2.5 py-0.5 text-xs font-semibold {!selectedSlotKeys.length
-								? 'border-ink bg-ink text-white'
-								: 'border-line bg-white text-muted hover:border-line-strong'}"
+							class={[
+								'inline-flex min-h-8 items-center rounded-full border px-3 py-1 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+								!selectedSlotKeys.length
+									? 'border-ink bg-ink text-surface'
+									: 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
+							]}
 							type="button"
+							aria-pressed={!selectedSlotKeys.length}
 							onclick={() => (selectedSlotKeys = [])}
 						>
 							All
@@ -635,20 +655,23 @@
 						{#each availableSlots as slot (slot.key)}
 							{@const active = selectedSlotKeys.includes(slot.key)}
 							<button
-								class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition {active
-									? 'border-brand bg-brand text-white'
-									: 'border-line bg-white text-ink hover:border-line-strong'}"
+								class={[
+									'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+									active
+										? 'border-brand bg-brand text-surface'
+										: 'border-line bg-surface text-ink hover:border-line-strong'
+								]}
 								type="button"
 								aria-pressed={active}
 								onclick={() => toggleSlotKey(slot.key)}
 							>
-								<span class="h-2 w-2 rounded-full" style:background={active ? 'white' : slot.color}></span>
+								<span class="h-2 w-2 shrink-0 rounded-full" style:background={active ? 'white' : slot.color} aria-hidden="true"></span>
 								{slot.label}
 							</button>
 						{/each}
 						{#if selectedSlotKeys.length}
 							<button
-								class="ml-1 text-xs font-semibold text-brand hover:underline"
+								class="inline-flex min-h-8 items-center rounded-md px-2 text-xs font-semibold text-brand hover:underline pointer-coarse:min-h-11"
 								type="button"
 								onclick={() => (selectedSlotKeys = [])}
 							>
@@ -657,36 +680,40 @@
 						{/if}
 					</div>
 					{#if selectedSlotKeys.length}
-						<p class="text-xs text-[#64748B]">
-							Showing combination:
+						<p class="text-xs text-muted">
+							Showing:
 							<strong class="text-ink">
 								{availableSlots
 									.filter((slot) => selectedSlotKeys.includes(slot.key))
 									.map((slot) => slot.label)
 									.join(' + ')}
 							</strong>
-							· Click more pills to combine.
+							· Tap more pills to combine.
 						</p>
 					{:else}
-						<p class="text-xs text-[#64748B]">Pick one situation or combine several (e.g. Morning + After exercise).</p>
+						<p class="text-xs text-muted">Pick one situation or combine several (e.g. Morning + After exercise).</p>
 					{/if}
 				</div>
 			{/if}
 
 			{#if allAvailableTracks.length > 1 && !compact}
-				<div class="flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
-					<span class="mr-1 text-xs font-semibold text-[#64748B]">Visible tracks</span>
+				<div class="flex flex-wrap items-center gap-2 border-t border-line pt-2.5">
+					<span class="text-xs font-semibold text-muted">Visible tracks</span>
 					{#each orderedTracks as track (track.id)}
 						{@const shown = !hiddenTrackIds.includes(track.id)}
 						<button
-							class="rounded-md border px-2 py-0.5 text-[11px] font-semibold transition {shown
-								? 'border-brand-tint bg-brand-wash text-brand'
-								: 'border-line bg-white text-muted opacity-60'}"
+							class={[
+								'inline-flex min-h-8 items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+								shown
+									? 'border-brand-tint bg-brand-wash text-brand'
+									: 'border-line bg-surface text-muted opacity-70 hover:opacity-100'
+							]}
 							type="button"
+							aria-pressed={shown}
 							onclick={() => toggleTrack(track.id)}
 						>
-							{shown ? '✓' : '+'}
-							{track.kind === 'metric' ? track.metric.label : 'Check-in adherence'}
+							<span aria-hidden="true">{shown ? '✓' : '+'}</span>
+							{track.kind === 'metric' ? track.metric.label : 'Check-in schedule'}
 							{#if selectedPlans.length > 1}
 								<span class="font-normal text-muted">· {track.plan.title}</span>
 							{/if}
@@ -698,13 +725,13 @@
 
 		<!-- Missing datapoints alert strip -->
 		{#if totalMissingSummary.count > 0}
-			<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-2 text-xs text-amber-950">
+			<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger-border bg-danger-soft/85 px-3 py-2 text-xs text-danger-fg" role="status">
 				<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
 					<span class="inline-flex items-center gap-1 font-semibold">
-						<span class="material-symbols-outlined text-[15px] text-amber-700">warning</span>
-						<span class="nums">{totalMissingSummary.count}</span> missing {totalMissingSummary.count === 1 ? 'datapoint' : 'datapoints'} in this window
+						<span class="material-symbols-outlined text-[15px]" aria-hidden="true">error_outline</span>
+						<span class="nums">{totalMissingSummary.count}</span> missed {totalMissingSummary.count === 1 ? 'check-in' : 'check-ins'} in this window
 					</span>
-					<span class="text-amber-900">
+					<span class="text-danger-fg/90">
 						{#each totalMissingSummary.items.slice(0, 3) as gap, idx (`${gap.day}-${idx}`)}
 							{#if idx > 0} · {/if}
 							<strong>{formatDate(gap.day)}:</strong> {gap.slots.join(', ')}
@@ -715,18 +742,19 @@
 					</span>
 				</div>
 				<button
-					class="rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
+					class="min-h-8 rounded-md border border-danger-border bg-surface px-2.5 py-1 text-xs font-semibold text-danger-fg hover:bg-danger-soft pointer-coarse:min-h-10"
 					type="button"
+					aria-pressed={highlightMissing}
 					onclick={() => (highlightMissing = !highlightMissing)}
 				>
-					{highlightMissing ? 'Highlights on' : 'Highlight gaps'}
+					{highlightMissing ? 'Highlights on' : 'Highlight missed'}
 				</button>
 			</div>
 		{/if}
 
 		<!-- Live synchronized hover readout strip -->
 		{#if daySnapshot && viewMode === 'trend'}
-			<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-tint bg-brand-wash px-3 py-2 text-xs">
+			<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-tint bg-brand-wash px-3 py-2 text-xs" role="status" aria-live="polite">
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 					<span class="nums font-bold text-brand">
 						{hoveredEntry
@@ -736,7 +764,8 @@
 					{#if hoveredEntry}
 						{@const owner = planById(hoveredEntry.plan_id)}
 						{#if owner}
-							<span class="rounded-full bg-white px-2 py-0.5 font-semibold text-ink">
+							<span class="inline-flex items-center gap-1.5 rounded-full bg-surface px-2 py-0.5 font-semibold text-ink">
+								<span class="h-2 w-2 rounded-full" style:background={slotColorFor(owner, hoveredEntry)} aria-hidden="true"></span>
 								{slotLabelFor(owner, hoveredEntry)}
 							</span>
 							<span class="nums font-semibold text-ink">{formatEntrySummary(owner.formula, hoveredEntry.readings)}</span>
@@ -757,39 +786,39 @@
 						<span class="text-muted">No readings logged on this day.</span>
 					{/if}
 					{#if daySnapshot.missingLabels.length}
-						<span class="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 font-semibold text-amber-900">
-							Missing: {daySnapshot.missingLabels.join(', ')}
+						<span class="rounded-full border border-danger-border bg-danger-soft px-2 py-0.5 font-semibold text-danger-fg">
+							Missed: {daySnapshot.missingLabels.join(', ')}
 						</span>
 					{/if}
 				</div>
 				<div class="flex shrink-0 items-center gap-1.5">
 					{#if filteredEntries.length > 1}
 						<button
-							class="grid h-7 w-7 place-items-center rounded border border-brand-tint bg-white text-ink disabled:opacity-35"
+							class="grid h-8 w-8 place-items-center rounded border border-brand-tint bg-surface text-ink disabled:opacity-35 pointer-coarse:h-10 pointer-coarse:w-10"
 							type="button"
 							aria-label="Previous reading"
 							disabled={hoveredIndex === 0}
 							onclick={() => stepEntry(-1)}
 						>
-							<span class="material-symbols-outlined text-[16px]">chevron_left</span>
+							<span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_left</span>
 						</button>
 						<button
-							class="grid h-7 w-7 place-items-center rounded border border-brand-tint bg-white text-ink disabled:opacity-35"
+							class="grid h-8 w-8 place-items-center rounded border border-brand-tint bg-surface text-ink disabled:opacity-35 pointer-coarse:h-10 pointer-coarse:w-10"
 							type="button"
 							aria-label="Next reading"
 							disabled={hoveredIndex >= filteredEntries.length - 1}
 							onclick={() => stepEntry(1)}
 						>
-							<span class="material-symbols-outlined text-[16px]">chevron_right</span>
+							<span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_right</span>
 						</button>
 					{/if}
-					<button class="rounded px-2 py-1 text-[11px] font-semibold text-muted hover:bg-white hover:text-ink" type="button" onclick={clearHover}>Clear</button>
+					<button class="min-h-8 rounded px-2 py-1 text-xs font-semibold text-muted hover:bg-surface hover:text-ink pointer-coarse:min-h-10" type="button" onclick={clearHover}>Clear</button>
 				</div>
 			</div>
 		{:else if isMobile && viewMode === 'trend' && filteredEntries.length}
-			<p class="flex items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 py-2 text-xs text-muted">
+			<p class="flex items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-muted">
 				<span>Tap any point on a graph to inspect values.</span>
-				<button class="shrink-0 font-semibold text-brand" type="button" onclick={() => inspectEntry(filteredEntries.at(-1)!)}>
+				<button class="min-h-8 shrink-0 font-semibold text-brand pointer-coarse:min-h-10" type="button" onclick={() => inspectEntry(filteredEntries.at(-1)!)}>
 					Inspect latest
 				</button>
 			</p>
@@ -824,10 +853,19 @@
 											</span>
 										{/if}
 									</div>
-									<div class="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted">
-										<span>Latest <strong class="nums text-ink">{summary.latestText}</strong></span>
-										<span>Avg <strong class="nums text-ink">{summary.meanText}</strong></span>
-										<span>Range <strong class="nums text-ink">{summary.rangeText}</strong></span>
+									<div class="mt-2 grid grid-cols-3 gap-2 rounded-lg border border-line/80 bg-surface-subtle/80 px-2.5 py-1.5 text-xs">
+										<div class="min-w-0">
+											<span class="block text-[10px] font-semibold uppercase tracking-wide text-muted">Latest</span>
+											<strong class="nums block truncate text-ink">{summary.latestText}</strong>
+										</div>
+										<div class="min-w-0">
+											<span class="block text-[10px] font-semibold uppercase tracking-wide text-muted">Average</span>
+											<strong class="nums block truncate text-ink">{summary.meanText}</strong>
+										</div>
+										<div class="min-w-0">
+											<span class="block text-[10px] font-semibold uppercase tracking-wide text-muted">Range</span>
+											<strong class="nums block truncate text-ink">{summary.rangeText}</strong>
+										</div>
 									</div>
 								</div>
 
@@ -878,8 +916,27 @@
 									})
 									.filter((p): p is NonNullable<typeof p> => p !== null)}
 								{@const bpSeries = groupPointsByCategory(track.plan, bpPoints)}
+								{@const hasOutOfRange = bpPoints.some((p) => p.inTarget === false)}
 
-								<div class="mt-2">
+								<div class="mt-2 space-y-1.5">
+									<div class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-muted">
+										<span class="inline-flex items-center gap-1.5">
+											<span class="inline-block h-0.5 w-3.5 rounded-full bg-ink-secondary" aria-hidden="true"></span>
+											<span class="-ml-1 inline-block h-2 w-2 rounded-full bg-ink-secondary" aria-hidden="true"></span>
+											Systolic
+										</span>
+										<span class="inline-flex items-center gap-1.5">
+											<span class="inline-block w-3.5 border-t-[1.5px] border-dashed border-ink-secondary" aria-hidden="true"></span>
+											<span class="-ml-1 inline-block h-2 w-2 rounded-full border-[1.5px] border-ink-secondary bg-surface" aria-hidden="true"></span>
+											Diastolic
+										</span>
+										{#if hasOutOfRange}
+											<span class="inline-flex items-center gap-1.5 text-danger-fg">
+												<span class="inline-block h-2.5 w-2.5 rounded-full bg-danger/20 ring-1 ring-danger/50" aria-hidden="true"></span>
+												Outside normal range
+											</span>
+										{/if}
+									</div>
 									<svg
 										class="block w-full select-none"
 										viewBox="0 0 {VIEW_W} {TRACK_H}"
@@ -909,10 +966,18 @@
 										{/if}
 
 										<!-- Horizontal gridlines & Y ticks -->
-										{#each yTicks(dom.min, dom.max, 4) as tick (tick)}
+										{#each yTicks(dom.min, dom.max, 4) as tick, tickIdx (tick)}
 											{@const ty = yForVal(tick, dom.min, dom.max)}
-											<line x1={PAD_L} y1={ty} x2={PAD_L + PLOT_W} y2={ty} stroke="#e2e8f0" stroke-width="1" />
-											<text x={PAD_L - 8} y={ty + 3} text-anchor="end" class="fill-[#64748b] font-sans text-[10px]">{tick}</text>
+											<line
+												x1={PAD_L}
+												y1={ty}
+												x2={PAD_L + PLOT_W}
+												y2={ty}
+												stroke={tickIdx === 0 ? '#cbd5e1' : '#e2e8f0'}
+												stroke-width="1"
+												stroke-dasharray={tickIdx === 0 ? undefined : '2 3'}
+											/>
+											<text x={PAD_L - 8} y={ty + 3} text-anchor="end" class="fill-[#4c5f68] font-mono text-[10px]">{tick}</text>
 										{/each}
 
 										<!-- Missing datapoint gap markers -->
@@ -940,8 +1005,8 @@
 												}}
 											>
 												<rect x={gx - 12} y={PAD_T} width="24" height={PLOT_H} fill="transparent" />
-												<line x1={gx} y1={PAD_T} x2={gx} y2={PAD_T + PLOT_H} stroke="#f59e0b" stroke-width="1.25" stroke-dasharray="3 3" opacity="0.55" />
-												<rect x={gx - 3.5} y={PAD_T + PLOT_H - 7} width="7" height="7" transform="rotate(45 {gx} {PAD_T + PLOT_H - 3.5})" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" />
+												<line x1={gx} y1={PAD_T} x2={gx} y2={PAD_T + PLOT_H} stroke="#dc2626" stroke-width="1.25" stroke-dasharray="3 3" opacity="0.5" />
+												<rect x={gx - 3.5} y={PAD_T + PLOT_H - 7} width="7" height="7" transform="rotate(45 {gx} {PAD_T + PLOT_H - 3.5})" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5" />
 											</g>
 										{/each}
 
@@ -1038,10 +1103,18 @@
 											/>
 										{/if}
 
-										{#each yTicks(dom.min, dom.max, 4) as tick (tick)}
+										{#each yTicks(dom.min, dom.max, 4) as tick, tickIdx (tick)}
 											{@const ty = yForVal(tick, dom.min, dom.max)}
-											<line x1={PAD_L} y1={ty} x2={PAD_L + PLOT_W} y2={ty} stroke="#e2e8f0" stroke-width="1" />
-											<text x={PAD_L - 8} y={ty + 3} text-anchor="end" class="fill-[#64748b] font-sans text-[10px]">{tick}</text>
+											<line
+												x1={PAD_L}
+												y1={ty}
+												x2={PAD_L + PLOT_W}
+												y2={ty}
+												stroke={tickIdx === 0 ? '#cbd5e1' : '#e2e8f0'}
+												stroke-width="1"
+												stroke-dasharray={tickIdx === 0 ? undefined : '2 3'}
+											/>
+											<text x={PAD_L - 8} y={ty + 3} text-anchor="end" class="fill-[#4c5f68] font-mono text-[10px]">{tick}</text>
 										{/each}
 
 										{#each planMissing as gap (gap.day)}
@@ -1068,8 +1141,8 @@
 												}}
 											>
 												<rect x={gx - 12} y={PAD_T} width="24" height={PLOT_H} fill="transparent" />
-												<line x1={gx} y1={PAD_T} x2={gx} y2={PAD_T + PLOT_H} stroke="#f59e0b" stroke-width="1.25" stroke-dasharray="3 3" opacity="0.55" />
-												<rect x={gx - 3.5} y={PAD_T + PLOT_H - 7} width="7" height="7" transform="rotate(45 {gx} {PAD_T + PLOT_H - 3.5})" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" />
+												<line x1={gx} y1={PAD_T} x2={gx} y2={PAD_T + PLOT_H} stroke="#dc2626" stroke-width="1.25" stroke-dasharray="3 3" opacity="0.5" />
+												<rect x={gx - 3.5} y={PAD_T + PLOT_H - 7} width="7" height="7" transform="rotate(45 {gx} {PAD_T + PLOT_H - 3.5})" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5" />
 											</g>
 										{/each}
 
@@ -1080,7 +1153,13 @@
 										{#each numSeries as series (series.key)}
 											{#if series.points.length > 1}
 												{@const path = series.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
-												<path d={path} fill="none" stroke={series.color} stroke-width="1.75" stroke-opacity="0.75" stroke-linecap="round" stroke-linejoin="round" />
+												{#if numSeries.length === 1}
+													{@const firstX = series.points[0].x.toFixed(1)}
+													{@const lastX = series.points.at(-1)!.x.toFixed(1)}
+													{@const floorY = (PAD_T + PLOT_H).toFixed(1)}
+													<path d="{path} L{lastX},{floorY} L{firstX},{floorY} Z" fill={series.color} fill-opacity="0.08" />
+												{/if}
+												<path d={path} fill="none" stroke={series.color} stroke-width="1.85" stroke-opacity="0.82" stroke-linecap="round" stroke-linejoin="round" />
 											{/if}
 										{/each}
 
@@ -1210,8 +1289,8 @@
 												}}
 											>
 												<rect x={gx - 12} y={PAD_T} width="24" height={PLOT_H} fill="transparent" />
-												<line x1={gx} y1={PAD_T} x2={gx} y2={PAD_T + PLOT_H} stroke="#f59e0b" stroke-width="1.25" stroke-dasharray="3 3" opacity="0.55" />
-												<rect x={gx - 3.5} y={PAD_T + PLOT_H - 7} width="7" height="7" transform="rotate(45 {gx} {PAD_T + PLOT_H - 3.5})" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" />
+												<line x1={gx} y1={PAD_T} x2={gx} y2={PAD_T + PLOT_H} stroke="#dc2626" stroke-width="1.25" stroke-dasharray="3 3" opacity="0.5" />
+												<rect x={gx - 3.5} y={PAD_T + PLOT_H - 7} width="7" height="7" transform="rotate(45 {gx} {PAD_T + PLOT_H - 3.5})" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5" />
 											</g>
 										{/each}
 
@@ -1267,7 +1346,21 @@
 									})
 									.filter((p): p is NonNullable<typeof p> => p !== null)}
 
-								<div class="mt-2">
+								<div class="mt-2 space-y-1.5">
+									<div class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-muted">
+										<span class="inline-flex items-center gap-1.5">
+											<span class="inline-grid h-3 w-3 place-items-center rounded-xs bg-[#16a34a] text-[9px] font-bold text-white" aria-hidden="true">✓</span>
+											{track.metric.yesLabel ?? 'Taken'}
+										</span>
+										<span class="inline-flex items-center gap-1.5">
+											<span class="inline-grid h-3 w-3 place-items-center rounded-xs border border-[#ca8a04] bg-[#fef08a] text-[9px] font-bold text-[#854d0e]" aria-hidden="true">–</span>
+											{track.metric.noLabel ?? 'Skipped'}
+										</span>
+										<span class="inline-flex items-center gap-1.5">
+											<span class="inline-grid h-3 w-3 place-items-center rounded-xs border border-dashed border-[#dc2626] bg-[#fee2e2] text-[9px] font-bold text-[#dc2626]" aria-hidden="true">×</span>
+											Missed
+										</span>
+									</div>
 									<svg
 										class="block w-full select-none"
 										viewBox="0 0 {VIEW_W} {isMobile ? 84 : 76}"
@@ -1281,7 +1374,7 @@
 												class="cursor-pointer"
 												role="button"
 												tabindex="0"
-												aria-label="{formatDate(gap.day)} missing: {gap.missingSlots.map((s) => s.label).join(', ')}"
+												aria-label="{formatDate(gap.day)} missed: {gap.missingSlots.map((s) => s.label).join(', ')}"
 												onmouseenter={() => {
 													hoverDay = gap.day;
 													hoverEntryId = null;
@@ -1300,16 +1393,17 @@
 											>
 												<rect x={gx - 12} y="14" width="24" height="28" fill="transparent" />
 												<rect
-													x={gx - 4.5}
-													y="23.5"
-													width="9"
-													height="9"
-													rx="2"
-													fill="#fef3c7"
-													stroke="#d97706"
+													x={gx - 5.5}
+													y="22.5"
+													width="11"
+													height="11"
+													rx="2.5"
+													fill="#fee2e2"
+													stroke="#dc2626"
 													stroke-width="1.25"
 													stroke-dasharray="2 1.5"
 												/>
+												<path d="M{gx - 2.5},25.5 L{gx + 2.5},30.5 M{gx + 2.5},25.5 L{gx - 2.5},30.5" stroke="#dc2626" stroke-width="1.4" stroke-linecap="round" />
 											</g>
 										{/each}
 										{#if crosshairX != null}
@@ -1323,26 +1417,31 @@
 												onclick={() => inspectEntry(pt.entry)}
 												role="button"
 												tabindex="0"
-												aria-label="{formatDate(pt.entry.recorded_at)} {pt.yes ? (track.metric.yesLabel ?? 'Done') : (track.metric.noLabel ?? 'Skipped')}"
+												aria-label="{formatDate(pt.entry.recorded_at)} {pt.yes ? (track.metric.yesLabel ?? 'Taken') : (track.metric.noLabel ?? 'Skipped')}"
 												onkeydown={(event) => {
 													if (event.key === 'Enter' || event.key === ' ') inspectEntry(pt.entry);
 												}}
 											>
-												<circle cx={pt.x} cy="28" r={isMobile ? 16 : 11} fill="transparent" />
+												<circle cx={pt.x} cy="28" r={isMobile ? 18 : 12} fill="transparent" />
 												<rect
-													x={pt.x - (active ? 7 : 6)}
-													y={28 - (active ? 7 : 6)}
-													width={active ? 14 : 12}
-													height={active ? 14 : 12}
-													rx="2.5"
-													fill={pt.yes ? '#059669' : '#cbd5e1'}
-													stroke="white"
-													stroke-width="1.5"
+													x={pt.x - (active ? 7.5 : 6.5)}
+													y={28 - (active ? 7.5 : 6.5)}
+													width={active ? 15 : 13}
+													height={active ? 15 : 13}
+													rx="3"
+													fill={pt.yes ? '#16a34a' : '#fef08a'}
+													stroke={active ? '#0f1f26' : pt.yes ? '#15803d' : '#ca8a04'}
+													stroke-width={active ? '1.75' : '1.25'}
 												/>
+												{#if pt.yes}
+													<path d="M{pt.x - 3},28.2 L{pt.x - 0.8},30.5 L{pt.x + 3.2},25.6" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+												{:else}
+													<line x1={pt.x - 3} y1="28" x2={pt.x + 3} y2="28" stroke="#854d0e" stroke-width="1.75" stroke-linecap="round" />
+												{/if}
 											</g>
 										{/each}
 										{#each xTicks as day (day)}
-											<text x={xForDayCenter(day)} y="68" text-anchor="middle" class="fill-[#64748b] font-sans text-[10px]">
+											<text x={xForDayCenter(day)} y="68" text-anchor="middle" class="fill-[#4c5f68] font-sans text-[10px]">
 												{shortDayTick(day)}
 											</text>
 										{/each}
@@ -1366,93 +1465,129 @@
 						{:else}
 							<!-- Check-in Adherence Matrix Track aligned to exact same X-axis -->
 							{@const planAllEntries = allWindowEntriesForPlan(track.plan.id)}
-							{@const adh = computeAdherence(track.plan, planAllEntries, days, activeToday)}
+							{@const adh = computeAdherence(track.plan, planAllEntries, days, activeToday, {
+								includeToday: isEveningNow,
+								slotKeys: selectedSlotKeys
+							})}
 							{@const shownSlots = selectedSlotKeys.length
 								? track.plan.formula.slots.filter((slot) => selectedSlotKeys.includes(slot.label.toLowerCase()))
 								: track.plan.formula.slots}
 							{@const slotCount = Math.max(1, shownSlots.length)}
-							{@const rowH = isMobile ? 24 : 18}
-							{@const matrixPadL = isMobile ? 54 : PAD_L}
-							{@const matrixW = isMobile && days.length > 10 ? Math.max(VIEW_W, matrixPadL + days.length * 24 + PAD_R) : VIEW_W}
+							{@const rowH = isMobile ? 28 : 22}
+							{@const matrixPadL = isMobile ? 64 : Math.max(PAD_L, 64)}
+							{@const matrixW = isMobile && days.length > 9 ? Math.max(VIEW_W, matrixPadL + days.length * 28 + PAD_R) : VIEW_W}
 							{@const matrixPlotW = Math.max(160, matrixW - matrixPadL - PAD_R)}
 							{@const matrixH = PAD_T + slotCount * rowH + 28}
 							{@const cellW = matrixPlotW / Math.max(1, days.length)}
 
-							<div class="flex flex-wrap items-center justify-between gap-2">
-								<div>
-									<div class="flex items-center gap-2">
+							<div class="flex flex-wrap items-start justify-between gap-2">
+								<div class="min-w-0">
+									<div class="flex flex-wrap items-center gap-2">
 										<h3 class="display text-sm font-semibold text-ink">Check-in schedule</h3>
 										{#if selectedPlans.length > 1}
-											<span class="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-muted">{track.plan.title}</span>
+											<span class="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted">{track.plan.title}</span>
+										{/if}
+										{#if adh.rate != null}
+											<span
+												class={[
+													'nums rounded-full px-2 py-0.5 text-[11px] font-semibold',
+													adh.rate >= 75
+														? 'bg-emerald-50 text-emerald-800'
+														: adh.rate >= 50
+															? 'bg-yellow-100 text-yellow-900'
+															: 'bg-red-50 text-red-800'
+												]}
+											>
+												{adh.rate}% taken
+											</span>
 										{/if}
 									</div>
-									<p class="mt-0.5 text-xs text-muted">
-										<strong class="nums text-ink">{adh.completed}</strong>
-										{#if adh.expected > 0}
-											of <strong class="nums text-ink">{adh.expected}</strong> check-ins completed
-											{#if adh.rate != null}
-												· <strong class="nums {adh.rate >= 75 ? 'text-emerald-700' : adh.rate >= 50 ? 'text-amber-700' : 'text-red-700'}">{adh.rate}%</strong>
+									<p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+										<span>
+											<strong class="nums text-ink">{adh.completed}</strong>
+											{#if adh.expected > 0}
+												of <strong class="nums text-ink">{adh.expected}</strong> taken
+											{:else}
+												taken
 											{/if}
-										{:else}
-											check-ins logged
-										{/if}
-										<span class="ml-2 inline-flex items-center gap-2 text-[11px]">
-											<span class="inline-flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm bg-brand"></span>Logged</span>
-											<span class="inline-flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-sm border border-amber-500 bg-amber-100"></span>Missing</span>
+											{#if adh.skipped > 0}
+												· <strong class="nums text-yellow-800">{adh.skipped}</strong> skipped
+											{/if}
+											{#if adh.missed > 0}
+												· <strong class="nums text-red-700">{adh.missed}</strong> missed
+											{/if}
+										</span>
+										<span class="inline-flex flex-wrap items-center gap-2.5 text-[11px]">
+											<span class="inline-flex items-center gap-1">
+												<span class="inline-grid h-3 w-3 place-items-center rounded-xs bg-[#16a34a] text-[9px] font-bold text-white" aria-hidden="true">✓</span>
+												Taken
+											</span>
+											<span class="inline-flex items-center gap-1">
+												<span class="inline-grid h-3 w-3 place-items-center rounded-xs border border-[#ca8a04] bg-[#fef08a] text-[9px] font-bold text-[#854d0e]" aria-hidden="true">–</span>
+												Skipped
+											</span>
+											<span class="inline-flex items-center gap-1">
+												<span class="inline-grid h-3 w-3 place-items-center rounded-xs border border-dashed border-[#dc2626] bg-[#fee2e2] text-[9px] font-bold text-[#dc2626]" aria-hidden="true">×</span>
+												Missed
+											</span>
 										</span>
 									</p>
 								</div>
 								{#if visibleTracks.length > 1 && !compact}
 									<div class="flex shrink-0 items-center gap-0.5">
 										<button
-											class="grid h-7 w-7 place-items-center rounded text-muted hover:bg-[#F1F5F9] disabled:opacity-30"
+											class="grid h-7 w-7 place-items-center rounded text-muted hover:bg-surface-muted disabled:opacity-30 pointer-coarse:h-10 pointer-coarse:w-10"
 											type="button"
 											aria-label="Move check-in schedule up"
 											disabled={trackIndex === 0}
 											onclick={() => moveTrack(track.id, -1)}
 										>
-											<span class="material-symbols-outlined text-[16px]">arrow_upward</span>
+											<span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_upward</span>
 										</button>
 										<button
-											class="grid h-7 w-7 place-items-center rounded text-muted hover:bg-[#F1F5F9] disabled:opacity-30"
+											class="grid h-7 w-7 place-items-center rounded text-muted hover:bg-surface-muted disabled:opacity-30 pointer-coarse:h-10 pointer-coarse:w-10"
 											type="button"
 											aria-label="Move check-in schedule down"
 											disabled={isLast}
 											onclick={() => moveTrack(track.id, 1)}
 										>
-											<span class="material-symbols-outlined text-[16px]">arrow_downward</span>
+											<span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_downward</span>
 										</button>
 									</div>
 								{/if}
 							</div>
 
-							<div class="mt-2 overflow-x-auto">
+							<div class="mt-2 overflow-x-auto overscroll-x-contain pb-1">
 								<svg
 									class="block select-none"
 									style:width="{matrixW > VIEW_W ? `${matrixW}px` : '100%'}"
 									viewBox="0 0 {matrixW} {matrixH}"
 									role="img"
-									aria-label="Check-in adherence grid"
+									aria-label="Check-in schedule grid: green taken, yellow skipped, red missed"
 								>
 									{#if crosshairX != null && matrixW === VIEW_W}
 										<line x1={crosshairX} y1={PAD_T - 4} x2={crosshairX} y2={PAD_T + slotCount * rowH} stroke="#26487a" stroke-width="1" stroke-dasharray="3 3" opacity="0.6" />
 									{/if}
 									{#each shownSlots as slot, rIdx (slot.id)}
 										{@const ry = PAD_T + rIdx * rowH}
-										{@const boxH = isMobile ? 16 : 12}
-										<text x={matrixPadL - 6} y={ry + boxH / 2 + 5} text-anchor="end" class="fill-[#64748b] font-sans text-[10px] font-medium">
-											{slot.label.length > 8 ? `${slot.label.slice(0, 7)}…` : slot.label}
+										{@const boxH = isMobile ? 18 : 14}
+										{@const midY = ry + rowH / 2}
+										<text x={matrixPadL - 8} y={midY + 3.5} text-anchor="end" class="fill-[#4c5f68] font-sans text-[10px] font-medium">
+											{slot.label.length > 10 ? `${slot.label.slice(0, 9)}…` : slot.label}
 										</text>
 										{#each days as day, dIdx (day)}
-											{@const done = adh.byDay.get(day)?.has(slot.id) ?? false}
-											{@const missed = !done && highlightMissing && isScheduledDay(track.plan, day)}
+											{@const cellStatus = adh.statusByDay.get(day)?.get(slot.id) ?? null}
+											{@const taken = cellStatus === 'taken'}
+											{@const skipped = cellStatus === 'skipped'}
+											{@const missed = !cellStatus && highlightMissing && isScheduledDay(track.plan, day)}
 											{@const cx = matrixPadL + dIdx * cellW + cellW / 2}
-											{@const boxW = Math.max(isMobile ? 12 : 4, Math.min(isMobile ? 16 : 13, cellW - 3))}
+											{@const boxW = Math.max(isMobile ? 15 : 6, Math.min(isMobile ? 20 : 16, cellW - 3))}
+											{@const showGlyph = boxW >= 10}
 											<g
 												class="cursor-pointer"
 												role="button"
 												tabindex="0"
-												aria-label="{formatDate(day)} {slot.label}: {done ? 'logged' : missed ? 'missing' : 'not scheduled'}"
+												aria-label="{formatDate(day)} {slot.label}: {taken ? 'taken' : skipped ? 'skipped' : missed ? 'missed' : 'not scheduled'}"
 												onmouseenter={() => {
 													hoverDay = day;
 													hoverEntryId = null;
@@ -1463,6 +1598,7 @@
 												}}
 												onkeydown={(event) => {
 													if (event.key === 'Enter' || event.key === ' ') {
+														event.preventDefault();
 														hoverDay = day;
 														hoverEntryId = null;
 													}
@@ -1474,14 +1610,40 @@
 													y={ry + (rowH - boxH) / 2}
 													width={boxW}
 													height={boxH}
-													rx="3"
-													fill={done ? slot.color : missed ? '#fef3c7' : '#f1f5f9'}
-													stroke={hoverDay === day ? '#16191b' : done ? slot.color : missed ? '#d97706' : '#e2e8f0'}
-													stroke-width={hoverDay === day ? '1.5' : '1'}
-													stroke-dasharray={missed && hoverDay !== day ? '2 1.5' : undefined}
+													rx="3.5"
+													fill={taken ? '#16a34a' : skipped ? '#fef08a' : missed ? '#fee2e2' : '#f1f5f9'}
+													stroke={hoverDay === day ? '#0f1f26' : taken ? '#15803d' : skipped ? '#ca8a04' : missed ? '#dc2626' : '#e2e8f0'}
+													stroke-width={hoverDay === day ? '1.6' : '1.1'}
+													stroke-dasharray={missed && hoverDay !== day ? '2.5 1.5' : undefined}
 												/>
-												{#if missed}
-													<circle cx={cx} cy={ry + rowH / 2} r="1.8" fill="#d97706" />
+												{#if taken && showGlyph}
+													<path
+														d="M{cx - 3},{midY + 0.2} L{cx - 0.8},{midY + 2.4} L{cx + 3.2},{midY - 2.3}"
+														fill="none"
+														stroke="white"
+														stroke-width="1.5"
+														stroke-linecap="round"
+														stroke-linejoin="round"
+													/>
+												{:else if skipped && showGlyph}
+													<line
+														x1={cx - 3}
+														y1={midY}
+														x2={cx + 3}
+														y2={midY}
+														stroke="#854d0e"
+														stroke-width="1.75"
+														stroke-linecap="round"
+													/>
+												{:else if missed && showGlyph}
+													<path
+														d="M{cx - 2.4},{midY - 2.4} L{cx + 2.4},{midY + 2.4} M{cx + 2.4},{midY - 2.4} L{cx - 2.4},{midY + 2.4}"
+														stroke="#dc2626"
+														stroke-width="1.4"
+														stroke-linecap="round"
+													/>
+												{:else if missed}
+													<circle cx={cx} cy={midY} r="1.8" fill="#dc2626" />
 												{/if}
 											</g>
 										{/each}
@@ -1489,13 +1651,16 @@
 									{#each xTicks as day (day)}
 										{@const dIdx = days.indexOf(day)}
 										{#if dIdx >= 0}
-											<text x={matrixPadL + (dIdx + 0.5) * cellW} y={matrixH - 5} text-anchor="middle" class="fill-[#64748b] font-sans text-[10px]">
+											<text x={matrixPadL + (dIdx + 0.5) * cellW} y={matrixH - 5} text-anchor="middle" class="fill-[#4c5f68] font-sans text-[10px]">
 												{shortDayTick(day)}
 											</text>
 										{/if}
 									{/each}
 								</svg>
 							</div>
+							{#if matrixW > VIEW_W}
+								<p class="mt-1 text-[11px] text-muted">Swipe horizontally to inspect all {days.length} days.</p>
+							{/if}
 						{/if}
 					</div>
 				{/each}
@@ -1525,30 +1690,48 @@
 						</div>
 
 						{#if summary.slotStats.length}
-							{@const allMax = Math.max(
-								...summary.slotStats.map((s) => s.maxSys ?? s.maxNum ?? 0),
-								1
-							)}
+							{@const rawMins = summary.slotStats.map((s) => s.minDia ?? s.minNum ?? 0)}
+							{@const rawMaxs = summary.slotStats.map((s) => s.maxSys ?? s.maxNum ?? 0)}
+							{@const scaleMin = Math.max(0, Math.floor(Math.min(...rawMins) * 0.92))}
+							{@const scaleMax = Math.max(scaleMin + 1, Math.ceil(Math.max(...rawMaxs) * 1.05))}
+							{@const scaleSpan = Math.max(1, scaleMax - scaleMin)}
 							<div class="space-y-2.5">
 								{#each summary.slotStats as stat (stat.slotId)}
-									<div class="rounded-lg border border-line bg-[#F8FAFC] p-2.5">
-										<div class="flex items-baseline justify-between gap-2 text-xs">
+									{@const loVal = stat.minNum ?? stat.meanNum ?? scaleMin}
+									{@const hiVal = stat.maxNum ?? stat.meanNum ?? scaleMax}
+									{@const meanVal = stat.meanNum ?? loVal}
+									{@const leftPct = Math.max(0, Math.min(96, ((loVal - scaleMin) / scaleSpan) * 100))}
+									{@const rightPct = Math.max(leftPct + 4, Math.min(100, ((hiVal - scaleMin) / scaleSpan) * 100))}
+									{@const meanPct = Math.max(2, Math.min(98, ((meanVal - scaleMin) / scaleSpan) * 100))}
+									<div class="rounded-lg border border-line bg-surface-subtle p-2.5">
+										<div class="flex flex-wrap items-baseline justify-between gap-2 text-xs">
 											<span class="inline-flex items-center gap-1.5 font-semibold text-ink">
-												<span class="h-2.5 w-2.5 rounded-full" style:background={stat.color}></span>
+												<span class="h-2.5 w-2.5 shrink-0 rounded-full" style:background={stat.color} aria-hidden="true"></span>
 												{stat.label}
 												<span class="nums font-normal text-muted">({stat.count} {stat.count === 1 ? 'reading' : 'readings'})</span>
 											</span>
 											<span class="nums font-bold text-ink">
-												{stat.meanText}
+												avg {stat.meanText}
 												<span class="ml-1 font-normal text-muted">({stat.rangeText})</span>
 											</span>
 										</div>
-										<div class="mt-2 h-2.5 overflow-hidden rounded-full bg-[#E2E8F0]">
+										<div class="relative mt-2.5 h-3 rounded-full bg-surface-muted" aria-hidden="true">
 											<div
-												class="h-full rounded-full transition-all"
+												class="absolute top-0.5 bottom-0.5 rounded-full transition-all motion-reduce:transition-none"
+												style:left="{leftPct}%"
+												style:width="{Math.max(4, rightPct - leftPct)}%"
 												style:background={stat.color}
-												style:width="{Math.max(6, Math.min(100, ((stat.meanNum ?? 0) / allMax) * 100))}%"
+												style:opacity="0.32"
 											></div>
+											<div
+												class="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface shadow-xs transition-all motion-reduce:transition-none"
+												style:left="{meanPct}%"
+												style:background={stat.color}
+											></div>
+										</div>
+										<div class="nums mt-1 flex justify-between text-[10px] text-muted">
+											<span>{scaleMin}{track.metric.unit ? ` ${track.metric.unit}` : ''}</span>
+											<span>{scaleMax}{track.metric.unit ? ` ${track.metric.unit}` : ''}</span>
 										</div>
 									</div>
 								{/each}

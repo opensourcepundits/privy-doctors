@@ -2,6 +2,7 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import CareCalendar from '#lib/components/CareCalendar.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import SegmentedControl from '#lib/components/SegmentedControl.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import Timeline from '#lib/components/Timeline.svelte';
@@ -21,14 +22,14 @@
 		modeOverride ?? (rawView === 'calendar' || page.url.searchParams.get('mode') === 'calendar' ? 'calendar' : 'timeline')
 	);
 	const views = [
-		['all', 'All history'],
-		['consultations', 'Consultations'],
-		['reports', 'Self reports'],
-		['tasks', 'Tasks & tracking'],
-		['diagnostics', 'Diagnostics'],
-		['images', 'Medical images'],
-		['procedures', 'Procedures'],
-		['vaccinations', 'Vaccinations']
+		['all', 'All history', 'view_timeline'],
+		['consultations', 'Consultations', 'stethoscope'],
+		['reports', 'Self reports', 'edit_note'],
+		['tasks', 'Tasks & tracking', 'checklist'],
+		['diagnostics', 'Diagnostics', 'biotech'],
+		['images', 'Medical images', 'radiology'],
+		['procedures', 'Procedures', 'healing'],
+		['vaccinations', 'Vaccinations', 'vaccines']
 	] as const;
 	const validViewIds = new Set<string>(views.map(([id]) => id));
 	const view = $derived(rawView === 'calendar' || !validViewIds.has(rawView) ? 'all' : rawView);
@@ -74,21 +75,27 @@
 	</p>
 </header>
 
-<nav class="no-scrollbar mt-4 flex gap-2 overflow-x-auto px-4 lg:px-0" aria-label="History categories">
-	{#each views as [id, label] (id)}
+<nav class="mt-4 flex flex-wrap items-center gap-2 px-4 lg:px-0" aria-label="History categories">
+	{#each views as [id, label, icon] (id)}
 		<a
 			class={[
-				'inline-flex min-h-9 shrink-0 items-center rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+				'inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11 sm:text-sm',
 				view === id
-					? 'border-brand bg-brand text-surface'
-					: 'border-line bg-surface text-muted hover:border-brand hover:text-ink'
+					? 'border-brand bg-brand text-surface shadow-xs'
+					: 'border-line bg-surface text-ink-secondary hover:border-brand/60 hover:text-ink'
 			]}
 			aria-current={view === id ? 'page' : undefined}
 			href={filterHref(id)}
 		>
+			<Icon name={icon} class="text-[16px]" />
 			{label}
 		</a>
 	{/each}
+	{#if view !== 'all'}
+		<a class="inline-flex min-h-9 items-center px-2 text-xs font-semibold text-brand hover:underline pointer-coarse:min-h-11" href={filterHref('all')}>
+			Reset
+		</a>
+	{/if}
 </nav>
 
 <section class="px-3 py-6 sm:px-4 lg:px-0">
@@ -158,6 +165,7 @@
 					)}
 			<Timeline
 				{events}
+				today={data.today}
 				back={page.url.pathname + page.url.search}
 				emptyHref={view !== 'all' ? '?view=all' : ''}
 				removeAction={!data.readOnly ? '?/remove' : ''}

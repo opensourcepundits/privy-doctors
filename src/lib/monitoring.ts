@@ -1257,37 +1257,87 @@ export function summarizeMetric(
 	};
 }
 
+export type CheckInStatus = 'taken' | 'skipped';
+
+export function entryCompletionStatus(
+	formula: MonitoringFormula,
+	entry: Pick<MonitoringEntryRecord, 'readings'>
+): CheckInStatus {
+	const boolMetrics = formula.metrics.filter((m) => m.kind === 'boolean');
+	if (!boolMetrics.length) return 'taken';
+	const completionMetrics = boolMetrics.filter(
+		(m) =>
+			m.key === 'taken' ||
+			m.key === 'done' ||
+			/skip/i.test(m.noLabel ?? '') ||
+			formula.metrics.length === boolMetrics.length
+	);
+	for (const metric of completionMetrics) {
+		if (entry.readings[metric.key] === false) return 'skipped';
+	}
+	return 'taken';
+}
+
 export function computeAdherence(
 	plan: Pick<MonitoringPlanRecord, 'formula' | 'starts_on' | 'ends_on'>,
 	entries: MonitoringEntryRecord[],
 	days: string[],
-	today: string
+	today: string,
+	options?: { includeToday?: boolean; slotKeys?: string[] }
 ) {
 	const startIso = isoDate(plan.starts_on);
 	const endIso = isoDate(plan.ends_on);
+	const includeToday = options?.includeToday ?? true;
+	const filterKeys = options?.slotKeys?.length ? new Set(options.slotKeys) : null;
+	const activeSlots = filterKeys
+		? plan.formula.slots.filter((slot) => filterKeys.has(slot.label.toLowerCase()))
+		: plan.formula.slots;
+
 	const byDay = new Map<string, Set<string>>();
+	const statusByDay = new Map<string, Map<string, CheckInStatus>>();
 	for (const entry of entries) {
 		const day = entryIsoDate(entry);
 		if (!day) continue;
+		const slotKey = entry.slot_id || '_any';
 		const set = byDay.get(day) ?? new Set<string>();
-		set.add(entry.slot_id || '_any');
+		set.add(slotKey);
 		byDay.set(day, set);
+
+		const status = entryCompletionStatus(plan.formula, entry);
+		const dayMap = statusByDay.get(day) ?? new Map<string, CheckInStatus>();
+		if (dayMap.get(slotKey) !== 'taken') {
+			dayMap.set(slotKey, status);
+		}
+		statusByDay.set(day, dayMap);
 	}
 
 	let expected = 0;
 	let completed = 0;
+	let skipped = 0;
+	let missed = 0;
 	if (plan.formula.cadence === 'daily') {
-		const slotIds = plan.formula.slots.map((slot) => slot.id);
+		const slotIds = activeSlots.map((slot) => slot.id);
 		const perDay = Math.max(1, slotIds.length);
 		for (const day of days) {
 			if (startIso && day < startIso) continue;
 			if (day > today) continue;
 			if (endIso && day > endIso) continue;
+			if (day === today && !includeToday) continue;
 			expected += perDay;
-			const logged = byDay.get(day);
-			if (logged) {
-				const matched = slotIds.filter((id) => logged.has(id)).length;
-				completed += Math.min(perDay, Math.max(matched, logged.size));
+			const dayStatuses = statusByDay.get(day);
+			if (slotIds.length) {
+				for (const id of slotIds) {
+					const st = dayStatuses?.get(id);
+					if (st === 'taken') completed += 1;
+					else if (st === 'skipped') skipped += 1;
+					else missed += 1;
+				}
+			} else if (dayStatuses?.size) {
+				const vals = [...dayStatuses.values()];
+				if (vals.includes('taken')) completed += 1;
+				else skipped += 1;
+			} else {
+				missed += 1;
 			}
 		}
 	} else if (plan.formula.cadence === 'weekly') {
@@ -1296,17 +1346,25 @@ export function computeAdherence(
 		);
 		const weeks = Math.max(1, Math.ceil(activeDays.length / 7));
 		expected = weeks * (plan.formula.targetPerWeek ?? 3);
-		completed = entries.filter((entry) => {
+		for (const entry of entries) {
 			const day = entryIsoDate(entry);
-			return activeDays.includes(day);
-		}).length;
+			if (!activeDays.includes(day)) continue;
+			if (entryCompletionStatus(plan.formula, entry) === 'skipped') skipped += 1;
+			else completed += 1;
+		}
+		missed = Math.max(0, expected - completed - skipped);
 	} else {
-		completed = entries.filter((entry) => days.includes(entryIsoDate(entry))).length;
+		for (const entry of entries) {
+			if (!days.includes(entryIsoDate(entry))) continue;
+			if (entryCompletionStatus(plan.formula, entry) === 'skipped') skipped += 1;
+			else completed += 1;
+		}
 		expected = 0;
+		missed = 0;
 	}
 
 	const rate = expected > 0 ? Math.min(100, Math.round((completed / expected) * 100)) : null;
-	return { completed, expected, rate, byDay };
+	return { completed, skipped, missed, expected, rate, byDay, statusByDay };
 }
 
 export type MissingDayDetail = {
