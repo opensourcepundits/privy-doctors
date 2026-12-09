@@ -88,6 +88,18 @@ export async function doctorForUser(userId: number) {
 	return doctor ?? null;
 }
 
+function isMissingLocationPinColumn(error: unknown) {
+	if (!error || typeof error !== 'object') return false;
+	const rec = error as { code?: unknown; message?: unknown };
+	const code = typeof rec.code === 'string' ? rec.code : '';
+	const message = typeof rec.message === 'string' ? rec.message : '';
+	return (
+		(code === '42703' && /location_pin_url/i.test(message)) ||
+		/column\s+[^\s]*location_pin_url[^\s]*\s+does not exist/i.test(message) ||
+		/column\s+"?location_pin_url"?\s+of relation "doctors" does not exist/i.test(message)
+	);
+}
+
 export async function updateDoctorProfile(
 	doctorId: number,
 	userId: number | null,
@@ -117,16 +129,32 @@ export async function updateDoctorProfile(
 	if (phone && (phone.length > 40 || !/^[+0-9()\-.\s]+$/.test(phone))) {
 		return { error: 'Enter a phone number using digits, spaces, and + ( ) - .' };
 	}
-	await client.begin(async (sql) => {
-		await sql`
-			UPDATE doctors
-			SET name = ${name}, credentials = ${credentials}, specialty = ${specialty},
-				practice = ${practice}, location = ${location}, location_pin_url = ${parsedPin.url},
-				phone = ${phone || null}
-			WHERE id = ${doctorId}
-		`;
-		if (userId) await sql`UPDATE users SET name = ${name} WHERE id = ${userId}`;
-	});
+	try {
+		await client.begin(async (sql) => {
+			await sql`
+				UPDATE doctors
+				SET name = ${name}, credentials = ${credentials}, specialty = ${specialty},
+					practice = ${practice}, location = ${location}, location_pin_url = ${parsedPin.url},
+					phone = ${phone || null}
+				WHERE id = ${doctorId}
+			`;
+			if (userId) await sql`UPDATE users SET name = ${name} WHERE id = ${userId}`;
+		});
+	} catch (err) {
+		if (!isMissingLocationPinColumn(err)) throw err;
+		if (parsedPin.url) {
+			return { error: 'Google Maps pin storage is not enabled in the database yet. Add doctors.location_pin_url first.' };
+		}
+		await client.begin(async (sql) => {
+			await sql`
+				UPDATE doctors
+				SET name = ${name}, credentials = ${credentials}, specialty = ${specialty},
+					practice = ${practice}, location = ${location}, phone = ${phone || null}
+				WHERE id = ${doctorId}
+			`;
+			if (userId) await sql`UPDATE users SET name = ${name} WHERE id = ${userId}`;
+		});
+	}
 	clinicianDirectoryCache = null;
 	return { ok: true as const };
 }
@@ -377,16 +405,31 @@ export async function todayAppointments(doctorId: number) {
 }
 
 export async function patientAppointments(patientId: number) {
-	const rows = await client`
-		SELECT a.*, d.name AS doctor_name, d.credentials, d.specialty, d.location_pin_url,
-			(a.starts_at::date = ${CLINIC_DAY}::date) AS on_clinic_day
-		FROM appointments a
-		JOIN doctors d ON d.id = a.doctor_id
-		WHERE a.patient_id = ${patientId}
-		  AND a.starts_at::date >= ${CLINIC_DAY}::date
-		  AND a.status NOT IN ('cancelled', 'declined')
-		ORDER BY a.starts_at
-	`;
+	let rows: Record<string, unknown>[];
+	try {
+		rows = await client`
+			SELECT a.*, d.name AS doctor_name, d.credentials, d.specialty, d.location_pin_url,
+				(a.starts_at::date = ${CLINIC_DAY}::date) AS on_clinic_day
+			FROM appointments a
+			JOIN doctors d ON d.id = a.doctor_id
+			WHERE a.patient_id = ${patientId}
+			  AND a.starts_at::date >= ${CLINIC_DAY}::date
+			  AND a.status NOT IN ('cancelled', 'declined')
+			ORDER BY a.starts_at
+		`;
+	} catch (err) {
+		if (!isMissingLocationPinColumn(err)) throw err;
+		rows = await client`
+			SELECT a.*, d.name AS doctor_name, d.credentials, d.specialty, NULL::text AS location_pin_url,
+				(a.starts_at::date = ${CLINIC_DAY}::date) AS on_clinic_day
+			FROM appointments a
+			JOIN doctors d ON d.id = a.doctor_id
+			WHERE a.patient_id = ${patientId}
+			  AND a.starts_at::date >= ${CLINIC_DAY}::date
+			  AND a.status NOT IN ('cancelled', 'declined')
+			ORDER BY a.starts_at
+		`;
+	}
 	const onClinicDay = (row: { on_clinic_day?: unknown }) => row.on_clinic_day === true || row.on_clinic_day === 't';
 	return {
 		today: rows.filter((row) => onClinicDay(row)),
@@ -464,24 +507,34 @@ export async function removeAvailability(doctorId: number, id: number) {
 }
 
 export async function bookingBoard() {
-	const doctors = await client<
-		{
-			id: number;
-			name: string;
-			credentials: string;
-			specialty: string;
-			gender: string;
-			practice: string;
-			location: string;
-			location_pin_url: string | null;
-			phone: string | null;
-		}[]
-	>`
-		SELECT id, name, credentials, specialty, gender, practice, location, location_pin_url, phone
-		FROM doctors d
-		WHERE EXISTS (SELECT 1 FROM availability a WHERE a.doctor_id = d.id)
-		ORDER BY name
-	`;
+	type BookableDoctorRow = {
+		id: number;
+		name: string;
+		credentials: string;
+		specialty: string;
+		gender: string;
+		practice: string;
+		location: string;
+		location_pin_url: string | null;
+		phone: string | null;
+	};
+	let doctors: BookableDoctorRow[];
+	try {
+		doctors = await client<BookableDoctorRow[]>`
+			SELECT id, name, credentials, specialty, gender, practice, location, location_pin_url, phone
+			FROM doctors d
+			WHERE EXISTS (SELECT 1 FROM availability a WHERE a.doctor_id = d.id)
+			ORDER BY name
+		`;
+	} catch (err) {
+		if (!isMissingLocationPinColumn(err)) throw err;
+		doctors = await client<BookableDoctorRow[]>`
+			SELECT id, name, credentials, specialty, gender, practice, location, NULL::text AS location_pin_url, phone
+			FROM doctors d
+			WHERE EXISTS (SELECT 1 FROM availability a WHERE a.doctor_id = d.id)
+			ORDER BY name
+		`;
+	}
 	const hours = await client<AvailabilityRow[]>`
 		SELECT * FROM availability ORDER BY doctor_id, weekday, start_time
 	`;
@@ -736,31 +789,45 @@ export async function rescheduleOwnAppointment(patientId: number, id: number, st
 }
 
 export async function taskVisits(patientId: number) {
-	const rows = await client<
-		{
-			id: number;
-			starts_at: Date | string;
-			duration_min: number;
-			title: string;
-			reason: string | null;
-			status: string;
-			location: string | null;
-			response_note: string | null;
-			doctor_id: number;
-			doctor_name: string;
-			credentials: string | null;
-			location_pin_url: string | null;
-		}[]
-	>`
-		SELECT a.id, a.starts_at, a.duration_min, a.title, a.reason, a.status, a.location, a.response_note,
-			a.doctor_id, d.name AS doctor_name, d.credentials, d.location_pin_url
-		FROM appointments a
-		JOIN doctors d ON d.id = a.doctor_id
-		WHERE a.patient_id = ${patientId}
-		  AND a.starts_at::date >= ${CLINIC_DAY}::date
-		  AND a.status NOT IN ('cancelled', 'declined')
-		ORDER BY a.starts_at
-	`;
+	type UpcomingVisitRow = {
+		id: number;
+		starts_at: Date | string;
+		duration_min: number;
+		title: string;
+		reason: string | null;
+		status: string;
+		location: string | null;
+		response_note: string | null;
+		doctor_id: number;
+		doctor_name: string;
+		credentials: string | null;
+		location_pin_url: string | null;
+	};
+	let rows: UpcomingVisitRow[];
+	try {
+		rows = await client<UpcomingVisitRow[]>`
+			SELECT a.id, a.starts_at, a.duration_min, a.title, a.reason, a.status, a.location, a.response_note,
+				a.doctor_id, d.name AS doctor_name, d.credentials, d.location_pin_url
+			FROM appointments a
+			JOIN doctors d ON d.id = a.doctor_id
+			WHERE a.patient_id = ${patientId}
+			  AND a.starts_at::date >= ${CLINIC_DAY}::date
+			  AND a.status NOT IN ('cancelled', 'declined')
+			ORDER BY a.starts_at
+		`;
+	} catch (err) {
+		if (!isMissingLocationPinColumn(err)) throw err;
+		rows = await client<UpcomingVisitRow[]>`
+			SELECT a.id, a.starts_at, a.duration_min, a.title, a.reason, a.status, a.location, a.response_note,
+				a.doctor_id, d.name AS doctor_name, d.credentials, NULL::text AS location_pin_url
+			FROM appointments a
+			JOIN doctors d ON d.id = a.doctor_id
+			WHERE a.patient_id = ${patientId}
+			  AND a.starts_at::date >= ${CLINIC_DAY}::date
+			  AND a.status NOT IN ('cancelled', 'declined')
+			ORDER BY a.starts_at
+		`;
+	}
 	const movable = new Set(['accepted', 'confirmed', 'rescheduled']);
 	const doctorIds = [...new Set(rows.filter((row) => movable.has(row.status)).map((row) => row.doctor_id))];
 	const slots = new Map<number, Awaited<ReturnType<typeof rescheduleSlots>>>();
@@ -3568,10 +3635,18 @@ export async function setFiledCompletion(consultId: number, completesOn: string 
 
 export async function doctorById(id: number | null) {
 	if (!id) return null;
-	const [doctor] = await client`
-		SELECT name, credentials, specialty, phone, practice, location, location_pin_url FROM doctors WHERE id = ${id}
-	`;
-	return doctor ?? null;
+	try {
+		const [doctor] = await client`
+			SELECT name, credentials, specialty, phone, practice, location, location_pin_url FROM doctors WHERE id = ${id}
+		`;
+		return doctor ?? null;
+	} catch (err) {
+		if (!isMissingLocationPinColumn(err)) throw err;
+		const [doctor] = await client`
+			SELECT name, credentials, specialty, phone, practice, location, NULL::text AS location_pin_url FROM doctors WHERE id = ${id}
+		`;
+		return doctor ?? null;
+	}
 }
 
 const CLINICIAN_DIRECTORY_TTL_MS = 60_000;
@@ -3589,10 +3664,19 @@ export async function clinicianDirectory() {
 }
 
 export async function clinicianById(id: number) {
-	const [doctor] = await client`
-		SELECT id, name, credentials, specialty, gender, practice, location, location_pin_url, phone
-		FROM doctors WHERE id = ${id}
-	`;
+	let doctor: Record<string, unknown> | undefined;
+	try {
+		[doctor] = await client`
+			SELECT id, name, credentials, specialty, gender, practice, location, location_pin_url, phone
+			FROM doctors WHERE id = ${id}
+		`;
+	} catch (err) {
+		if (!isMissingLocationPinColumn(err)) throw err;
+		[doctor] = await client`
+			SELECT id, name, credentials, specialty, gender, practice, location, NULL::text AS location_pin_url, phone
+			FROM doctors WHERE id = ${id}
+		`;
+	}
 	if (!doctor) return null;
 	const hours = await doctorSchedule(id);
 	return { ...doctor, hours, bookable: hours.length > 0 };

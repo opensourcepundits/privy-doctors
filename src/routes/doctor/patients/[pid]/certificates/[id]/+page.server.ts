@@ -13,5 +13,5 @@ export async function load({ params, parent }) {
 				? `/doctor/patients/${patient.pid}/visits/${certificate.encounter_id}`
 				: `/doctor/patients/${patient.pid}/consults/${certificate.consultation_id}`;
 	const backLabel = certificate.consult_status === 'in_session' ? 'Orders' : 'Consultation';
-	return { certificate, backHref, backLabel };
+	return { certificate: { ...certificate, nic: null, passport: null }, backHref, backLabel };
 }

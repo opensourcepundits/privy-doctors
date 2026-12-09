@@ -245,9 +245,7 @@
 				data.patient.pid,
 				ageLabel(data.patient.dob),
 				data.patient.sex,
-				data.patient.blood_type ? `Blood ${data.patient.blood_type}` : '',
-				data.patient.nic ? `NIC ${data.patient.nic}` : '',
-				data.patient.passport ? `Passport ${data.patient.passport}` : ''
+				data.patient.blood_type ? `Blood ${data.patient.blood_type}` : ''
 			].filter(Boolean).join(' · ')}</p>
 			{#if data.patient.dob}
 				<p class="mt-0.5 text-xs text-muted">DOB {formatDate(data.patient.dob)}</p>

@@ -257,65 +257,65 @@
 <section class="space-y-4 px-4 py-4 lg:px-0">
 	<SignupLink link={data.signupLink} name={data.patient.first_name} />
 	<article class="card">
-		<div class="flex flex-wrap items-center gap-2">
-			<h2 class="display text-lg font-bold text-ink">{data.patient.first_name} {data.patient.last_name}</h2>
-			<span class="nums rounded-full border border-brand-tint bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand">{data.patient.pid}</span>
-			<span class="nums rounded-full border border-line bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-muted">{data.consult.code}</span>
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			<div class="min-w-0">
+				<div class="flex flex-wrap items-center gap-2">
+					<h2 class="display text-lg font-bold text-ink">{data.patient.first_name} {data.patient.last_name}</h2>
+					<span class="nums rounded-full border border-brand-tint bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand">{data.patient.pid}</span>
+					<span class="nums rounded-full border border-line bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-muted">{data.consult.code}</span>
+				</div>
+				<p class="mt-1 text-xs font-medium text-muted">
+					{[
+						data.patient.dob ? `Age ${ageOn(data.patient.dob)}` : '',
+						data.patient.sex,
+						data.patient.dob ? `DOB ${formatDate(data.patient.dob)}` : ''
+					]
+						.filter(Boolean)
+						.join(' · ')}
+				</p>
+			</div>
+
+			<fieldset class="shrink-0">
+				<legend class="sr-only">Consultation modality</legend>
+				<div class="inline-flex items-center gap-0.5 rounded-lg border border-line bg-surface-subtle p-0.5 text-xs">
+					{#each modes as [value, label, icon] (value)}
+						<label
+							class={[
+								'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 font-medium transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 pointer-coarse:min-h-9',
+								modality === value
+									? 'border-line bg-surface text-ink shadow-xs'
+									: 'border-transparent text-muted hover:text-ink-secondary'
+							]}
+						>
+							<input
+								class="sr-only"
+								type="radio"
+								name="modality"
+								value={value}
+								form="continue"
+								checked={modality === value}
+								onchange={() => chooseModality(value)}
+							/>
+							<Icon name={icon} class="text-[14px]" />
+							{label}
+						</label>
+					{/each}
+				</div>
+			</fieldset>
 		</div>
-		<p class="mt-1 text-xs font-medium text-muted">
-			{[
-				data.patient.dob ? `Age ${ageOn(data.patient.dob)}` : '',
-				data.patient.sex,
-				data.patient.dob ? `DOB ${formatDate(data.patient.dob)}` : '',
-				data.patient.nic ? `NIC ${data.patient.nic}` : '',
-				data.patient.passport ? `Passport ${data.patient.passport}` : ''
-			]
-				.filter(Boolean)
-				.join(' · ')}
-		</p>
+		{#if modalityToast}
+			<p class="mt-2 text-xs text-muted" role="status">{modalityToast}</p>
+		{/if}
 		{#if data.referral}
 			<p class="mt-3 rounded-xl border border-brand-tint bg-brand-wash px-3 py-2 text-sm text-ink">
 				This visit follows a referral from <Mention text={data.referral.from_name} />.
 				{#if data.referral.note}<span class="text-muted"> {data.referral.note}</span>{/if}
 			</p>
 		{/if}
-		<fieldset class="mt-3">
-			<legend class="sr-only">Consultation modality</legend>
-			<div class="grid grid-cols-2 gap-2 text-center text-sm">
-				{#each modes as [value, label, icon] (value)}
-					<label
-						class={[
-							'flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 py-3 font-semibold transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
-							modality === value
-								? value === 'telehealth'
-									? 'border-ink bg-ink text-surface shadow-sm'
-									: 'border-brand-strong bg-brand text-surface shadow-sm'
-								: 'border-line bg-surface-subtle text-ink-secondary hover:border-line-strong hover:text-ink'
-						]}
-					>
-						<input
-							class="sr-only"
-							type="radio"
-							name="modality"
-							value={value}
-							form="continue"
-							checked={modality === value}
-							onchange={() => chooseModality(value)}
-						/>
-						<Icon name={icon} class="text-[18px]" />
-						{label}
-					</label>
-				{/each}
-			</div>
-		</fieldset>
-		{#if modalityToast}
-			<p class="mt-2 rounded-full bg-ink px-3 py-1 text-center text-xs font-medium text-surface" role="status">{modalityToast}</p>
-		{/if}
 	</article>
 
-	<div class="grid items-start gap-4 lg:grid-cols-2">
-		<div class="space-y-4">
-			<article class="card">
+	<div class="grid gap-4 lg:grid-cols-2">
+		<article class="card">
 				<div class="flex items-start justify-between gap-3">
 					<div>
 						<h3 class="display text-[15px] font-bold text-ink">Consultation entries</h3>
@@ -389,48 +389,47 @@
 				</form>
 			</article>
 
-			<article class="card">
-				<h4 class="kicker">Recorded entries</h4>
-				<div class="mt-3 space-y-2">
-					{#each data.consult.entries as entry (entry.id)}
-						<div class="flex items-center justify-between gap-2 rounded-xl border p-2.5 {rowClass(entry.kind)}">
-							<div class="flex min-w-0 items-center gap-2">
-								<span class="shrink-0 rounded border px-2 py-0.5 text-[11px] font-semibold {tagClass(entry.kind)}">{entry.kind}</span>
-								<div class="min-w-0">
-									<p class="truncate text-sm font-semibold text-ink">{entry.label}</p>
-									{#if entry.detail}<p class="truncate text-[11px] text-muted">{entry.detail}</p>{/if}
-								</div>
-							</div>
-							<form
-								method="POST"
-								action="?/remove"
-								use:enhance={() => {
-									removingEntryId = entry.id;
-									return async ({ update }) => {
-										removingEntryId = null;
-										await update();
-									};
-								}}
-							>
-								<input type="hidden" name="id" value={entry.id} />
-								<button
-									class="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-danger-soft hover:text-danger-fg disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-									type="submit"
-									disabled={removingEntryId === entry.id}
-									aria-label="Remove entry {entry.label}"
-								>
-									<Icon name="close" class="text-base" />
-								</button>
-							</form>
-						</div>
-					{:else}
-						<p class="text-sm text-muted">Nothing recorded yet. Add a vital, symptom, or observation.</p>
-					{/each}
-				</div>
-			</article>
-		</div>
-
 		<article class="card">
+			<h3 class="kicker">Recorded entries</h3>
+			<div class="mt-3 space-y-2">
+				{#each data.consult.entries as entry (entry.id)}
+					<div class="flex items-center justify-between gap-2 rounded-xl border p-2.5 {rowClass(entry.kind)}">
+						<div class="flex min-w-0 items-center gap-2">
+							<span class="shrink-0 rounded border px-2 py-0.5 text-[11px] font-semibold {tagClass(entry.kind)}">{entry.kind}</span>
+							<div class="min-w-0">
+								<p class="truncate text-sm font-semibold text-ink">{entry.label}</p>
+								{#if entry.detail}<p class="truncate text-[11px] text-muted">{entry.detail}</p>{/if}
+							</div>
+						</div>
+						<form
+							method="POST"
+							action="?/remove"
+							use:enhance={() => {
+								removingEntryId = entry.id;
+								return async ({ update }) => {
+									removingEntryId = null;
+									await update();
+								};
+							}}
+						>
+							<input type="hidden" name="id" value={entry.id} />
+							<button
+								class="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-danger-soft hover:text-danger-fg disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+								type="submit"
+								disabled={removingEntryId === entry.id}
+								aria-label="Remove entry {entry.label}"
+							>
+								<Icon name="close" class="text-base" />
+							</button>
+						</form>
+					</div>
+				{:else}
+					<p class="text-sm text-muted">Nothing recorded yet. Add a vital, symptom, or observation.</p>
+				{/each}
+			</div>
+		</article>
+
+		<article class="card lg:col-span-2">
 			<div class="flex items-center justify-between gap-3">
 				<label class="display flex items-center gap-1.5 text-[15px] font-bold text-ink" for="narrative">
 					<Icon name="edit_note" class="text-brand" />
