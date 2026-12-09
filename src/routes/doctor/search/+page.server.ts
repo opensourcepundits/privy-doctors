@@ -9,9 +9,16 @@ function doctorFrom(locals: App.Locals) {
 	return doctorForUser(locals.user.id);
 }
 
-function forDoctor(patient: PatientRow & { access: string }) {
+function forDoctor(patient: PatientRow & { access: string }, includeIdentity: boolean) {
 	const hasPortal = Boolean(patient.user_id);
-	const shared = { ...patient, record_token: null, user_id: null, invite_token: null, has_portal: hasPortal };
+	const shared = {
+		...patient,
+		record_token: null,
+		user_id: null,
+		invite_token: null,
+		has_portal: hasPortal,
+		...(includeIdentity ? {} : { nic: null, passport: null })
+	};
 	if (patient.access === 'granted') return shared;
 	return {
 		...shared,
@@ -44,7 +51,7 @@ async function roster(locals: App.Locals, q: string, intent: string | null) {
 	if (!doctor) return [];
 	const needle = q.trim().toLowerCase();
 	const rows = await searchPatients(doctor.id, intent === 'consult' && needle.length < 2 ? '' : q.trim());
-	if (intent !== 'consult') return rows.map(forDoctor);
+	if (intent !== 'consult') return rows.map((row) => forDoctor(row, false));
 	const genericPid = /^(p|pi|pid|pid-)$/.test(needle);
 	return rows
 		.filter((row) => {
@@ -59,7 +66,7 @@ async function roster(locals: App.Locals, q: string, intent: string | null) {
 			if (!needle || needle.length < 2 || genericPid) return false;
 			return true;
 		})
-		.map(forDoctor);
+		.map((row) => forDoctor(row, true));
 }
 
 async function openOrAsk(doctorId: number, pid: string) {

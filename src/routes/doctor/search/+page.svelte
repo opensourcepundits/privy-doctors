@@ -211,9 +211,6 @@
 							<p class="font-semibold text-ink">{patient.first_name} {patient.last_name}</p>
 							<p class="text-sm text-muted">{[patient.pid, ageLabel(patient.dob), patient.sex].filter(Boolean).join(' · ')}</p>
 							{#if patient.access === 'granted'}
-								{#if patient.nic || patient.passport}
-									<p class="text-sm text-muted">{patient.nic ? `NIC ${patient.nic}` : ''}{patient.nic && patient.passport ? ' · ' : ''}{patient.passport ? `Passport ${patient.passport}` : ''}</p>
-								{/if}
 								{#if patient.conditions[0]}<p class="text-sm text-ink-secondary">{patient.conditions[0]}</p>{/if}
 							{:else if patient.access === 'pending'}
 								<p class="text-sm text-muted">Waiting for the patient to allow access</p>

@@ -690,3 +690,5 @@ CREATE INDEX IF NOT EXISTS event_shares_lookup_idx
 
 CREATE INDEX IF NOT EXISTS event_shares_creator_idx
   ON event_shares (created_by_user_id, created_at DESC);
+
+ALTER TABLE doctors ADD COLUMN IF NOT EXISTS location_pin_url text;
