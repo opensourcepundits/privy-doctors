@@ -3,9 +3,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import { ageLabel, formatDate, formatTime, initials, liveProcedureYear } from '#lib/format';
-	import { describeMonitoringPlan, formatEntrySummary } from '#lib/monitoring';
-	import Badge from '#lib/components/Badge.svelte';
+	import { ageLabel, formatDate, initials, liveProcedureYear } from '#lib/format';
 	import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import NotificationSettingsCard from '#lib/components/NotificationSettingsCard.svelte';
@@ -24,7 +22,6 @@
 	let review = $state<{ field: string; value: string } | null>(null);
 	let localMessage = $state('');
 	let savingUpdate = $state(false);
-	let generatingCode = $state(false);
 	let shredding = $state(false);
 	let shredDialog = $state<HTMLDialogElement | null>(null);
 	let understood = $state(false);
@@ -36,7 +33,6 @@
 	const clinicalFields = new Set(['conditions', 'allergies', 'surgeries']);
 	const insuranceFields = new Set(['insurance_name', 'insurance_group', 'insurance_member']);
 
-	let checkInOpen = $derived(page.url.searchParams.get('notice') === 'Access code created');
 	let notificationsOpen = $derived(
 		page.url.searchParams.get('notice') === 'Notification preferences saved' ||
 			Boolean(form && 'notifications' in form && form.notifications)
@@ -53,12 +49,6 @@
 		{ href: '/patient/billing', icon: 'receipt_long', label: 'Billing', detail: 'Statements & insurance responsibility' },
 		{ href: '/patient/certificates', icon: 'article', label: 'Certificates', detail: 'Issued medical & rest certificates' },
 		{ href: '/patient/vaccinations', icon: 'vaccines', label: 'Vaccination card', detail: 'Clinic and self-recorded doses' }
-	] as const;
-
-	const privacyLinks = [
-		{ href: '/patient/physicians', icon: 'stethoscope', label: 'My physicians', detail: 'Control clinician chart access' },
-		{ href: '/patient/circle', icon: 'diversity_3', label: 'My circle', detail: 'Trusted caregivers & family access' },
-		{ href: '/demo?from=/patient/profile', icon: 'play_circle', label: 'Feature walkthrough', detail: 'Explore patient & clinic guides' }
 	] as const;
 
 	onMount(() => {
@@ -317,92 +307,6 @@
 </header>
 
 <section class="cards-2 px-4 py-4 text-sm lg:items-start lg:px-0">
-	<CollapsibleCard
-		as="article"
-		class="span-2"
-		title="Clinic check-in & record access"
-		subtitle="QR code and one-time code for clinicians or My circle."
-		bind:open={checkInOpen}
-	>
-		{#snippet badge()}
-			{#if pass?.code && !censored}
-				<Badge tone="brand">Code active</Badge>
-			{/if}
-		{/snippet}
-
-		{#if !pass}
-			<p class="text-muted">
-				Show this code at reception, to a clinician, or to someone adding you to My circle. Scanning it for clinic care adds them to My physicians and opens your full history.
-			</p>
-			<div class="mt-4"><Skeleton count={1} /></div>
-		{:else}
-			<div class="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-				<div class="min-w-0 flex-1">
-					<p class="max-w-xl text-muted">
-						Show this code at reception, to a clinician, or to someone adding you to My circle. Scanning it for clinic care adds them to My physicians and opens your full history. You are notified when that happens.
-					</p>
-
-					{#if !data.preview}
-						<div class="mt-4 rounded-lg border border-line bg-surface-subtle p-3.5">
-							{#if censored && pass.code}
-								<p class="text-xs font-medium text-muted">One-time access code</p>
-								<p class="nums mt-1 font-mono text-2xl font-semibold tracking-widest text-ink">••••••</p>
-							{:else if pass.code}
-								<p class="text-xs font-medium text-muted">One-time access code</p>
-								<p class="nums mt-1 font-mono text-2xl font-semibold tracking-widest text-ink">{pass.code.code}</p>
-								<p class="mt-1 text-xs text-muted">
-									Expires {formatDate(pass.code.expires_at)} · {formatTime(pass.code.expires_at)}. Works once.
-								</p>
-							{:else}
-								<p class="text-sm text-muted">
-									If a camera is not available, generate a one-time code to type instead. It expires in 24 hours.
-								</p>
-							{/if}
-
-							<form
-								class="mt-3"
-								method="POST"
-								action="?/code"
-								use:enhance={() => {
-									generatingCode = true;
-									return async ({ update }) => {
-										generatingCode = false;
-										await update();
-									};
-								}}
-							>
-								<button class="btn-sm" type="submit" disabled={generatingCode}>
-									{generatingCode ? 'Generating…' : pass.code ? 'Generate a new code' : 'Generate code'}
-								</button>
-							</form>
-							{#if pass.code}
-								<p class="mt-2 text-xs text-muted">Generating a new code replaces the one above.</p>
-							{/if}
-						</div>
-					{/if}
-				</div>
-
-				<div class="shrink-0 self-center sm:self-start">
-					{#if censored}
-						<p class="grid h-48 w-48 place-items-center rounded-lg border border-line bg-surface-subtle text-center text-sm text-muted">
-							Hidden on this screen
-						</p>
-					{:else if pass.qr}
-						<img
-							class="h-48 w-48 rounded-lg border border-line bg-surface p-2"
-							src={pass.qr}
-							width="192"
-							height="192"
-							loading="lazy"
-							decoding="async"
-							alt="QR code for {patient.first_name} {patient.last_name}'s medical record"
-						/>
-					{/if}
-				</div>
-			</div>
-		{/if}
-	</CollapsibleCard>
-
 	{#if !data.preview}
 		{#await data.pushSettings}
 			<CollapsibleCard
@@ -440,6 +344,37 @@
 	{/if}
 
 	<CollapsibleCard
+		as="article"
+		title="Identity"
+		subtitle="Name, contact, blood type, and ID details"
+		bodyClass="space-y-3"
+		bind:open={identityOpen}
+	>
+		{@render editor('first_name', 'First name', 'text')}
+		{@render editor('last_name', 'Last name', 'text')}
+		{@render editor('other_names', 'Other names', 'text')}
+		{@render editor('dob', 'Date of birth', 'date')}
+		{@render editor('sex', 'Sex', 'sex')}
+		{@render editor('blood_type', 'Blood type', 'text')}
+		{@render editor('nic', 'NIC', 'text')}
+		{@render editor('passport', 'Passport', 'text')}
+		{@render editor('phone', 'Phone', 'tel')}
+		{@render editor('email', 'Email', 'email')}
+	</CollapsibleCard>
+
+	<CollapsibleCard
+		as="article"
+		title="Clinical profile"
+		subtitle="Conditions, allergies, and procedures"
+		bodyClass="space-y-3"
+		bind:open={clinicalOpen}
+	>
+		{@render editor('conditions', 'Conditions', 'lines')}
+		{@render editor('allergies', 'Allergies', 'lines')}
+		{@render editor('surgeries', 'Procedures', 'lines')}
+	</CollapsibleCard>
+
+	<CollapsibleCard
 		as="nav"
 		headingId="dir-records-heading"
 		title="Records & care"
@@ -468,107 +403,18 @@
 	</CollapsibleCard>
 
 	<CollapsibleCard
-		as="nav"
-		headingId="dir-privacy-heading"
-		title="Privacy & sharing"
-		subtitle="Physicians, My circle, and walkthroughs"
-		flush
+		as="article"
+		title="Insurance"
+		subtitle="Plan, group, and member details"
+		bodyClass="space-y-3"
+		bind:open={insuranceOpen}
 	>
-		<ul class="divide-y divide-line">
-			{#each privacyLinks as item (item.href)}
-				<li>
-					<a
-						class="flex min-h-12 items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-surface-subtle pointer-coarse:min-h-12"
-						href={item.href}
-					>
-						<div class="flex min-w-0 items-center gap-3">
-							<Icon name={item.icon} class="shrink-0 text-[20px] text-brand" />
-							<div class="min-w-0">
-								<p class="font-semibold text-ink">{item.label}</p>
-								<p class="text-xs text-muted">{item.detail}</p>
-							</div>
-						</div>
-						<Icon name="chevron_right" class="shrink-0 text-[20px] text-muted" />
-					</a>
-				</li>
-			{/each}
-		</ul>
+		{@render editor('insurance_name', 'Plan', 'text')}
+		{@render editor('insurance_group', 'Group', 'text')}
+		{@render editor('insurance_member', 'Member', 'text')}
 	</CollapsibleCard>
 
 	{#if !censored}
-		{#await data.graphs}
-			<CollapsibleCard as="article" class="span-2" title="My tracking" subtitle="All of your tracking plans and logged data.">
-				<Skeleton count={2} />
-			</CollapsibleCard>
-		{:then graphs}
-			<CollapsibleCard
-				as="section"
-				class="span-2"
-				headingId="profile-graphs-heading"
-				title="My tracking"
-				subtitle="All of your tracking plans and logged data."
-			>
-				{#snippet badge()}
-					<Badge tone={graphs.length ? 'brand' : 'muted'}>
-						{graphs.length} {graphs.length === 1 ? 'plan' : 'plans'}
-					</Badge>
-				{/snippet}
-
-				<div class="flex flex-wrap items-center justify-end gap-2">
-					<a class="btn-sm" href="/patient/monitoring">
-						<Icon name="stacked_line_chart" class="text-[16px]" />
-						Open my tracking
-					</a>
-				</div>
-				{#if graphs.length}
-					<ul class="mt-3 divide-y divide-line border-t border-line">
-						{#each graphs as item (item.plan.id)}
-							<li class="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
-								<div class="min-w-0 flex-1">
-									<div class="flex flex-wrap items-center gap-2">
-										<a class="font-semibold text-ink hover:text-brand hover:underline" href="/patient/monitoring?plan={item.plan.id}">
-											{item.plan.title}
-										</a>
-										<Badge
-											tone={item.plan.status === 'completed'
-												? 'success'
-												: item.plan.status === 'paused'
-													? 'muted'
-													: 'brand'}
-										>
-											{item.plan.status}
-										</Badge>
-									</div>
-									<p class="mt-0.5 text-xs text-brand">
-										{describeMonitoringPlan(item.plan.formula, item.plan.starts_on, item.plan.ends_on)}
-									</p>
-									<p class="mt-0.5 text-xs text-muted">
-										<strong class="nums text-ink">{item.count}</strong> {item.count === 1 ? 'reading' : 'readings'}
-										{#if item.latest}
-											· Latest <strong class="nums text-ink">{formatEntrySummary(item.plan.formula, item.latest.readings)}</strong>
-											({formatDate(item.latest.recorded_at)})
-										{/if}
-									</p>
-								</div>
-								<a class="btn-sm-line shrink-0" href="/patient/monitoring?plan={item.plan.id}">View graph</a>
-							</li>
-						{/each}
-					</ul>
-				{:else}
-					<p class="mt-3 text-sm text-muted">
-						No graphs yet. <a class="font-semibold text-brand hover:underline" href="/patient/tasks/new">Start a tracking task</a> to begin tracking.
-					</p>
-				{/if}
-			</CollapsibleCard>
-		{:catch}
-			<CollapsibleCard as="article" class="span-2" title="My tracking">
-				<div class="flex flex-wrap items-center justify-between gap-3">
-					<p class="text-sm text-muted">Tracking plans could not be loaded.</p>
-					<button class="btn-sm-line" type="button" onclick={() => void invalidateAll()}>Try again</button>
-				</div>
-			</CollapsibleCard>
-		{/await}
-
 		{#await data.consultations then consultations}
 			{#if consultations.length}
 				<CollapsibleCard
@@ -607,49 +453,6 @@
 		{/await}
 	{/if}
 
-	<CollapsibleCard
-		as="article"
-		title="Identity"
-		subtitle="Name, contact, blood type, and ID details"
-		bodyClass="space-y-3"
-		bind:open={identityOpen}
-	>
-		{@render editor('first_name', 'First name', 'text')}
-		{@render editor('last_name', 'Last name', 'text')}
-		{@render editor('other_names', 'Other names', 'text')}
-		{@render editor('dob', 'Date of birth', 'date')}
-		{@render editor('sex', 'Sex', 'sex')}
-		{@render editor('blood_type', 'Blood type', 'text')}
-		{@render editor('nic', 'NIC', 'text')}
-		{@render editor('passport', 'Passport', 'text')}
-		{@render editor('phone', 'Phone', 'tel')}
-		{@render editor('email', 'Email', 'email')}
-	</CollapsibleCard>
-
-	<CollapsibleCard
-		as="article"
-		title="Clinical profile"
-		subtitle="Conditions, allergies, and procedures"
-		bodyClass="space-y-3"
-		bind:open={clinicalOpen}
-	>
-		{@render editor('conditions', 'Conditions', 'lines')}
-		{@render editor('allergies', 'Allergies', 'lines')}
-		{@render editor('surgeries', 'Procedures', 'lines')}
-	</CollapsibleCard>
-
-	<CollapsibleCard
-		as="article"
-		title="Insurance"
-		subtitle="Plan, group, and member details"
-		bodyClass="space-y-3"
-		bind:open={insuranceOpen}
-	>
-		{@render editor('insurance_name', 'Plan', 'text')}
-		{@render editor('insurance_group', 'Group', 'text')}
-		{@render editor('insurance_member', 'Member', 'text')}
-	</CollapsibleCard>
-
 	{#if !pass}
 		<CollapsibleCard as="article" class="span-2" title="Care team">
 			<Skeleton count={1} />
@@ -682,10 +485,6 @@
 			{/if}
 		</CollapsibleCard>
 	{/if}
-
-	<div class="span-2">
-		<a class="btn-line" href="/patient/help">Support &amp; care team help</a>
-	</div>
 
 	{#if !data.preview}
 		<OfflineStatusCard scheme="patient" />

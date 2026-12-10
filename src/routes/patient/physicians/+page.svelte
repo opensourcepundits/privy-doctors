@@ -14,9 +14,9 @@
 </script>
 
 <header class="px-4 pt-6 lg:px-0">
-	<a class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand hover:underline pointer-coarse:min-h-11" href="/patient/profile">
+	<a class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand hover:underline pointer-coarse:min-h-11" href="/patient/sharing">
 		<Icon name="arrow_back" class="text-[18px]" />
-		Profile
+		Sharing
 	</a>
 	<h1 class="display mt-1 text-2xl font-bold text-ink lg:text-3xl">My physicians</h1>
 	<p class="mt-1 max-w-2xl text-sm text-muted">
@@ -89,6 +89,6 @@
 			{/if}
 		</article>
 	{:else}
-		<p class="text-sm text-muted">No clinician has access yet. Your QR code and access code are on your profile.</p>
+		<p class="text-sm text-muted">No clinician has access yet. Your QR code and access code are on your Sharing tab.</p>
 	{/each}
 </section>
