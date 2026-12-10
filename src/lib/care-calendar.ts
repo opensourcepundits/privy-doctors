@@ -41,11 +41,20 @@ export type CalendarEvent = {
 	slices?: string[];
 };
 
-export function filterCalendarEventsBySlice(events: CalendarEvent[], slice: string): CalendarEvent[] {
-	if (!slice || slice === 'all' || slice === 'timeline') return events;
-	if (slice === 'hospital') return [];
-	const normalized = slice === 'consults' ? 'consultations' : slice === 'labs' ? 'diagnostics' : slice;
-	return events.filter((ev) => ev.slices?.includes(normalized));
+export function filterCalendarEventsBySlice(
+	events: CalendarEvent[],
+	slice: string | readonly string[]
+): CalendarEvent[] {
+	const rawList = Array.isArray(slice) ? slice : [slice];
+	const active = rawList.filter(Boolean);
+	if (!active.length || active.includes('all') || active.includes('timeline')) return events;
+	const normalized = new Set(
+		active
+			.filter((s) => s !== 'hospital')
+			.map((s) => (s === 'consults' ? 'consultations' : s === 'labs' ? 'diagnostics' : s))
+	);
+	if (!normalized.size) return [];
+	return events.filter((ev) => ev.slices?.some((s) => normalized.has(s)));
 }
 
 export const CALENDAR_CATEGORY_META: Record<

@@ -34,7 +34,7 @@
 
 	let monthOverride = $state<{ y: number; m: number } | null>(null);
 	let pickedDay = $state<string | null>(null);
-	let activeCategory = $state<CalendarCategory | 'all'>('all');
+	let activeCategories = $state<CalendarCategory[]>([]);
 
 	const currentMonth = $derived.by(() => {
 		if (monthOverride) return monthOverride;
@@ -60,10 +60,17 @@
 	});
 
 	const filteredEvents = $derived(
-		!showFilters || activeCategory === 'all'
+		!showFilters || !activeCategories.length
 			? events
-			: events.filter((ev) => ev.category === activeCategory)
+			: events.filter((ev) => activeCategories.includes(ev.category))
 	);
+
+	function toggleCategory(id: CalendarCategory) {
+		const next = activeCategories.includes(id)
+			? activeCategories.filter((item) => item !== id)
+			: [...activeCategories, id];
+		activeCategories = next.length >= availableCategories.length ? [] : next;
+	}
 
 	const monthLabel = $derived(
 		new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(
@@ -183,48 +190,58 @@
 			</div>
 		</div>
 
-		<!-- Optional internal category filter pills (only when page has no external filters) -->
+		<!-- Optional internal category filter cards (standardized grid + multiselect) -->
 		{#if showFilters && availableCategories.length > 1}
-			<div class="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Filter calendar">
-				<button
-					class={[
-						'inline-flex min-h-8 items-center rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
-						activeCategory === 'all'
-							? 'border-brand bg-brand text-surface'
-							: 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
-					]}
-					type="button"
-					aria-pressed={activeCategory === 'all'}
-					onclick={() => (activeCategory = 'all')}
-				>
-					All ({events.length})
-				</button>
-				{#each availableCategories as cat (cat.id)}
-					{@const active = activeCategory === cat.id}
+			<div class="mt-3 space-y-2">
+				<div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4" role="group" aria-label="Filter calendar">
 					<button
 						class={[
-							'inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
-							active
-								? 'border-brand bg-brand-soft text-brand'
-								: 'border-line bg-surface text-ink hover:border-line-strong'
+							'flex h-10 w-full items-center justify-between gap-2 rounded-lg border px-2.5 text-left text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:h-11',
+							activeCategories.length === 0
+								? 'border-brand bg-brand text-surface'
+								: 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
 						]}
 						type="button"
-						aria-pressed={active}
-						onclick={() => (activeCategory = active ? 'all' : cat.id)}
+						aria-pressed={activeCategories.length === 0}
+						onclick={() => (activeCategories = [])}
 					>
-						<span class="h-2 w-2 shrink-0 rounded-full" style:background={cat.color} aria-hidden="true"></span>
-						{cat.label}
-						<span class="nums opacity-70">{cat.count}</span>
+						<span class="truncate">All</span>
+						<span class="nums shrink-0 opacity-80">{events.length}</span>
 					</button>
-				{/each}
-				{#if activeCategory !== 'all'}
-					<button
-						class="inline-flex min-h-8 items-center px-2 text-xs font-semibold text-brand hover:underline pointer-coarse:min-h-11"
-						type="button"
-						onclick={() => (activeCategory = 'all')}
-					>
-						Reset
-					</button>
+					{#each availableCategories as cat (cat.id)}
+						{@const active = activeCategories.includes(cat.id)}
+						<button
+							class={[
+								'flex h-10 w-full items-center justify-between gap-1.5 rounded-lg border px-2.5 text-left text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:h-11',
+								active
+									? 'border-brand bg-brand text-surface'
+									: 'border-line bg-surface text-ink hover:border-line-strong'
+							]}
+							type="button"
+							aria-pressed={active}
+							onclick={() => toggleCategory(cat.id)}
+						>
+							<span class="flex min-w-0 items-center gap-1.5">
+								<span class="h-2 w-2 shrink-0 rounded-full" style:background={active ? 'white' : cat.color} aria-hidden="true"></span>
+								<span class="truncate">{cat.label}</span>
+							</span>
+							<span class="nums shrink-0 opacity-80">{cat.count}</span>
+						</button>
+					{/each}
+				</div>
+				{#if activeCategories.length}
+					<div class="flex items-center justify-between gap-2 text-xs text-muted">
+						<span>
+							Filtering <strong class="nums text-ink">{activeCategories.length}</strong> {activeCategories.length === 1 ? 'category' : 'categories'}
+						</span>
+						<button
+							class="font-semibold text-brand hover:underline"
+							type="button"
+							onclick={() => (activeCategories = [])}
+						>
+							Reset filters
+						</button>
+					</div>
 				{/if}
 			</div>
 		{/if}
