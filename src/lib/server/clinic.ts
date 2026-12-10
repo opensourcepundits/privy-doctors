@@ -1337,7 +1337,7 @@ export async function signupPreview(token: string) {
 	`;
 	return {
 		firstName: open.first_name,
-		lastName: chart.last_name,
+		lastName: open.last_name,
 		dob: open.dob,
 		sex: open.sex,
 		phone: open.phone ?? '',

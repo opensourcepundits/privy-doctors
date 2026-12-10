@@ -102,13 +102,14 @@ npm run db:start
 npm run db:setup
 ```
 
-Test accounts use the password `testdoctor`.
+Seeded accounts. The clinic users share the password `clinic-demo`. Dr. Test Account has no prior access to Noor’s chart and uses `testdoctor`.
 
 | Portal | Page | Email |
 | --- | --- | --- |
-| General practitioner | `/doctors/login` | `testdoctor1@clinica.privata` |
-| Cardiologist | `/doctors/login` | `testdoctor2@clinica.privata` |
-| Patient | `/login` | `test.patient@clinica.privata` |
+| General practitioner (Dr. Irfan Ameerudden) | `/doctors/login` | `irfan.ameerudden@clinica.privata` |
+| Cardiologist (Dr. Sarah Jensen) | `/doctors/login` | `sarah.jensen@clinica.privata` |
+| Patient (Noor Yadallee, PID-4089) | `/login` | `noor.yadallee@clinica.privata` |
+| Doctor with no prior access to Noor | `/doctors/login` | `test.doctor@clinica.privata` |
 
 The doctor can also open Noor’s portal from inside the clinic. Sign out from the profile page, or visit `/logout`.
 
