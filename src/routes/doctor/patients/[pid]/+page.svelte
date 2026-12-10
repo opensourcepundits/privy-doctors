@@ -13,7 +13,7 @@
 	import Timeline from '#lib/components/Timeline.svelte';
 	import { buildFullCalendarEvents, doctorCalendarLinks, filterCalendarEventsBySlice } from '#lib/care-calendar';
 	import { ageLabel, asDate, formatDate } from '#lib/format';
-	import { historyEvents, type HistorySlice, type TimelineEvent } from '#lib/history';
+	import { byRecent, historyEvents, type HistorySlice, type TimelineEvent } from '#lib/history';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -23,35 +23,77 @@
 	let pendingCancelForm = $state<HTMLFormElement | null>(null);
 	let confirmedCancelForm: HTMLFormElement | null = null;
 
+	const tabs = [
+		['timeline', 'All', 'view_timeline'],
+		['consults', 'Consults', 'stethoscope'],
+		['prescriptions', 'Prescriptions', 'medication'],
+		['images', 'Images', 'radiology'],
+		['labs', 'Labs', 'biotech'],
+		['tasks', 'Tasks', 'checklist']
+	] as const;
+	type TabId = (typeof tabs)[number][0];
+	type ChartFilterId = Exclude<TabId, 'timeline'>;
+	const filterIds: readonly ChartFilterId[] = tabs
+		.map(([id]) => id)
+		.filter((id): id is ChartFilterId => id !== 'timeline');
+	const validFilterSet = new Set<string>(filterIds);
+
 	const visibleUrl = $derived(page.shallow?.url ?? page.url);
 	const rawTab = $derived(visibleUrl.searchParams.get('tab'));
 	const displayMode = $derived<'timeline' | 'calendar'>(
 		modeOverride ?? (rawTab === 'calendar' || visibleUrl.searchParams.get('mode') === 'calendar' ? 'calendar' : 'timeline')
 	);
-	const tab = $derived.by(() => {
-		if (rawTab === 'checkups') return 'consults';
-		if (rawTab === 'calendar') return 'timeline';
-		return rawTab ?? 'timeline';
+	const selectedTabs = $derived.by<ChartFilterId[]>(() => {
+		if (!rawTab || rawTab === 'timeline' || rawTab === 'calendar') return [];
+		const picked = rawTab
+			.split(',')
+			.map((part) => {
+				const clean = part.trim();
+				return clean === 'checkups' ? 'consults' : clean;
+			})
+			.filter((part): part is ChartFilterId => validFilterSet.has(part));
+		const unique = [...new Set(picked)];
+		return unique.length >= filterIds.length ? [] : unique;
 	});
+
+	const isAll = $derived(selectedTabs.length === 0);
+	const isOnlyTasks = $derived(selectedTabs.length === 1 && selectedTabs[0] === 'tasks');
+	const isOnlyLabs = $derived(selectedTabs.length === 1 && selectedTabs[0] === 'labs');
+	const includesPrescriptions = $derived(selectedTabs.includes('prescriptions'));
 
 	const displayModeOptions = [
 		{ value: 'timeline', label: 'Timeline', icon: 'view_timeline' },
 		{ value: 'calendar', label: 'Calendar', icon: 'calendar_month' }
 	] as const;
 
-	function selectTab(event: MouseEvent & { currentTarget: HTMLAnchorElement }) {
-		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-		event.preventDefault();
-		const next = new URL(event.currentTarget.href);
-		goto(`${next.pathname}${next.search}${next.hash}`, { shallow: true, replace: true });
+	function syncUrl(nextTabs: readonly ChartFilterId[], nextMode: 'timeline' | 'calendar' = displayMode) {
+		const url = new URL(visibleUrl.href);
+		if (nextTabs.length) url.searchParams.set('tab', nextTabs.join(','));
+		else url.searchParams.delete('tab');
+		if (nextMode === 'calendar') url.searchParams.set('mode', 'calendar');
+		else url.searchParams.delete('mode');
+		goto(`${url.pathname}${url.search}${url.hash}`, { shallow: true, replace: true, reset: false });
+	}
+
+	function toggleTab(id: TabId) {
+		if (id === 'timeline') {
+			syncUrl([]);
+			return;
+		}
+		const exists = selectedTabs.includes(id);
+		const next = exists
+			? selectedTabs.filter((item) => item !== id)
+			: [...selectedTabs, id];
+		syncUrl(next.length >= filterIds.length ? [] : next);
+	}
+
+	function labelForTab(id: ChartFilterId) {
+		return tabs.find(([tid]) => tid === id)?.[1] ?? id;
 	}
 
 	function setDisplayMode(next: 'timeline' | 'calendar') {
 		modeOverride = next;
-		const url = new URL(visibleUrl.href);
-		if (next === 'calendar') url.searchParams.set('mode', 'calendar');
-		else url.searchParams.delete('mode');
-		goto(`${url.pathname}${url.search}${url.hash}`, { shallow: true, replace: true });
+		syncUrl(selectedTabs, next);
 	}
 
 	function handleCancelSubmit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
@@ -72,15 +114,6 @@
 		target.requestSubmit();
 	}
 
-	const tabs = [
-		['timeline', 'All', 'view_timeline'],
-		['consults', 'Consults', 'stethoscope'],
-		['prescriptions', 'Prescriptions', 'medication'],
-		['images', 'Images', 'radiology'],
-		['labs', 'Labs', 'biotech'],
-		['tasks', 'Tasks', 'checklist']
-	] as const;
-
 	type Chart = Awaited<PageProps['data']['chart']>;
 
 	function needsBanner(loaded: Chart) {
@@ -93,9 +126,16 @@
 	}
 
 	function chartEventsFor(loaded: Chart) {
-		const slice: HistorySlice | '' =
-			tab === 'timeline' ? 'all' : tab === 'consults' ? 'consultations' : tab === 'images' ? 'images' : tab === 'labs' ? 'diagnostics' : '';
-		if (!slice) return [];
+		const slices: HistorySlice[] = [];
+		if (isAll) {
+			slices.push('all');
+		} else {
+			if (selectedTabs.includes('consults')) slices.push('consultations');
+			if (selectedTabs.includes('images')) slices.push('images');
+			if (selectedTabs.includes('labs')) slices.push('diagnostics');
+			if (selectedTabs.includes('tasks')) slices.push('tasks');
+		}
+
 		const links = {
 			lab: (id: number) => `/doctor/patients/${data.patient.pid}/labs/${id}`,
 			image: (id: number) => `/doctor/patients/${data.patient.pid}/imaging/${id}`,
@@ -110,24 +150,26 @@
 			share: true,
 			pid: data.patient.pid
 		};
-		const events = historyEvents(
-			{
-				encounters: loaded.encounters,
-				reports: loaded.reports,
-				labs: loaded.labs,
-				imaging: loaded.imaging,
-				surgeries: data.patient.surgeries,
-				vaccinations: loaded.vaccinations,
-				tasks: loaded.tasks,
-				monitoringPlans: loaded.monitoringPlans,
-				monitoringEntries: loaded.monitoringEntries,
-				vitals: loaded.vitals,
-				prescriptions: loaded.prescriptions
-			},
-			slice,
-			links
-		);
-		if (slice === 'all' || slice === 'consultations') {
+		const events: TimelineEvent[] = slices.length
+			? historyEvents(
+					{
+						encounters: loaded.encounters,
+						reports: loaded.reports,
+						labs: loaded.labs,
+						imaging: loaded.imaging,
+						surgeries: data.patient.surgeries,
+						vaccinations: loaded.vaccinations,
+						tasks: loaded.tasks,
+						monitoringPlans: loaded.monitoringPlans,
+						monitoringEntries: loaded.monitoringEntries,
+						vitals: loaded.vitals,
+						prescriptions: loaded.prescriptions
+					},
+					slices,
+					links
+				)
+			: [];
+		if (isAll || selectedTabs.includes('consults')) {
 			const covered = new Set(loaded.encounters.map((visit) => visit.consultation_id).filter(Boolean));
 			for (const consult of loaded.consultations) {
 				if (covered.has(consult.id)) continue;
@@ -157,9 +199,11 @@
 					}
 				});
 			}
-			events.sort((a, b) => b.at - a.at);
 		}
-		return events;
+		if (includesPrescriptions) {
+			events.push(...prescriptionEventsFor(loaded));
+		}
+		return events.sort(byRecent);
 	}
 
 	function calendarEventsFor(loaded: Chart) {
@@ -182,7 +226,7 @@
 			today: data.today,
 			links: doctorCalendarLinks(data.patient.pid)
 		});
-		return filterCalendarEventsBySlice(all, tab);
+		return filterCalendarEventsBySlice(all, isAll ? 'timeline' : selectedTabs);
 	}
 
 	function prescriptionEventsFor(loaded: Chart) {
@@ -277,46 +321,57 @@
 	</a>
 </header>
 
-<div class="mt-4 flex flex-wrap items-center justify-between gap-3 px-4 lg:px-0">
-	<nav class="flex flex-wrap items-center gap-2" aria-label="Chart sections">
+<div class="mt-4 max-w-3xl space-y-2.5 px-4 lg:px-0">
+	<div class="flex flex-wrap items-center justify-between gap-2">
+		<p class="text-xs text-muted">
+			{#if selectedTabs.length}
+				Filtering: <strong class="text-ink">{selectedTabs.map(labelForTab).join(' + ')}</strong>
+				<button
+					class="ml-2 font-semibold text-brand hover:underline"
+					type="button"
+					onclick={() => toggleTab('timeline')}
+				>
+					Reset
+				</button>
+			{:else}
+				Select one or more filter cards to combine sections.
+			{/if}
+		</p>
+		<SegmentedControl
+			options={displayModeOptions}
+			value={displayMode}
+			ariaLabel="Chart display mode"
+			onchange={setDisplayMode}
+		/>
+	</div>
+	<div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" role="group" aria-label="Chart sections">
 		{#each tabs as [id, label, icon] (id)}
-			<a
+			{@const active = id === 'timeline' ? isAll : selectedTabs.includes(id)}
+			<button
 				class={[
-					'inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11 sm:text-sm',
-					tab === id
+					'flex h-11 w-full items-center justify-between gap-1.5 rounded-lg border px-2.5 text-left text-xs font-semibold transition-colors motion-reduce:transition-none',
+					active
 						? 'border-brand bg-brand text-surface shadow-xs'
 						: 'border-line bg-surface text-ink-secondary hover:border-brand/60 hover:text-ink'
 				]}
-				href="?tab={id}{displayMode === 'calendar' ? '&mode=calendar' : ''}"
-				aria-current={tab === id ? 'page' : undefined}
-				data-sveltekit-preload-data="off"
-				onclick={selectTab}
+				type="button"
+				aria-pressed={active}
+				onclick={() => toggleTab(id)}
 			>
-				<Icon name={icon} class="text-[16px]" />
-				{label}
-			</a>
+				<span class="flex min-w-0 items-center gap-1.5">
+					<Icon name={icon} class="shrink-0 text-[16px]" />
+					<span class="truncate">{label}</span>
+				</span>
+				{#if active}
+					<Icon name="check" class="shrink-0 text-[15px]" />
+				{/if}
+			</button>
 		{/each}
-		{#if tab !== 'timeline'}
-			<a
-				class="inline-flex min-h-9 items-center px-2 text-xs font-semibold text-brand hover:underline pointer-coarse:min-h-11"
-				href="?tab=timeline{displayMode === 'calendar' ? '&mode=calendar' : ''}"
-				data-sveltekit-preload-data="off"
-				onclick={selectTab}
-			>
-				Reset
-			</a>
-		{/if}
-	</nav>
-	<SegmentedControl
-		options={displayModeOptions}
-		value={displayMode}
-		ariaLabel="Chart display mode"
-		onchange={setDisplayMode}
-	/>
+	</div>
 </div>
 
 <section class="px-3 py-4 sm:px-4 lg:px-0">
-	{#if tab === 'labs'}
+	{#if isOnlyLabs}
 		<form
 			class="card mb-6 max-w-3xl space-y-3"
 			method="POST"
@@ -346,7 +401,7 @@
 				{orderingLab ? 'Saving order…' : 'Save order'}
 			</button>
 		</form>
-	{:else if tab === 'tasks' && displayMode === 'timeline'}
+	{:else if isOnlyTasks && displayMode === 'timeline'}
 		<p class="mb-3 max-w-2xl text-sm text-muted">Tests, vaccinations, and monitoring plans ordered during a consultation (plus visible self-started tracking plans). Open tracking data to compare progress across check-ins.</p>
 	{/if}
 	{#await data.chart}
@@ -356,11 +411,7 @@
 			<div class="max-w-3xl">
 				<CareCalendar events={calendarEventsFor(loaded)} today={data.today} />
 			</div>
-		{:else if tab === 'timeline' || tab === 'consults' || tab === 'images' || tab === 'labs'}
-			<Timeline events={chartEventsFor(loaded)} today={data.today} />
-		{:else if tab === 'prescriptions'}
-			<Timeline events={prescriptionEventsFor(loaded)} today={data.today} />
-		{:else if tab === 'tasks'}
+		{:else if isOnlyTasks}
 			{#if loaded.monitoringPlans.length}
 				<div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand-tint bg-brand-wash px-4 py-3">
 					<div>
@@ -391,6 +442,8 @@
 					monitorBaseHref="/doctor/patients/{data.patient.pid}/monitoring"
 				/>
 			</div>
+		{:else}
+			<Timeline events={chartEventsFor(loaded)} today={data.today} emptyHref={!isAll ? '?tab=timeline' : ''} />
 		{/if}
 	{:catch}
 		<div class="card flex flex-wrap items-center justify-between gap-3 text-sm text-muted" role="alert">
@@ -398,7 +451,7 @@
 			<button class="btn-sm-line" type="button" onclick={() => void invalidateAll()}>Try again</button>
 		</div>
 	{/await}
-	{#if tab === 'prescriptions'}
+	{#if includesPrescriptions}
 		<a class="btn mt-2 max-w-3xl" href="/doctor/patients/{data.patient.pid}/consult/orders">Create prescription order</a>
 	{/if}
 </section>

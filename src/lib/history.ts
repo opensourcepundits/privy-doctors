@@ -269,7 +269,7 @@ function stamped(value: Date | string) {
 
 export function historyEvents(
 	source: HistorySource,
-	slice: HistorySlice,
+	slice: HistorySlice | readonly HistorySlice[],
 	links: {
 		lab: (id: number) => string;
 		image: (id: number) => string;
@@ -289,7 +289,11 @@ export function historyEvents(
 		pid?: string;
 	}
 ) {
-	const include = new Set(parts[slice]);
+	const sliceList: readonly HistorySlice[] = Array.isArray(slice) ? slice : [slice];
+	const include = new Set<HistoryPart>();
+	for (const key of sliceList.length ? sliceList : (['all'] as const)) {
+		for (const part of parts[key] ?? []) include.add(part);
+	}
 	const items: TimelineEvent[] = [];
 	if (include.has('consultations')) {
 		for (const visit of source.encounters ?? []) {

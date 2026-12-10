@@ -17,9 +17,10 @@
 
 	let { data }: PageProps = $props();
 	let modeOverride = $state<'timeline' | 'calendar' | null>(null);
-	const rawView = $derived(page.url.searchParams.get('view') ?? 'all');
+	const visibleUrl = $derived(page.shallow?.url ?? page.url);
+	const rawView = $derived(visibleUrl.searchParams.get('view') ?? 'all');
 	const displayMode = $derived(
-		modeOverride ?? (rawView === 'calendar' || page.url.searchParams.get('mode') === 'calendar' ? 'calendar' : 'timeline')
+		modeOverride ?? (rawView === 'calendar' || visibleUrl.searchParams.get('mode') === 'calendar' ? 'calendar' : 'timeline')
 	);
 	const views = [
 		['all', 'All history', 'view_timeline'],
@@ -31,24 +32,60 @@
 		['procedures', 'Procedures', 'healing'],
 		['vaccinations', 'Vaccinations', 'vaccines']
 	] as const;
-	const validViewIds = new Set<string>(views.map(([id]) => id));
-	const view = $derived(rawView === 'calendar' || !validViewIds.has(rawView) ? 'all' : rawView);
+	type ViewId = (typeof views)[number][0];
+	type CategoryId = Exclude<ViewId, 'all'>;
+	const categoryIds: readonly CategoryId[] = views
+		.map(([id]) => id)
+		.filter((id): id is CategoryId => id !== 'all');
+	const validCategorySet = new Set<string>(categoryIds);
+
+	const selectedViews = $derived.by<CategoryId[]>(() => {
+		if (!rawView || rawView === 'all' || rawView === 'calendar') return [];
+		const picked = rawView
+			.split(',')
+			.map((part) => part.trim())
+			.filter((part): part is CategoryId => validCategorySet.has(part));
+		const unique = [...new Set(picked)];
+		return unique.length >= categoryIds.length ? [] : unique;
+	});
+
+	const activeSlices = $derived<readonly HistorySlice[]>(
+		selectedViews.length ? selectedViews : ['all']
+	);
 
 	const modeOptions = [
 		{ value: 'timeline', label: 'Timeline', icon: 'view_timeline' },
 		{ value: 'calendar', label: 'Calendar', icon: 'calendar_month' }
 	] as const;
 
-	function setDisplayMode(next: 'timeline' | 'calendar') {
-		modeOverride = next;
-		const url = new URL(page.url.href);
-		if (next === 'calendar') url.searchParams.set('mode', 'calendar');
+	function syncUrl(nextViews: readonly CategoryId[], nextMode: 'timeline' | 'calendar' = displayMode) {
+		const url = new URL(visibleUrl.href);
+		if (nextViews.length) url.searchParams.set('view', nextViews.join(','));
+		else url.searchParams.delete('view');
+		if (nextMode === 'calendar') url.searchParams.set('mode', 'calendar');
 		else url.searchParams.delete('mode');
-		goto(`${url.pathname}${url.search}${url.hash}`, { replaceState: true, shallow: true, state: page.state });
+		goto(`${url.pathname}${url.search}${url.hash}`, { replace: true, shallow: true, reset: false });
 	}
 
-	function filterHref(id: string) {
-		return displayMode === 'calendar' ? `?view=${id}&mode=calendar` : `?view=${id}`;
+	function setDisplayMode(next: 'timeline' | 'calendar') {
+		modeOverride = next;
+		syncUrl(selectedViews, next);
+	}
+
+	function toggleView(id: ViewId) {
+		if (id === 'all') {
+			syncUrl([]);
+			return;
+		}
+		const exists = selectedViews.includes(id);
+		const next = exists
+			? selectedViews.filter((item) => item !== id)
+			: [...selectedViews, id];
+		syncUrl(next.length >= categoryIds.length ? [] : next);
+	}
+
+	function labelForView(id: CategoryId) {
+		return views.find(([vid]) => vid === id)?.[1] ?? id;
 	}
 </script>
 
@@ -75,28 +112,48 @@
 	</p>
 </header>
 
-<nav class="mt-4 flex flex-wrap items-center gap-2 px-4 lg:px-0" aria-label="History categories">
-	{#each views as [id, label, icon] (id)}
-		<a
-			class={[
-				'inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11 sm:text-sm',
-				view === id
-					? 'border-brand bg-brand text-surface shadow-xs'
-					: 'border-line bg-surface text-ink-secondary hover:border-brand/60 hover:text-ink'
-			]}
-			aria-current={view === id ? 'page' : undefined}
-			href={filterHref(id)}
-		>
-			<Icon name={icon} class="text-[16px]" />
-			{label}
-		</a>
-	{/each}
-	{#if view !== 'all'}
-		<a class="inline-flex min-h-9 items-center px-2 text-xs font-semibold text-brand hover:underline pointer-coarse:min-h-11" href={filterHref('all')}>
-			Reset
-		</a>
-	{/if}
-</nav>
+<div class="mt-4 max-w-3xl space-y-2 px-4 lg:px-0">
+	<div class="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="History categories">
+		{#each views as [id, label, icon] (id)}
+			{@const active = id === 'all' ? selectedViews.length === 0 : selectedViews.includes(id)}
+			<button
+				class={[
+					'flex h-11 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left text-xs font-semibold transition-colors motion-reduce:transition-none sm:text-[13px]',
+					active
+						? 'border-brand bg-brand text-surface shadow-xs'
+						: 'border-line bg-surface text-ink-secondary hover:border-brand/60 hover:text-ink'
+				]}
+				type="button"
+				aria-pressed={active}
+				onclick={() => toggleView(id)}
+			>
+				<span class="flex min-w-0 items-center gap-2">
+					<Icon name={icon} class="shrink-0 text-[16px]" />
+					<span class="truncate">{label}</span>
+				</span>
+				{#if active}
+					<Icon name="check" class="shrink-0 text-[15px]" />
+				{/if}
+			</button>
+		{/each}
+	</div>
+	<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+		{#if selectedViews.length}
+			<p role="status" aria-live="polite">
+				Filtering: <strong class="text-ink">{selectedViews.map(labelForView).join(' + ')}</strong>
+			</p>
+			<button
+				class="font-semibold text-brand hover:underline"
+				type="button"
+				onclick={() => toggleView('all')}
+			>
+				Reset filters
+			</button>
+		{:else}
+			<p>Select one or more filter cards to combine categories.</p>
+		{/if}
+	</div>
+</div>
 
 <section class="px-3 py-6 sm:px-4 lg:px-0">
 	{#await data.record}
@@ -122,7 +179,7 @@
 						links: patientCalendarLinks()
 					})
 				: []}
-			{@const filteredCalendarEvents = filterCalendarEventsBySlice(allCalendarEvents, view)}
+			{@const filteredCalendarEvents = filterCalendarEventsBySlice(allCalendarEvents, activeSlices)}
 			<div class="max-w-3xl">
 				<CareCalendar events={filteredCalendarEvents} today={data.today} />
 			</div>
@@ -143,7 +200,7 @@
 							vitals: record.vitals,
 							prescriptions: record.prescriptions
 						},
-						view as HistorySlice,
+						activeSlices,
 						{
 							lab: (id) => `/patient/labs/${id}`,
 							image: (id) => `/patient/imaging/${id}`,
@@ -166,8 +223,8 @@
 			<Timeline
 				{events}
 				today={data.today}
-				back={page.url.pathname + page.url.search}
-				emptyHref={view !== 'all' ? '?view=all' : ''}
+				back={visibleUrl.pathname + visibleUrl.search}
+				emptyHref={selectedViews.length ? '?view=all' : ''}
 				removeAction={!data.readOnly ? '?/remove' : ''}
 			/>
 		{/if}

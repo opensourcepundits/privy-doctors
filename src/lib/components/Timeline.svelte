@@ -110,11 +110,11 @@
 					</button>
 				{/if}
 			</div>
-			<div class="flex flex-wrap gap-2" role="group" aria-label="Filter timeline by date range">
+			<div class="grid grid-cols-4 gap-1.5 sm:shrink-0" role="group" aria-label="Filter timeline by date range">
 				{#each rangeOptions as opt (opt.id)}
 					<button
 						class={[
-							'inline-flex min-h-9 items-center rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+							'flex h-10 w-full items-center justify-center rounded-lg border px-2 text-center text-xs font-semibold whitespace-nowrap transition-colors motion-reduce:transition-none pointer-coarse:h-11 sm:min-w-[4.75rem]',
 							rangeFilter === opt.id
 								? 'border-ink bg-ink text-surface'
 								: 'border-line bg-surface-subtle text-ink-secondary hover:border-line-strong hover:text-ink'
