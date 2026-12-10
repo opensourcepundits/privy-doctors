@@ -4,6 +4,7 @@ import type { PageServerLoad } from './$types';
 const ALLOWED_RETURN_PATHS: Record<string, string> = {
 	'/doctor/profile': 'Back to doctor profile',
 	'/patient/profile': 'Back to patient profile',
+	'/patient/sharing': 'Back to sharing',
 	'/login': 'Back to sign in',
 	'/doctors/login': 'Back to doctor sign in',
 	'/register': 'Back to registration'
@@ -31,7 +32,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	let initialPortal: DemoPortal = 'doctor';
 	if (requestedPortal === 'doctor' || requestedPortal === 'patient') {
 		initialPortal = requestedPortal;
-	} else if (requested === '/patient/profile' || requested === '/login' || requested === '/register') {
+	} else if (requested === '/patient/profile' || requested === '/patient/sharing' || requested === '/login' || requested === '/register') {
 		initialPortal = 'patient';
 	} else if (requested === '/doctor/profile' || requested === '/doctors/login') {
 		initialPortal = 'doctor';

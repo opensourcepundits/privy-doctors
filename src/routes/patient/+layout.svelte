@@ -32,6 +32,7 @@
 					{ href: '/patient/book', label: 'Book', icon: 'calendar_month' },
 					{ href: '/patient/tasks', label: 'To do', icon: 'checklist' },
 					{ href: '/patient/history', label: 'History', icon: 'clinical_notes' },
+					{ href: '/patient/sharing', label: 'Sharing', icon: 'share' },
 					{ href: '/patient/profile', label: 'Profile', icon: 'person' }
 				]
 	);

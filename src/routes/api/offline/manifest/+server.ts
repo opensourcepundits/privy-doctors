@@ -28,6 +28,7 @@ const PATIENT_CORE_ROUTES = [
 	'/patient',
 	'/patient/tasks',
 	'/patient/history',
+	'/patient/sharing',
 	'/patient/profile',
 	'/patient/prescriptions',
 	'/patient/medications',

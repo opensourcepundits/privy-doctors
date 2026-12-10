@@ -265,9 +265,9 @@
 </div>
 
 <header class="px-4 pt-4 lg:px-0 lg:pt-6">
-	<a class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand hover:underline pointer-coarse:min-h-11" href="/patient/profile">
+	<a class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand hover:underline pointer-coarse:min-h-11" href="/patient/sharing">
 		<Icon name="arrow_back" class="text-[18px]" />
-		Profile
+		Sharing
 	</a>
 	<h1 class="display mt-1 text-2xl font-bold text-ink lg:text-3xl">My circle</h1>
 	<p class="mt-1 max-w-2xl text-sm text-muted">
@@ -336,7 +336,7 @@
 				<div>
 					<h3 class="display text-base font-semibold text-ink">Add a trusted person</h3>
 					<p class="mt-0.5 text-xs leading-relaxed text-muted">
-						Scan the QR code on their profile, or enter a one-time code they created with <strong class="font-semibold text-ink">Generate code</strong>.
+						Scan the QR code on their Sharing tab, or enter a one-time code they created with <strong class="font-semibold text-ink">Generate code</strong>.
 					</p>
 				</div>
 
@@ -351,7 +351,7 @@
 						<video bind:this={video} class="aspect-[3/4] w-full rounded-xl bg-ink object-cover sm:aspect-video" autoplay muted playsinline></video>
 						{#if scanning}
 							<div class="scan-shade" aria-hidden="true"></div>
-							<p class="scan-status">Hold their profile QR code in the frame</p>
+							<p class="scan-status">Hold their QR code in the frame</p>
 						{/if}
 					</div>
 
@@ -362,7 +362,7 @@
 					{:else}
 						<button class="btn" type="button" onclick={openCamera}>
 							<Icon name="qr_code_scanner" class="text-lg" />
-							Scan profile QR code
+							Scan QR code
 						</button>
 					{/if}
 				</div>
@@ -417,7 +417,7 @@
 						/>
 					</label>
 					<p class="text-xs text-muted">
-						They can find this under <strong class="font-medium text-ink">Clinic check-in &amp; record access</strong> on their profile by tapping <strong class="font-medium text-ink">Generate code</strong>.
+						They can find this under <strong class="font-medium text-ink">Clinic check-in &amp; record access</strong> on their Sharing tab by tapping <strong class="font-medium text-ink">Generate code</strong>.
 					</p>
 					<button class="btn-line" type="submit" disabled={lookingUpCode}>
 						{lookingUpCode ? 'Checking code…' : 'Use access code'}
