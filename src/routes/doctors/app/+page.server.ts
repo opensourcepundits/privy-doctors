@@ -1,8 +1,15 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { CLINIC_DAY } from '#lib/format';
-import { doctorForUser, rescheduleSlots, respondToAppointment, todayAppointments, upcomingForDoctor } from '#lib/server/clinic';
+import { doctorForUser } from '#lib/server/clinic';
 import { requireSoloDoctor } from '#lib/server/guard';
-import { scheduleSoloAppointment, soloPatientsForDoctor } from '#lib/server/solo';
+import {
+	respondToSoloAppointment,
+	scheduleSoloAppointment,
+	soloPatientsForDoctor,
+	soloRescheduleSlots,
+	soloTodayAppointments,
+	soloUpcomingAppointments
+} from '#lib/server/solo';
 
 export function load({ locals }: { locals: App.Locals }) {
 	return {
@@ -18,9 +25,9 @@ async function clinicSchedule(locals: App.Locals) {
 	const doctor = await doctorForUser(locals.user.id);
 	if (!doctor) return { appointments: [], upcoming: [], slots: [], patients: [] };
 	const [appointments, upcoming, slots, patients] = await Promise.all([
-		todayAppointments(doctor.id),
-		upcomingForDoctor(doctor.id),
-		rescheduleSlots(doctor.id),
+		soloTodayAppointments(doctor.id),
+		soloUpcomingAppointments(doctor.id),
+		soloRescheduleSlots(doctor.id),
 		soloPatientsForDoctor(doctor.id)
 	]);
 	return {
@@ -38,7 +45,7 @@ async function clinicSchedule(locals: App.Locals) {
 async function reply(request: Request, locals: App.Locals, action: 'accept' | 'decline' | 'reschedule') {
 	const doctor = await requireSoloDoctor(locals);
 	const data = await request.formData();
-	const result = await respondToAppointment(doctor.id, Number(data.get('id')), action, {
+	const result = await respondToSoloAppointment(doctor.id, Number(data.get('id')), action, {
 		note: String(data.get('note') ?? ''),
 		startsAt: String(data.get('starts_at') ?? '')
 	});

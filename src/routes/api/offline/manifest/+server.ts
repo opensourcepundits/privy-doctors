@@ -21,7 +21,12 @@ import {
 	vaccinationsForPatient
 } from '#lib/server/clinic';
 import { SOLO_DOCTOR_COOKIE } from '#lib/server/solo-mode';
-import { soloChartForPatient, soloPatientsForDoctor } from '#lib/server/solo';
+import {
+	soloChartForPatient,
+	soloPatientsForDoctor,
+	soloTodayAppointments,
+	soloUpcomingAppointments
+} from '#lib/server/solo';
 import type { OfflineManifest } from '#lib/offline';
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
@@ -190,8 +195,8 @@ export const GET: RequestHandler = async ({ locals, cookies }) => {
 
 	if (cookies.get(SOLO_DOCTOR_COOKIE) === '1') {
 		const [today, upcoming, soloPatients] = await Promise.all([
-			todayAppointments(doctor.id),
-			upcomingForDoctor(doctor.id),
+			soloTodayAppointments(doctor.id),
+			soloUpcomingAppointments(doctor.id),
 			soloPatientsForDoctor(doctor.id)
 		]);
 		const routes = new Set<string>(SOLO_DOCTOR_CORE_ROUTES);

@@ -692,3 +692,346 @@ CREATE INDEX IF NOT EXISTS event_shares_creator_idx
   ON event_shares (created_by_user_id, created_at DESC);
 
 ALTER TABLE doctors ADD COLUMN IF NOT EXISTS location_pin_url text;
+
+-- ============================================================================
+-- Standalone doctor-only PMS tables (DR_ONLY_*)
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS dr_only_patients (
+  id serial PRIMARY KEY,
+  doctor_id int NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  pid text NOT NULL UNIQUE,
+  first_name text NOT NULL,
+  last_name text NOT NULL,
+  other_names text,
+  dob text,
+  sex text NOT NULL,
+  blood_type text,
+  allergies jsonb NOT NULL DEFAULT '[]'::jsonb,
+  conditions jsonb NOT NULL DEFAULT '[]'::jsonb,
+  surgeries jsonb NOT NULL DEFAULT '[]'::jsonb,
+  phone text,
+  nic text,
+  passport text,
+  notes text,
+  created_at timestamp NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS dr_only_patients_doctor_idx
+  ON dr_only_patients (doctor_id);
+
+CREATE TABLE IF NOT EXISTS dr_only_appointments (
+  id serial PRIMARY KEY,
+  doctor_id int NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  patient_id int NOT NULL REFERENCES dr_only_patients(id) ON DELETE CASCADE,
+  starts_at timestamp NOT NULL,
+  duration_min int NOT NULL DEFAULT 30,
+  title text NOT NULL,
+  reason text NOT NULL,
+  status text NOT NULL DEFAULT 'confirmed',
+  location text,
+  last_visit_label text,
+  response_note text,
+  responded_at timestamp,
+  created_at timestamp NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS dr_only_appointments_doctor_starts_idx
+  ON dr_only_appointments (doctor_id, starts_at);
+
+CREATE TABLE IF NOT EXISTS dr_only_consultations (
+  id serial PRIMARY KEY,
+  doctor_id int NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  patient_id int NOT NULL REFERENCES dr_only_patients(id) ON DELETE CASCADE,
+  code text NOT NULL,
+  uid text UNIQUE,
+  edit_copy boolean NOT NULL DEFAULT false,
+  status text NOT NULL,
+  modality text NOT NULL DEFAULT 'in_person',
+  narrative text,
+  completes_on date,
+  started_at timestamptz NOT NULL DEFAULT now(),
+  ended_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS dr_only_consultations_doctor_patient_idx
+  ON dr_only_consultations (doctor_id, patient_id, started_at DESC);
+
+CREATE TABLE IF NOT EXISTS dr_only_consultation_entries (
+  id serial PRIMARY KEY,
+  consultation_id int NOT NULL REFERENCES dr_only_consultations(id) ON DELETE CASCADE,
+  kind text NOT NULL,
+  label text NOT NULL,
+  detail text
+);
+
+CREATE INDEX IF NOT EXISTS dr_only_consultation_entries_consult_idx
+  ON dr_only_consultation_entries (consultation_id);
+
+CREATE TABLE IF NOT EXISTS dr_only_consultation_orders (
+  id serial PRIMARY KEY,
+  consultation_id int NOT NULL REFERENCES dr_only_consultations(id) ON DELETE CASCADE,
+  uid text UNIQUE,
+  kind text NOT NULL,
+  title text NOT NULL,
+  detail text,
+  note text,
+  tags text,
+  completes_on date
+);
+
+CREATE INDEX IF NOT EXISTS dr_only_consultation_orders_consult_idx
+  ON dr_only_consultation_orders (consultation_id);
+
+CREATE TABLE IF NOT EXISTS dr_only_encounters (
+  id serial PRIMARY KEY,
+  doctor_id int NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  patient_id int NOT NULL REFERENCES dr_only_patients(id) ON DELETE CASCADE,
+  consultation_id int REFERENCES dr_only_consultations(id) ON DELETE SET NULL,
+  doctor_name text NOT NULL,
+  doctor_role text NOT NULL,
+  practice text,
+  occurred_on date NOT NULL,
+  kind text NOT NULL,
+  focus text NOT NULL,
+  findings text,
+  plan text,
+  location text,
+  status text NOT NULL DEFAULT 'finalized'
+);
+
+CREATE INDEX IF NOT EXISTS dr_only_encounters_doctor_patient_idx
+  ON dr_only_encounters (doctor_id, patient_id, occurred_on DESC);
+
+CREATE TABLE IF NOT EXISTS dr_only_prescriptions (
+  id serial PRIMARY KEY,
+  doctor_id int NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  patient_id int NOT NULL REFERENCES dr_only_patients(id) ON DELETE CASCADE,
+  consultation_id int REFERENCES dr_only_consultations(id) ON DELETE CASCADE,
+  code text NOT NULL,
+  prescriber text NOT NULL,
+  specialty text,
+  facility text,
+  ordered_at timestamp NOT NULL,
+  status text NOT NULL DEFAULT 'active',
+  course_label text,
+  completes_on date
+);
+
+CREATE INDEX IF NOT EXISTS dr_only_prescriptions_doctor_patient_idx
+  ON dr_only_prescriptions (doctor_id, patient_id, ordered_at DESC);
+
+CREATE TABLE IF NOT EXISTS dr_only_prescription_items (
+  id serial PRIMARY KEY,
+  prescription_id int NOT NULL REFERENCES dr_only_prescriptions(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  strength text,
+  form text,
+  route text,
+  frequency text,
+  sig text,
+  quantity int,
+  supply_label text,
+  refills text,
+  schedule_detail text,
+  sort_order int NOT NULL DEFAULT 0,
+  completes_on date
+);
+
+CREATE INDEX IF NOT EXISTS dr_only_prescription_items_rx_idx
+  ON dr_only_prescription_items (prescription_id);
+
+CREATE TABLE IF NOT EXISTS dr_only_prescription_photos (
+  id serial PRIMARY KEY,
+  doctor_id int NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  patient_id int NOT NULL REFERENCES dr_only_patients(id) ON DELETE CASCADE,
+  consultation_id int NOT NULL REFERENCES dr_only_consultations(id) ON DELETE CASCADE,
+  file_name text NOT NULL,
+  stored_name text NOT NULL,
+  content_type text NOT NULL,
+  created_at timestamp NOT NULL DEFAULT now(),
+  bytes bytea
+);
+
+CREATE INDEX IF NOT EXISTS dr_only_prescription_photos_consult_idx
+  ON dr_only_prescription_photos (consultation_id);
+
+CREATE TABLE IF NOT EXISTS dr_only_labs (
+  id serial PRIMARY KEY,
+  doctor_id int NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  patient_id int NOT NULL REFERENCES dr_only_patients(id) ON DELETE CASCADE,
+  uid text UNIQUE,
+  consultation_uid text,
+  order_uid text,
+  name text NOT NULL,
+  category text NOT NULL DEFAULT 'Laboratory',
+  collected_on date,
+  due_label text,
+  facility text,
+  status text NOT NULL DEFAULT 'ordered',
+  ordering_md text,
+  specimen text,
+  panel_id text,
+  note text,
+  acknowledged boolean NOT NULL DEFAULT false,
+  report_path text
+);
+
+CREATE INDEX IF NOT EXISTS dr_only_labs_doctor_patient_idx
+  ON dr_only_labs (doctor_id, patient_id);
+
+CREATE TABLE IF NOT EXISTS dr_only_lab_results (
+  id serial PRIMARY KEY,
+  lab_id int NOT NULL REFERENCES dr_only_labs(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  detail text,
+  value_num text,
+  value_text text,
+  unit text,
+  ref_low numeric,
+  ref_high numeric,
+  flag text,
+  sort_order int NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS dr_only_imaging_studies (
+  id serial PRIMARY KEY,
+  doctor_id int NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  patient_id int NOT NULL REFERENCES dr_only_patients(id) ON DELETE CASCADE,
+  modality text NOT NULL,
+  title text NOT NULL,
+  performed_on date,
+  facility text,
+  equipment text,
+  radiologist text,
+  protocol text,
+  summary text,
+  impression text,
+  meta text,
+  calcium_score int,
+  vessels jsonb NOT NULL DEFAULT '[]'::jsonb,
+  status text NOT NULL DEFAULT 'final',
+  image_path text,
+  report_path text
+);
+
+CREATE INDEX IF NOT EXISTS dr_only_imaging_studies_doctor_patient_idx
+  ON dr_only_imaging_studies (doctor_id, patient_id);
+
+CREATE TABLE IF NOT EXISTS dr_only_tasks (
+  id serial PRIMARY KEY,
+  doctor_id int NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  patient_id int NOT NULL REFERENCES dr_only_patients(id) ON DELETE CASCADE,
+  consultation_id int NOT NULL REFERENCES dr_only_consultations(id) ON DELETE CASCADE,
+  order_id int REFERENCES dr_only_consultation_orders(id) ON DELETE SET NULL,
+  uid text UNIQUE,
+  order_uid text,
+  title text NOT NULL,
+  detail text,
+  note text,
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'received')),
+  file_name text,
+  stored_name text,
+  file_bytes bytea,
+  uploaded_at timestamp
+);
+
+CREATE INDEX IF NOT EXISTS dr_only_tasks_doctor_patient_idx
+  ON dr_only_tasks (doctor_id, patient_id);
+
+CREATE TABLE IF NOT EXISTS dr_only_vaccinations (
+  id serial PRIMARY KEY,
+  doctor_id int NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  patient_id int NOT NULL REFERENCES dr_only_patients(id) ON DELETE CASCADE,
+  consultation_id int REFERENCES dr_only_consultations(id) ON DELETE CASCADE,
+  order_id int REFERENCES dr_only_consultation_orders(id) ON DELETE SET NULL,
+  name text NOT NULL,
+  given_on date,
+  source text NOT NULL CHECK (source IN ('given', 'ordered')),
+  status text NOT NULL CHECK (status IN ('done', 'ordered')),
+  note text,
+  lot text,
+  site text,
+  proof_name text,
+  proof_type text,
+  proof_bytes bytea,
+  created_at timestamp NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS dr_only_vaccinations_doctor_patient_idx
+  ON dr_only_vaccinations (doctor_id, patient_id);
+
+CREATE TABLE IF NOT EXISTS dr_only_monitoring_plans (
+  id serial PRIMARY KEY,
+  doctor_id int NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  patient_id int NOT NULL REFERENCES dr_only_patients(id) ON DELETE CASCADE,
+  consultation_id int REFERENCES dr_only_consultations(id) ON DELETE CASCADE,
+  order_id int REFERENCES dr_only_consultation_orders(id) ON DELETE CASCADE,
+  status text NOT NULL DEFAULT 'active',
+  title text NOT NULL,
+  instructions text,
+  formula jsonb NOT NULL,
+  starts_on date NOT NULL,
+  ends_on date,
+  created_at timestamp NOT NULL DEFAULT now(),
+  completed_at timestamp
+);
+
+CREATE INDEX IF NOT EXISTS dr_only_monitoring_plans_doctor_patient_idx
+  ON dr_only_monitoring_plans (doctor_id, patient_id);
+
+CREATE TABLE IF NOT EXISTS dr_only_monitoring_entries (
+  id serial PRIMARY KEY,
+  plan_id int NOT NULL REFERENCES dr_only_monitoring_plans(id) ON DELETE CASCADE,
+  patient_id int NOT NULL REFERENCES dr_only_patients(id) ON DELETE CASCADE,
+  recorded_at timestamp NOT NULL,
+  recorded_date date NOT NULL,
+  slot_id text,
+  slot_label text,
+  readings jsonb NOT NULL,
+  note text,
+  created_at timestamp NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS dr_only_monitoring_entries_plan_idx
+  ON dr_only_monitoring_entries (plan_id, recorded_at ASC);
+
+CREATE TABLE IF NOT EXISTS dr_only_medical_certificates (
+  id serial PRIMARY KEY,
+  doctor_id int NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  patient_id int NOT NULL REFERENCES dr_only_patients(id) ON DELETE CASCADE,
+  consultation_id int NOT NULL UNIQUE REFERENCES dr_only_consultations(id) ON DELETE CASCADE,
+  code text UNIQUE,
+  reason text NOT NULL,
+  rest_from date NOT NULL,
+  rest_until date NOT NULL,
+  issued_on date NOT NULL,
+  status text NOT NULL,
+  created_at timestamp NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS dr_only_invoices (
+  id serial PRIMARY KEY,
+  doctor_id int NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  patient_id int NOT NULL REFERENCES dr_only_patients(id) ON DELETE CASCADE,
+  consultation_id int REFERENCES dr_only_consultations(id) ON DELETE CASCADE,
+  code text NOT NULL,
+  title text NOT NULL,
+  issued_on date NOT NULL,
+  due_on date,
+  status text NOT NULL DEFAULT 'pending',
+  note text,
+  patient_due numeric NOT NULL,
+  paid_via text,
+  paid_on date
+);
+
+CREATE INDEX IF NOT EXISTS dr_only_invoices_doctor_patient_idx
+  ON dr_only_invoices (doctor_id, patient_id);
+
+CREATE TABLE IF NOT EXISTS dr_only_invoice_lines (
+  id serial PRIMARY KEY,
+  invoice_id int NOT NULL REFERENCES dr_only_invoices(id) ON DELETE CASCADE,
+  description text NOT NULL,
+  amount numeric NOT NULL
+);

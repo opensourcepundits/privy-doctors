@@ -20,11 +20,13 @@
 	let {
 		shots,
 		viewer = 'patient',
-		removable = false
+		removable = false,
+		fileBase = '/files'
 	}: {
 		shots: Shot[];
 		viewer?: 'patient' | 'doctor';
 		removable?: boolean;
+		fileBase?: string;
 	} = $props();
 
 	let confirmOpen = $state(false);
@@ -78,8 +80,8 @@
 				{/if}
 				{#if shot.note}<p class="mt-1 text-sm text-ink-secondary">{shot.note}</p>{/if}
 				{#if shot.proof_name}
-					<a class="mt-3 block overflow-hidden rounded-lg border border-line" href="/files/vaccinations/{shot.id}" target="_blank" rel="noreferrer">
-						<img class="max-h-64 w-full bg-surface object-contain" src="/files/vaccinations/{shot.id}" alt="Proof for {shot.name}" loading="lazy" decoding="async" />
+					<a class="mt-3 block overflow-hidden rounded-lg border border-line" href="{fileBase}/vaccinations/{shot.id}" target="_blank" rel="noreferrer">
+						<img class="max-h-64 w-full bg-surface object-contain" src="{fileBase}/vaccinations/{shot.id}" alt="Proof for {shot.name}" loading="lazy" decoding="async" />
 						<span class="block px-3 py-2 text-xs text-muted">{shot.proof_name}</span>
 					</a>
 				{/if}

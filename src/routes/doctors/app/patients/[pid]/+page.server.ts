@@ -1,8 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { liveDay } from '#lib/format';
-import { orderLab } from '#lib/server/clinic';
 import { requireSoloChart } from '#lib/server/guard';
-import { soloChartForPatient, updateSoloPatientDetails } from '#lib/server/solo';
+import { soloChartForPatient, soloOrderLab, updateSoloPatientDetails } from '#lib/server/solo';
 
 const sexes = ['Female', 'Male'] as const;
 
@@ -31,11 +30,11 @@ export const actions = {
 		const facility = String(data.get('facility') ?? '').trim();
 		if (!name) return fail(400, { message: 'Name the laboratory panel.' });
 		const orderedBy = `${doctor.name}, ${doctor.credentials}`;
-		await orderLab(patient.id, doctor.id, name, facility || 'Quest Diagnostics', orderedBy);
+		await soloOrderLab(patient.id, doctor.id, name, facility || 'Quest Diagnostics', orderedBy);
 		redirect(303, `/doctors/app/patients/${params.pid}?tab=labs&notice=${encodeURIComponent('Laboratory order saved')}`);
 	},
 	updatePatient: async ({ request, params, locals }) => {
-		const { patient } = await requireSoloChart(locals, params.pid);
+		const { doctor, patient } = await requireSoloChart(locals, params.pid);
 		const data = await request.formData();
 		const firstName = String(data.get('first_name') ?? '').trim();
 		const lastName = String(data.get('last_name') ?? '').trim();
@@ -64,7 +63,7 @@ export const actions = {
 			return fail(400, { editOpen: true, editError: 'Enter a valid phone number.' });
 		}
 
-		const updated = await updateSoloPatientDetails(patient.id, {
+		const updated = await updateSoloPatientDetails(doctor.id, patient.id, {
 			firstName,
 			lastName,
 			otherNames,

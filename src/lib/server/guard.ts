@@ -1,6 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
 import { accessStatus, doctorForUser, patientByPid } from './clinic';
-import { soloPatientAllowed } from './solo';
+import { soloPatientByPid } from './solo';
 
 export async function requireChart(locals: App.Locals, pid: string) {
 	if (!locals.user || locals.user.role !== 'doctor') error(401, 'Sign in required');
@@ -24,13 +24,7 @@ export async function requireSoloChart(locals: App.Locals, pid: string) {
 	if (!locals.user || locals.user.role !== 'doctor') redirect(303, '/doctors');
 	const doctor = await doctorForUser(locals.user.id);
 	if (!doctor) redirect(303, '/doctors');
-	const patient = await patientByPid(pid);
-	if (!patient || patient.shredded) error(404, 'Patient record not found');
-	if (!(await soloPatientAllowed(patient.id, Number(doctor.id)))) {
-		error(404, 'Patient record not found');
-	}
-	return {
-		doctor,
-		patient: { ...patient, user_id: null, record_token: null, invite_token: null }
-	};
+	const patient = await soloPatientByPid(Number(doctor.id), pid);
+	if (!patient) error(404, 'Patient record not found');
+	return { doctor, patient };
 }

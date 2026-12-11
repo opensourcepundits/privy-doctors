@@ -49,7 +49,9 @@
 	const photoHref = (photoId: number) =>
 		sharedToken
 			? `/files/prescriptions/${photoId}?share=${encodeURIComponent(sharedToken)}`
-			: `/files/prescriptions/${photoId}`;
+			: solo
+				? `/doctors/app/files/prescriptions/${photoId}`
+				: `/files/prescriptions/${photoId}`;
 
 	const modes: Record<string, string> = {
 		in_person: 'In person',

@@ -257,7 +257,7 @@
 					.join(' · '),
 				href: `/doctors/app/patients/${data.patient.pid}/prescriptions/${order.id}`,
 				link: 'Open prescription',
-				image: order.photos[0] ? `/files/prescriptions/${order.photos[0].id}` : ''
+				image: order.photos[0] ? `/doctors/app/files/prescriptions/${order.photos[0].id}` : ''
 			} satisfies TimelineEvent;
 		});
 	}
@@ -555,7 +555,7 @@
 					<h2 class="display text-lg font-semibold text-ink">Vaccination record</h2>
 					<p class="mt-1 text-sm text-muted">Vaccinations administered or ordered by you.</p>
 				</div>
-				<VaxxList shots={loaded.vaccinations} viewer="doctor" />
+				<VaxxList shots={loaded.vaccinations} viewer="doctor" fileBase="/doctors/app/files" />
 			</div>
 			<div class="span-2">
 				<TaskChecklist
@@ -564,6 +564,7 @@
 					entries={loaded.monitoringEntries}
 					today={data.today}
 					monitorBaseHref="/doctors/app/patients/{data.patient.pid}/monitoring"
+					fileBase="/doctors/app/files"
 				/>
 			</div>
 		{:else}

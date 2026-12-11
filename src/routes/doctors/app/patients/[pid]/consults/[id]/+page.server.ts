@@ -1,7 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
-import { deleteConsult } from '#lib/server/clinic';
 import { requireSoloChart } from '#lib/server/guard';
-import { soloVisitByConsult } from '#lib/server/solo';
+import { soloDeleteConsult, soloVisitByConsult } from '#lib/server/solo';
 
 export async function load({ params, parent }) {
 	const { doctor, patient } = await parent();
@@ -18,7 +17,7 @@ export async function load({ params, parent }) {
 export const actions = {
 	delete: async ({ params, locals }) => {
 		const { doctor, patient } = await requireSoloChart(locals, params.pid);
-		const result = await deleteConsult(Number(params.id), doctor.id, patient.id);
+		const result = await soloDeleteConsult(Number(params.id), doctor.id, patient.id);
 		if ('error' in result) {
 			redirect(303, `/doctors/app/patients/${patient.pid}/consults/${params.id}?notice=${encodeURIComponent(result.error)}`);
 		}
