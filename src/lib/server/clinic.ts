@@ -41,6 +41,7 @@ import { client, type ClinicSql } from './db';
 import { clockNow } from './clock';
 import type { PushCategory } from '#lib/notifications';
 import { sendPushNotification } from './push';
+import { isSoloMode } from './solo-mode';
 import { resolveImagePaths } from './storage';
 import {
 	deletePrescriptionPhoto,
@@ -1847,6 +1848,7 @@ async function certificatesOnVisit(patientId: number, consultId: number | null) 
 
 export type PatientCertificate = {
 	id: number;
+	doctor_id: number;
 	code: string | null;
 	reason: string;
 	rest_from: Date | string;
@@ -1860,7 +1862,7 @@ export type PatientCertificate = {
 
 export async function certificatesForPatient(patientId: number) {
 	const rows = await client<PatientCertificate[]>`
-		SELECT mc.id, mc.code, mc.reason, mc.rest_from, mc.rest_until, mc.issued_on, mc.status,
+		SELECT mc.id, mc.doctor_id, mc.code, mc.reason, mc.rest_from, mc.rest_until, mc.issued_on, mc.status,
 			d.name AS doctor_name, d.credentials, d.specialty
 		FROM medical_certificates mc
 		JOIN doctors d ON d.id = mc.doctor_id
@@ -2087,7 +2089,7 @@ function visitShape(
 	return { when, ...fields, ...parts, prescriptions, referrals };
 }
 
-function sameClinician(encounterName: string, doctorName: string) {
+export function sameClinician(encounterName: string, doctorName: string) {
 	const recorded = encounterName.trim().toLowerCase();
 	const current = doctorName.trim().toLowerCase();
 	if (!recorded || !current) return false;
@@ -4114,6 +4116,7 @@ export async function addConsultOrder(
 
 export type VaccinationCard = {
 	id: number;
+	doctor_id?: number | null;
 	name: string;
 	given_on: Date | string | null;
 	source: string;
@@ -4373,7 +4376,7 @@ export async function selfReportVaccination(
 
 export async function vaccinationsForPatient(patientId: number) {
 	const rows = await client<VaccinationCard[]>`
-		SELECT v.id, v.name, v.given_on, v.source, v.status, v.note, v.lot, v.site, v.proof_name, v.order_id, v.eyes_only,
+		SELECT v.id, v.doctor_id, v.name, v.given_on, v.source, v.status, v.note, v.lot, v.site, v.proof_name, v.order_id, v.eyes_only,
 			d.name AS doctor_name, d.credentials
 		FROM vaccinations v
 		LEFT JOIN doctors d ON d.id = v.doctor_id
@@ -4485,7 +4488,7 @@ async function notify(
 	patientId?: number,
 	push?: { category: PushCategory; url?: string | null; tag?: string }
 ) {
-	if (!userId) return;
+	if (!userId || isSoloMode()) return;
 	const storedTitle = patientId ? await sealText(patientId, 'title', title) : title;
 	const storedBody = patientId ? await sealText(patientId, 'body', body) : body;
 	await client`

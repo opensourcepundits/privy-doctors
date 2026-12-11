@@ -10,12 +10,14 @@
 		id,
 		status,
 		mode = 'doctor',
+		solo = false,
 		note = '',
 		slots = []
 	}: {
 		id: number;
 		status: string;
 		mode?: 'doctor' | 'patient';
+		solo?: boolean;
 		note?: string | null;
 		slots?: Slot[];
 	} = $props();
@@ -194,7 +196,7 @@
 		>
 			<input name="id" type="hidden" value={id} />
 			<label class="grid gap-1 text-sm font-medium text-ink-secondary">
-				Note for the patient
+				{solo ? 'Cancellation note' : 'Note for the patient'}
 				<textarea class="field min-h-16" name="note" maxlength="240" placeholder="Optional"></textarea>
 			</label>
 			<button class="btn-sm-danger justify-self-start" type="submit" disabled={submitting !== ''}>

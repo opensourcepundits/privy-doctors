@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { authenticate, createSession, sessionCookie } from '#lib/server/auth';
 import { doctorForUser } from '#lib/server/clinic';
+import { SOLO_DOCTOR_COOKIE, soloCookieOptions } from '#lib/server/solo-mode';
 
 const rejected = 'Those credentials are not recognized.';
 
@@ -34,6 +35,13 @@ export const actions = {
 		if (!doctor) return fail(400, { email, message: rejected });
 		const sid = await createSession(user.id);
 		cookies.set('sid', sid, sessionCookie(url));
+		const soloOpts = soloCookieOptions(url);
+		cookies.delete(SOLO_DOCTOR_COOKIE, {
+			path: soloOpts.path,
+			httpOnly: soloOpts.httpOnly,
+			sameSite: soloOpts.sameSite,
+			secure: soloOpts.secure
+		});
 		redirect(303, next || '/doctor');
 	}
 };
