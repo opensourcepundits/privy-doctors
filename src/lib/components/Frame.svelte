@@ -17,6 +17,8 @@
 		role = '',
 		scheme,
 		theme,
+		homeHref = '',
+		brandLabel = '',
 		circleBanner = null,
 		notifications = [],
 		markSeen = '',
@@ -30,6 +32,8 @@
 		role?: string;
 		scheme: 'doctor' | 'patient';
 		theme?: 'doctor' | 'patient' | 'circle';
+		homeHref?: string;
+		brandLabel?: string;
 		circleBanner?: { ownerName: string; actorName: string; exitAction: string } | null;
 		nav: { href: string; label: string; icon: string; fab?: boolean; badge?: number }[];
 		notifications?: {
@@ -47,6 +51,10 @@
 
 	const activeTheme = $derived(theme ?? scheme);
 	const isCircle = $derived(activeTheme === 'circle');
+	const rootHref = $derived(homeHref || `/${scheme}`);
+	const sidebarLabel = $derived(
+		isCircle ? 'Circle chart' : brandLabel || (scheme === 'doctor' ? 'Clinic' : 'Patient portal')
+	);
 
 	const isNavigating = $derived(
 		Boolean(navigating.to?.route.id) &&
@@ -59,7 +67,7 @@
 	function itemMatches(href: string) {
 		const [target, search] = href.split('?');
 		const onPath =
-			target === '/doctor' || target === '/patient'
+			target === '/doctor' || target === '/patient' || target === rootHref
 				? activePath === target
 				: activePath === target || activePath.startsWith(`${target}/`);
 		if (!onPath) return false;
@@ -131,13 +139,13 @@
 			>
 				<a
 					class="flex min-h-16 items-center border-b border-line px-5 text-lg font-semibold tracking-tight text-ink"
-					href="/{scheme}"
+					href={rootHref}
 					data-sveltekit-preload-data="hover"
 				>
 					care<span class="font-mono font-medium text-brand">OS</span>
 				</a>
 				<p class="kicker px-5 pt-5 pb-2">
-					{isCircle ? 'Circle chart' : scheme === 'doctor' ? 'Clinic' : 'Patient portal'}
+					{sidebarLabel}
 				</p>
 				<nav class="flex flex-1 flex-col gap-0.5 px-2.5" aria-label="Primary navigation" data-sveltekit-preload-data="hover">
 					{#each nav as item (item.href)}
@@ -238,7 +246,7 @@
 						{#if isNavigating}
 							<div class="nav-progress" aria-hidden="true"></div>
 						{/if}
-						<a class="text-lg font-semibold tracking-tight text-ink lg:hidden" href="/{scheme}" data-sveltekit-preload-data="hover">care<span class="font-mono font-medium text-brand">OS</span></a>
+						<a class="text-lg font-semibold tracking-tight text-ink lg:hidden" href={rootHref} data-sveltekit-preload-data="hover">care<span class="font-mono font-medium text-brand">OS</span></a>
 						<div class="flex min-w-0 items-center justify-end gap-2">
 							{#if shown}
 								<div

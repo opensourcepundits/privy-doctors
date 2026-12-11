@@ -12,6 +12,7 @@ import {
 } from '#lib/server/clinic';
 import { openPatientFile, presentChart } from './chart-crypto';
 import { client } from './db';
+import { isSoloMode } from './solo-mode';
 import { readTaskPdf, sniffDocument } from './uploads';
 import type { ConsultationReport, ReportDocument, ReportItem, ReportLine, ReportPhoto, ReportPrescription } from '#lib/server/consult-pdf';
 
@@ -321,19 +322,21 @@ function reportFrom(
 		prescriptions: prescriptionsOf(record),
 		medications,
 		tests: record.orders.filter((order) => order.kind === 'test').map(orderLine),
-		referralOrders: record.orders.filter((order) => order.kind === 'referral').map(orderLine),
+		referralOrders: isSoloMode() ? [] : record.orders.filter((order) => order.kind === 'referral').map(orderLine),
 		vaccines: record.orders.filter((order) => order.kind === 'vaccine').map(orderLine),
-		otherOrders: record.orders.filter((order) => !['medication', 'test', 'referral', 'vaccine'].includes(order.kind)).map(orderLine),
+		otherOrders: record.orders.filter((order) => !['medication', 'test', 'referral', 'vaccine', 'linked_medicine'].includes(order.kind)).map(orderLine),
 		tasks: record.tasks.map(taskLine),
-		referrals: record.referrals.map((referral) => ({
-			fromName: [referral.from_name, referral.from_credentials].filter(Boolean).join(', '),
-			toName: referral.to_name,
-			toSpecialty: referral.to_specialty,
-			toCredentials: referral.to_credentials,
-			status: referral.status,
-			createdAt: referral.created_at,
-			note: referral.note ?? ''
-		})),
+		referrals: isSoloMode()
+			? []
+			: record.referrals.map((referral) => ({
+					fromName: [referral.from_name, referral.from_credentials].filter(Boolean).join(', '),
+					toName: referral.to_name,
+					toSpecialty: referral.to_specialty,
+					toCredentials: referral.to_credentials,
+					status: referral.status,
+					createdAt: referral.created_at,
+					note: referral.note ?? ''
+				})),
 		photos: [],
 		documents: [],
 		certificate: certificateOf(record),
@@ -493,9 +496,12 @@ async function consultReport(clinician: Clinician, id: number) {
 		  AND c.doctor_id = ${clinician.id}
 		  AND c.status = 'signed'
 		  AND c.edit_copy = false
-		  AND EXISTS (
-			SELECT 1 FROM patient_access a
-			WHERE a.patient_id = c.patient_id AND a.doctor_id = ${clinician.id} AND a.status = 'granted'
+		  AND (
+			${isSoloMode()}
+			OR EXISTS (
+				SELECT 1 FROM patient_access a
+				WHERE a.patient_id = c.patient_id AND a.doctor_id = ${clinician.id} AND a.status = 'granted'
+			)
 		  )
 	`;
 	if (!owned) return null;
@@ -533,9 +539,12 @@ async function encounterReport(clinician: Clinician, id: number) {
 				  AND c.edit_copy = false
 			)
 		  )
-		  AND EXISTS (
-			SELECT 1 FROM patient_access a
-			WHERE a.patient_id = e.patient_id AND a.doctor_id = ${clinician.id} AND a.status = 'granted'
+		  AND (
+			${isSoloMode()}
+			OR EXISTS (
+				SELECT 1 FROM patient_access a
+				WHERE a.patient_id = e.patient_id AND a.doctor_id = ${clinician.id} AND a.status = 'granted'
+			)
 		  )
 	`;
 	if (!owned) return null;

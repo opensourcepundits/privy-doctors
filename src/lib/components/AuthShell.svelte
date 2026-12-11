@@ -8,12 +8,14 @@
 		role,
 		title,
 		intro = '',
+		solo = false,
 		children,
 		footer
 	}: {
 		role: 'patient' | 'doctor';
 		title: string;
 		intro?: string;
+		solo?: boolean;
 		children: Snippet;
 		footer?: Snippet;
 	} = $props();
@@ -42,7 +44,16 @@
 			points: ["Today's schedule and bookings", 'Charts opened with patient consent', 'Consults, orders and referrals']
 		}
 	};
-	const side = $derived(panel[role]);
+	const soloDoctorPanel = {
+		kicker: 'Private practice',
+		headline: 'Your schedule, patient records and prescriptions in one private workspace.',
+		points: [
+			"Today's clinic schedule and upcoming appointments",
+			'Your own alphabetical patient directory and charts',
+			'Consultations, prescriptions, orders and certificates'
+		]
+	};
+	const side = $derived(solo && role === 'doctor' ? soloDoctorPanel : panel[role]);
 </script>
 
 <main class="scheme-{role} grid min-h-dvh bg-canvas lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
@@ -67,26 +78,28 @@
 			<p class="text-xl font-semibold tracking-tight text-ink lg:hidden">care<span class="font-mono font-medium text-brand">OS</span></p>
 			<PwaInstallBanner compact class="mt-4 lg:mt-0 lg:mb-5" />
 
-			<nav class="mt-6 grid grid-cols-2 border-b border-line lg:mt-0" aria-label="Who is signing in">
-				{#each tabs as tab (tab.id)}
-					<a
-						href={tab.href}
-						aria-current={role === tab.id ? 'page' : undefined}
-						class={[
-							`scheme-${tab.id}`,
-							'-mb-px flex min-h-12 items-center justify-center gap-2 border-b-2 text-[15px] font-semibold transition-colors motion-reduce:transition-none',
-							role === tab.id
-								? 'border-brand text-brand'
-								: 'border-transparent text-muted hover:text-ink'
-						]}
-					>
-						<Icon name={tab.icon} class="text-[20px]" />
-						{tab.label}
-					</a>
-				{/each}
-			</nav>
+			{#if !solo}
+				<nav class="mt-6 grid grid-cols-2 border-b border-line lg:mt-0" aria-label="Who is signing in">
+					{#each tabs as tab (tab.id)}
+						<a
+							href={tab.href}
+							aria-current={role === tab.id ? 'page' : undefined}
+							class={[
+								`scheme-${tab.id}`,
+								'-mb-px flex min-h-12 items-center justify-center gap-2 border-b-2 text-[15px] font-semibold transition-colors motion-reduce:transition-none',
+								role === tab.id
+									? 'border-brand text-brand'
+									: 'border-transparent text-muted hover:text-ink'
+							]}
+						>
+							<Icon name={tab.icon} class="text-[20px]" />
+							{tab.label}
+						</a>
+					{/each}
+				</nav>
+			{/if}
 
-			<h1 class="display mt-8 text-[1.75rem] text-ink">{title}</h1>
+			<h1 class={['display text-[1.75rem] text-ink', solo ? 'mt-6 lg:mt-0' : 'mt-8']}>{title}</h1>
 			{#if intro}<p class="mt-1 text-[15px] text-muted">{intro}</p>{/if}
 
 			<div class="mt-6">
@@ -99,15 +112,17 @@
 				</div>
 			{/if}
 
-			<div class="mt-5 border-t border-line pt-4">
-				<a
-					class="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand hover:underline"
-					href={demoHref}
-				>
-					<Icon name="play_circle" class="text-[18px]" />
-					Explore app features &amp; walkthrough
-				</a>
-			</div>
+			{#if !solo}
+				<div class="mt-5 border-t border-line pt-4">
+					<a
+						class="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand hover:underline"
+						href={demoHref}
+					>
+						<Icon name="play_circle" class="text-[18px]" />
+						Explore app features &amp; walkthrough
+					</a>
+				</div>
+			{/if}
 		</div>
 	</div>
 </main>

@@ -15,6 +15,8 @@
 		record,
 		pid,
 		portal = 'doctor',
+		solo = false,
+		basePath = '/doctor',
 		backHref = '',
 		backLabel = 'Chart',
 		reportHref = '',
@@ -26,6 +28,8 @@
 		record: VisitRecord;
 		pid: string;
 		portal?: 'doctor' | 'patient';
+		solo?: boolean;
+		basePath?: string;
 		backHref?: string;
 		backLabel?: string;
 		reportHref?: string;
@@ -40,7 +44,7 @@
 	let confirmedDeleteForm: HTMLFormElement | null = null;
 
 	const isSharedView = $derived(Boolean(sharedToken));
-	const back = $derived(isSharedView ? '' : backHref || `/doctor/patients/${pid}`);
+	const back = $derived(isSharedView ? '' : backHref || `${basePath}/patients/${pid}`);
 	const eyesBack = $derived(privacyBack || back);
 	const photoHref = (photoId: number) =>
 		sharedToken
@@ -68,9 +72,13 @@
 	const linkedMedicines = $derived(record.orders.filter((order) => order.kind === 'linked_medicine'));
 	const referralOrders = $derived(record.orders.filter((order) => order.kind === 'referral'));
 	const deleteMessage = $derived(
-		record.keepsChartVisit
-			? 'Prescriptions, orders, tasks, referrals, medical certificates, and files added for this consultation will be removed. The original visit note stays on the chart. This cannot be undone.'
-			: 'Notes, prescriptions, orders, tasks, referrals, the medical certificate, the bill, and uploaded files will be removed. This cannot be undone.'
+		solo
+			? record.keepsChartVisit
+				? 'Prescriptions, orders, medical certificates, and files added for this consultation will be removed. The original visit note stays on the chart. This cannot be undone.'
+				: 'Notes, prescriptions, orders, the medical certificate, the bill, and uploaded files will be removed. This cannot be undone.'
+			: record.keepsChartVisit
+				? 'Prescriptions, orders, tasks, referrals, medical certificates, and files added for this consultation will be removed. The original visit note stays on the chart. This cannot be undone.'
+				: 'Notes, prescriptions, orders, tasks, referrals, the medical certificate, the bill, and uploaded files will be removed. This cannot be undone.'
 	);
 	const hasHeaderActions = $derived(
 		!isSharedView &&
@@ -111,9 +119,9 @@
 	</p>
 	<div class="flex items-start justify-between gap-3">
 		<h1 class="display text-2xl font-bold text-ink">{record.focus}</h1>
-		{#if !isSharedView && (share || (privacy && record.encounterId))}
+		{#if !isSharedView && ((!solo && share) || (privacy && record.encounterId))}
 			<div class="flex shrink-0 items-center gap-2">
-				{#if share}
+				{#if !solo && share}
 					<ShareEventButton kind={share.kind} id={share.id} pid={share.pid} title={record.focus} />
 				{/if}
 				{#if privacy && record.encounterId}
@@ -146,7 +154,7 @@
 			{#if portal === 'doctor' && record.deleteId}
 				<form
 					method="POST"
-					action="/doctor/patients/{pid}/consults/{record.deleteId}?/delete"
+					action="{basePath}/patients/{pid}/consults/{record.deleteId}?/delete"
 					onsubmit={handleDeleteSubmit}
 				>
 					<button class="btn-danger btn-block" type="submit">Delete consultation</button>
@@ -218,7 +226,7 @@
 										<EyesOnly kind="prescription" id={Number(order.id)} on={eyesOn(order.eyes_only)} back={eyesBack} />
 									{/if}
 									{#if portal === 'doctor'}
-										<a class="btn-sm shrink-0" href="/doctor/patients/{pid}/prescriptions/{order.id}">Open</a>
+										<a class="btn-sm shrink-0" href="{basePath}/patients/{pid}/prescriptions/{order.id}">Open</a>
 									{/if}
 								</div>
 							{/if}
@@ -291,7 +299,7 @@
 									class="btn-sm mt-2"
 									href={portal === 'patient'
 										? `/patient/certificates/${certificate.id}`
-										: `/doctor/patients/${pid}/certificates/${certificate.id}`}
+										: `${basePath}/patients/${pid}/certificates/${certificate.id}`}
 								>
 									Open certificate
 								</a>
@@ -305,33 +313,35 @@
 		</article>
 	{/if}
 
-	<article class="card">
-		<p class="kicker">Referrals</p>
-		{#if record.referrals.length}
-			<ul class="mt-3 space-y-2">
-				{#each record.referrals as referral (referral.id)}
-					<li class="rounded-lg border border-line p-3 text-sm text-ink">
-						<p class="font-semibold"><Mention text={referral.from_name} /> to <Mention text={referral.to_name} /></p>
-						<p class="text-muted">{referral.to_specialty}{#if referral.to_credentials} · {referral.to_credentials}{/if}</p>
-						<p class="nums mt-1">{statusLabel(referral.status)} · {formatDate(referral.created_at)} · {formatTime(referral.created_at)}</p>
-						{#if referral.note}<p class="mt-1"><Mention text={referral.note} /></p>{/if}
-					</li>
-				{/each}
-			</ul>
-		{:else if referralOrders.length}
-			<ul class="mt-3 space-y-2">
-				{#each referralOrders as order (order.id)}
-					<li class="rounded-lg border border-line p-3 text-sm text-ink">
-						<p class="font-semibold">{order.title}</p>
-						{#if order.detail}<p>{order.detail}</p>{/if}
-						{#if order.note}<p class="text-muted"><Mention text={order.note} /></p>{/if}
-					</li>
-				{/each}
-			</ul>
-		{:else}
-			<p class="mt-2 text-sm text-muted">No referral was made from this consultation.</p>
-		{/if}
-	</article>
+	{#if !solo}
+		<article class="card">
+			<p class="kicker">Referrals</p>
+			{#if record.referrals.length}
+				<ul class="mt-3 space-y-2">
+					{#each record.referrals as referral (referral.id)}
+						<li class="rounded-lg border border-line p-3 text-sm text-ink">
+							<p class="font-semibold"><Mention text={referral.from_name} /> to <Mention text={referral.to_name} /></p>
+							<p class="text-muted">{referral.to_specialty}{#if referral.to_credentials} · {referral.to_credentials}{/if}</p>
+							<p class="nums mt-1">{statusLabel(referral.status)} · {formatDate(referral.created_at)} · {formatTime(referral.created_at)}</p>
+							{#if referral.note}<p class="mt-1"><Mention text={referral.note} /></p>{/if}
+						</li>
+					{/each}
+				</ul>
+			{:else if referralOrders.length}
+				<ul class="mt-3 space-y-2">
+					{#each referralOrders as order (order.id)}
+						<li class="rounded-lg border border-line p-3 text-sm text-ink">
+							<p class="font-semibold">{order.title}</p>
+							{#if order.detail}<p>{order.detail}</p>{/if}
+							{#if order.note}<p class="text-muted"><Mention text={order.note} /></p>{/if}
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="mt-2 text-sm text-muted">No referral was made from this consultation.</p>
+			{/if}
+		</article>
+	{/if}
 
 	{#if vaccines.length}
 		<article class="card">
@@ -373,7 +383,7 @@
 				{#if !isSharedView}
 					<a
 						class="text-xs font-semibold text-brand hover:underline"
-						href={portal === 'patient' ? '/patient/monitoring' : `/doctor/patients/${pid}/monitoring`}
+						href={portal === 'patient' ? '/patient/monitoring' : `${basePath}/patients/${pid}/monitoring`}
 					>
 						Open graphs
 					</a>
@@ -391,7 +401,7 @@
 		</article>
 	{/if}
 
-	{#if linkedMedicines.length}
+	{#if !solo && linkedMedicines.length}
 		<article class="card">
 			<p class="kicker">Linked self-reported medicines &amp; treatments</p>
 			<ul class="mt-3 space-y-2">
@@ -409,7 +419,7 @@
 
 	{#if record.tasks.length}
 		<article class="card">
-			<p class="kicker">Patient tasks</p>
+			<p class="kicker">{solo ? 'Follow-up orders' : 'Patient tasks'}</p>
 			<ul class="mt-3 space-y-2">
 				{#each record.tasks as task (task.id)}
 					<li class="text-sm text-ink">

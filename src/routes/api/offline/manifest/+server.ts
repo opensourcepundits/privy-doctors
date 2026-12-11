@@ -20,6 +20,8 @@ import {
 	upcomingForDoctor,
 	vaccinationsForPatient
 } from '#lib/server/clinic';
+import { SOLO_DOCTOR_COOKIE } from '#lib/server/solo-mode';
+import { soloChartForPatient, soloPatientsForDoctor } from '#lib/server/solo';
 import type { OfflineManifest } from '#lib/offline';
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
@@ -43,6 +45,13 @@ const PATIENT_CORE_ROUTES = [
 ];
 
 const DOCTOR_CORE_ROUTES = ['/doctor', '/doctor/referrals', '/doctor/profile'];
+const SOLO_DOCTOR_CORE_ROUTES = [
+	'/doctors/app',
+	'/doctors/app/patients',
+	'/doctors/app/history',
+	'/doctors/app/analytics',
+	'/doctors/app/profile'
+];
 
 function addSafePath(set: Set<string>, path: unknown) {
 	if (typeof path !== 'string') return;
@@ -51,7 +60,7 @@ function addSafePath(set: Set<string>, path: unknown) {
 	set.add(trimmed);
 }
 
-export const GET: RequestHandler = async ({ locals }) => {
+export const GET: RequestHandler = async ({ locals, cookies }) => {
 	if (!locals.user || locals.circle) {
 		return json({ authenticated: false }, { status: 401, headers: NO_STORE });
 	}
@@ -177,6 +186,49 @@ export const GET: RequestHandler = async ({ locals }) => {
 	const doctor = await doctorForUser(locals.user.id);
 	if (!doctor) {
 		return json({ authenticated: false }, { status: 401, headers: NO_STORE });
+	}
+
+	if (cookies.get(SOLO_DOCTOR_COOKIE) === '1') {
+		const [today, upcoming, soloPatients] = await Promise.all([
+			todayAppointments(doctor.id),
+			upcomingForDoctor(doctor.id),
+			soloPatientsForDoctor(doctor.id)
+		]);
+		const routes = new Set<string>(SOLO_DOCTOR_CORE_ROUTES);
+		const files = new Set<string>();
+		for (const patient of soloPatients.slice(0, 12)) {
+			routes.add(`/doctors/app/patients/${patient.pid}`);
+		}
+		await Promise.all(
+			soloPatients.slice(0, 8).map(async (patient) => {
+				const chart = await soloChartForPatient(patient.id, { id: doctor.id, name: doctor.name });
+				for (const encounter of chart.encounters.slice(0, 4)) {
+					if (encounter.id != null) routes.add(`/doctors/app/patients/${patient.pid}/visits/${encounter.id}`);
+				}
+				for (const rx of chart.prescriptions.slice(0, 4)) {
+					if (rx.id != null) routes.add(`/doctors/app/patients/${patient.pid}/prescriptions/${rx.id}`);
+				}
+			})
+		);
+		const manifest: OfflineManifest = {
+			authenticated: true,
+			userId: locals.user.id,
+			role: 'doctor',
+			home: '/doctors/app',
+			label: doctor.name,
+			scopeLabel: 'Upcoming schedule & your patient records',
+			routes: [...routes],
+			files: [...files],
+			summary: {
+				role: 'doctor',
+				todayCount: today.length,
+				upcomingCount: upcoming.length,
+				referralCount: 0,
+				patientChartsCount: soloPatients.length
+			},
+			generatedAt: new Date().toISOString()
+		};
+		return json(manifest, { headers: NO_STORE });
 	}
 
 	const [today, upcoming, incoming, openConsults] = await Promise.all([

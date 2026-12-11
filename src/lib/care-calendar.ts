@@ -104,19 +104,19 @@ export function patientCalendarLinks(): CalendarLinks {
 	};
 }
 
-export function doctorCalendarLinks(pid: string): CalendarLinks {
+export function doctorCalendarLinks(pid: string, basePath = '/doctor'): CalendarLinks {
 	return {
-		visit: (id) => `/doctor/patients/${pid}/visits/${id}`,
+		visit: (id) => `${basePath}/patients/${pid}/visits/${id}`,
 		consult: (id, live) =>
-			live ? `/doctor/patients/${pid}/consult` : `/doctor/patients/${pid}/consults/${id}`,
-		lab: (id) => `/doctor/patients/${pid}/labs/${id}`,
-		image: (id) => `/doctor/patients/${pid}/imaging/${id}`,
-		report: (id) => `/doctor/patients/${pid}/reports/${id}`,
-		monitoring: (planId) => `/doctor/patients/${pid}/monitoring?plan=${planId}`,
-		prescription: (orderId) => `/doctor/patients/${pid}/prescriptions/${orderId}`,
-		vaccination: () => `/doctor/patients/${pid}?tab=tasks`,
-		task: (id, hasPdf) => (hasPdf ? `/files/tasks/${id}` : `/doctor/patients/${pid}?tab=tasks`),
-		certificate: (id) => `/doctor/patients/${pid}/certificates/${id}`
+			live ? `${basePath}/patients/${pid}/consult` : `${basePath}/patients/${pid}/consults/${id}`,
+		lab: (id) => `${basePath}/patients/${pid}/labs/${id}`,
+		image: (id) => `${basePath}/patients/${pid}/imaging/${id}`,
+		report: (id) => `${basePath}/patients/${pid}/reports/${id}`,
+		monitoring: (planId) => `${basePath}/patients/${pid}/monitoring?plan=${planId}`,
+		prescription: (orderId) => `${basePath}/patients/${pid}/prescriptions/${orderId}`,
+		vaccination: () => `${basePath}/patients/${pid}?tab=tasks`,
+		task: (id, hasPdf) => (hasPdf ? `/files/tasks/${id}` : `${basePath}/patients/${pid}?tab=tasks`),
+		certificate: (id) => `${basePath}/patients/${pid}/certificates/${id}`
 	};
 }
 

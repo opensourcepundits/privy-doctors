@@ -3,12 +3,15 @@ import { setClockProvider } from '#lib/format';
 import { userFromSession } from '#lib/server/auth';
 import { CIRCLE_COOKIE, circleCookieOptions, isAllowedCirclePath, resolveCircleSession } from '#lib/server/circle';
 import { currentUserClock, resolveUserClock, runWithUserClock } from '#lib/server/clock';
+import { runInSoloMode } from '#lib/server/solo-mode';
 
 setClockProvider(currentUserClock);
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const clock = resolveUserClock(event.cookies, event.request);
-	return runWithUserClock(clock, async () => {
+	const solo = event.url.pathname.startsWith('/doctors/app');
+	return runWithUserClock(clock, () =>
+		runInSoloMode(solo, async () => {
 		event.locals.user = await userFromSession(event.cookies.get('sid'));
 		event.locals.circle = null;
 
@@ -38,5 +41,6 @@ export const handle: Handle = async ({ event, resolve }) => {
 		response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
 		response.headers.set('X-Frame-Options', 'DENY');
 		return response;
-	});
+		})
+	);
 };
