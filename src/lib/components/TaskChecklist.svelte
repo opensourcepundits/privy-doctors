@@ -55,6 +55,7 @@
 		canLogMonitoring = false,
 		canToggleMonitoring = false,
 		canEditMonitoring = false,
+		fileBase = '/files',
 		message = ''
 	}: {
 		tasks: Task[];
@@ -67,6 +68,7 @@
 		canLogMonitoring?: boolean;
 		canToggleMonitoring?: boolean;
 		canEditMonitoring?: boolean;
+		fileBase?: string;
 		message?: string;
 	} = $props();
 
@@ -414,8 +416,8 @@
 								{:else if vaccine && done}
 									<p class="mt-1 text-sm text-success-fg">Recorded on the vaccination card</p>
 									{#if task.has_proof && task.vaccination_id}
-										<a class="mt-2 block overflow-hidden rounded-lg border border-line" href="/files/vaccinations/{task.vaccination_id}" target="_blank" rel="noreferrer">
-											<img class="max-h-64 w-full bg-surface object-contain" src="/files/vaccinations/{task.vaccination_id}" alt="Proof for {task.title}" loading="lazy" decoding="async" />
+										<a class="mt-2 block overflow-hidden rounded-lg border border-line" href="{fileBase}/vaccinations/{task.vaccination_id}" target="_blank" rel="noreferrer">
+											<img class="max-h-64 w-full bg-surface object-contain" src="{fileBase}/vaccinations/{task.vaccination_id}" alt="Proof for {task.title}" loading="lazy" decoding="async" />
 										</a>
 									{:else}
 										<p class="mt-1 text-sm text-muted">No photo was attached.</p>
@@ -449,13 +451,15 @@
 										<button class="btn" type="submit">Record on my vaccination card</button>
 									</form>
 								{:else if vaccine}
-									<p class="mt-1 text-sm text-muted">Waiting for the patient to record this vaccination.</p>
+									<p class="mt-1 text-sm text-muted">
+										{fileBase === '/files' ? 'Waiting for the patient to record this vaccination.' : 'Vaccination ordered — not yet recorded.'}
+									</p>
 								{:else if task.stored_name}
 									<p class="mt-1 text-sm text-success-fg">Result received{task.file_name ? ` · ${task.file_name}` : ''}</p>
-									<iframe class="mt-2 h-72 w-full rounded-lg border border-line bg-surface" title="{task.title} result" src="/files/tasks/{task.id}" loading="lazy"></iframe>
+									<iframe class="mt-2 h-72 w-full rounded-lg border border-line bg-surface" title="{task.title} result" src="{fileBase}/tasks/{task.id}" loading="lazy"></iframe>
 									<div class="action-row mt-3">
-										<a class="btn" href="/files/tasks/{task.id}" target="_blank" rel="noreferrer">Open PDF</a>
-										<a class="btn-line" href="/files/tasks/{task.id}?download" download data-sveltekit-preload-data="off">Download PDF</a>
+										<a class="btn" href="{fileBase}/tasks/{task.id}" target="_blank" rel="noreferrer">Open PDF</a>
+										<a class="btn-line" href="{fileBase}/tasks/{task.id}?download" download data-sveltekit-preload-data="off">Download PDF</a>
 									</div>
 									{#if upload}
 										<form class="mt-3 space-y-2" method="POST" action="?/upload" enctype="multipart/form-data" use:enhance={uploaded(task.id)}>
@@ -483,7 +487,9 @@
 										{/if}
 									</form>
 								{:else}
-									<p class="mt-1 text-sm text-muted">Waiting for the patient to upload the PDF.</p>
+									<p class="mt-1 text-sm text-muted">
+										{fileBase === '/files' ? 'Waiting for the patient to upload the PDF.' : 'Ordered — awaiting result.'}
+									</p>
 								{/if}
 							</div>
 						</li>

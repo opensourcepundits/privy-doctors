@@ -542,8 +542,8 @@
 				<p class="text-xs text-muted">Upload a photo instead of typing each medicine.</p>
 				{#each data.photos as photo (photo.id)}
 					<div class="flex items-start justify-between gap-2 rounded-xl border border-line bg-surface-subtle p-2.5">
-						<a href="/files/prescriptions/{photo.id}" target="_blank" rel="noreferrer">
-							<img class="max-h-48 rounded-lg border border-line bg-surface object-contain" src="/files/prescriptions/{photo.id}" alt={photo.file_name} loading="lazy" decoding="async" />
+						<a href="/doctors/app/files/prescriptions/{photo.id}" target="_blank" rel="noreferrer">
+							<img class="max-h-48 rounded-lg border border-line bg-surface object-contain" src="/doctors/app/files/prescriptions/{photo.id}" alt={photo.file_name} loading="lazy" decoding="async" />
 							<span class="mt-1 block text-xs text-muted">{photo.file_name}</span>
 						</a>
 						<form
@@ -617,7 +617,7 @@
 							<p class="text-[11px] text-brand">{order.detail}</p>
 						{/if}
 						{#if task?.stored_name}
-							<a class="btn-sm mt-1" href="/files/tasks/{task.id}">Result PDF attached</a>
+							<a class="btn-sm mt-1" href="/doctors/app/files/tasks/{task.id}">Result PDF attached</a>
 						{/if}
 					</div>
 					<form
@@ -766,8 +766,8 @@
 							<p class="mt-1 inline-block rounded-full border border-success-border bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success-fg">Dose given in this visit</p>
 						{/if}
 						{#if shot?.proof_name}
-							<a class="mt-2 block overflow-hidden rounded-lg border border-line" href="/files/vaccinations/{shot.id}" target="_blank" rel="noreferrer">
-								<img class="max-h-40 w-full bg-surface object-contain" src="/files/vaccinations/{shot.id}" alt="Proof for {order.title}" loading="lazy" decoding="async" />
+							<a class="mt-2 block overflow-hidden rounded-lg border border-line" href="/doctors/app/files/vaccinations/{shot.id}" target="_blank" rel="noreferrer">
+								<img class="max-h-40 w-full bg-surface object-contain" src="/doctors/app/files/vaccinations/{shot.id}" alt="Proof for {order.title}" loading="lazy" decoding="async" />
 							</a>
 						{/if}
 					</div>

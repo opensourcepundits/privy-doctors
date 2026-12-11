@@ -568,3 +568,369 @@ export const eventShares = pgTable('event_shares', {
 	expiresAt: timestamp('expires_at'),
 	revokedAt: timestamp('revoked_at')
 });
+
+// ============================================================================
+// Standalone doctor-only PMS tables (DR_ONLY_*)
+// ============================================================================
+
+export const drOnlyPatients = pgTable('dr_only_patients', {
+	id: serial('id').primaryKey(),
+	doctorId: integer('doctor_id')
+		.notNull()
+		.references(() => doctors.id, { onDelete: 'cascade' }),
+	pid: text('pid').notNull().unique(),
+	firstName: text('first_name').notNull(),
+	lastName: text('last_name').notNull(),
+	otherNames: text('other_names'),
+	dob: text('dob'),
+	sex: text('sex').notNull(),
+	bloodType: text('blood_type'),
+	allergies: jsonb('allergies').notNull(),
+	conditions: jsonb('conditions').notNull(),
+	surgeries: jsonb('surgeries').notNull(),
+	phone: text('phone'),
+	nic: text('nic'),
+	passport: text('passport'),
+	notes: text('notes'),
+	createdAt: timestamp('created_at').notNull().defaultNow()
+});
+
+export const drOnlyAppointments = pgTable('dr_only_appointments', {
+	id: serial('id').primaryKey(),
+	doctorId: integer('doctor_id')
+		.notNull()
+		.references(() => doctors.id, { onDelete: 'cascade' }),
+	patientId: integer('patient_id')
+		.notNull()
+		.references(() => drOnlyPatients.id, { onDelete: 'cascade' }),
+	startsAt: timestamp('starts_at').notNull(),
+	durationMin: integer('duration_min').notNull().default(30),
+	title: text('title').notNull(),
+	reason: text('reason').notNull(),
+	status: text('status').notNull().default('confirmed'),
+	location: text('location'),
+	lastVisitLabel: text('last_visit_label'),
+	responseNote: text('response_note'),
+	respondedAt: timestamp('responded_at'),
+	createdAt: timestamp('created_at').notNull().defaultNow()
+});
+
+export const drOnlyConsultations = pgTable('dr_only_consultations', {
+	id: serial('id').primaryKey(),
+	doctorId: integer('doctor_id')
+		.notNull()
+		.references(() => doctors.id, { onDelete: 'cascade' }),
+	patientId: integer('patient_id')
+		.notNull()
+		.references(() => drOnlyPatients.id, { onDelete: 'cascade' }),
+	code: text('code').notNull(),
+	uid: text('uid').unique(),
+	editCopy: boolean('edit_copy').notNull().default(false),
+	status: text('status').notNull(),
+	modality: text('modality').notNull().default('in_person'),
+	narrative: text('narrative'),
+	completesOn: date('completes_on'),
+	startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+	endedAt: timestamp('ended_at', { withTimezone: true })
+});
+
+export const drOnlyConsultationEntries = pgTable('dr_only_consultation_entries', {
+	id: serial('id').primaryKey(),
+	consultationId: integer('consultation_id')
+		.notNull()
+		.references(() => drOnlyConsultations.id, { onDelete: 'cascade' }),
+	kind: text('kind').notNull(),
+	label: text('label').notNull(),
+	detail: text('detail')
+});
+
+export const drOnlyConsultationOrders = pgTable('dr_only_consultation_orders', {
+	id: serial('id').primaryKey(),
+	consultationId: integer('consultation_id')
+		.notNull()
+		.references(() => drOnlyConsultations.id, { onDelete: 'cascade' }),
+	uid: text('uid').unique(),
+	kind: text('kind').notNull(),
+	title: text('title').notNull(),
+	detail: text('detail'),
+	note: text('note'),
+	tags: text('tags'),
+	completesOn: date('completes_on')
+});
+
+export const drOnlyEncounters = pgTable('dr_only_encounters', {
+	id: serial('id').primaryKey(),
+	doctorId: integer('doctor_id')
+		.notNull()
+		.references(() => doctors.id, { onDelete: 'cascade' }),
+	patientId: integer('patient_id')
+		.notNull()
+		.references(() => drOnlyPatients.id, { onDelete: 'cascade' }),
+	consultationId: integer('consultation_id').references(() => drOnlyConsultations.id, { onDelete: 'set null' }),
+	doctorName: text('doctor_name').notNull(),
+	doctorRole: text('doctor_role').notNull(),
+	practice: text('practice'),
+	occurredOn: date('occurred_on').notNull(),
+	kind: text('kind').notNull(),
+	focus: text('focus').notNull(),
+	findings: text('findings'),
+	plan: text('plan'),
+	location: text('location'),
+	status: text('status').notNull().default('finalized')
+});
+
+export const drOnlyPrescriptions = pgTable('dr_only_prescriptions', {
+	id: serial('id').primaryKey(),
+	doctorId: integer('doctor_id')
+		.notNull()
+		.references(() => doctors.id, { onDelete: 'cascade' }),
+	patientId: integer('patient_id')
+		.notNull()
+		.references(() => drOnlyPatients.id, { onDelete: 'cascade' }),
+	consultationId: integer('consultation_id').references(() => drOnlyConsultations.id, { onDelete: 'cascade' }),
+	code: text('code').notNull(),
+	prescriber: text('prescriber').notNull(),
+	specialty: text('specialty'),
+	facility: text('facility'),
+	orderedAt: timestamp('ordered_at').notNull(),
+	status: text('status').notNull().default('active'),
+	courseLabel: text('course_label'),
+	completesOn: date('completes_on')
+});
+
+export const drOnlyPrescriptionItems = pgTable('dr_only_prescription_items', {
+	id: serial('id').primaryKey(),
+	prescriptionId: integer('prescription_id')
+		.notNull()
+		.references(() => drOnlyPrescriptions.id, { onDelete: 'cascade' }),
+	name: text('name').notNull(),
+	strength: text('strength'),
+	form: text('form'),
+	route: text('route'),
+	frequency: text('frequency'),
+	sig: text('sig'),
+	quantity: integer('quantity'),
+	supplyLabel: text('supply_label'),
+	refills: text('refills'),
+	scheduleDetail: text('schedule_detail'),
+	sortOrder: integer('sort_order').notNull().default(0),
+	completesOn: date('completes_on')
+});
+
+export const drOnlyPrescriptionPhotos = pgTable('dr_only_prescription_photos', {
+	id: serial('id').primaryKey(),
+	doctorId: integer('doctor_id')
+		.notNull()
+		.references(() => doctors.id, { onDelete: 'cascade' }),
+	patientId: integer('patient_id')
+		.notNull()
+		.references(() => drOnlyPatients.id, { onDelete: 'cascade' }),
+	consultationId: integer('consultation_id')
+		.notNull()
+		.references(() => drOnlyConsultations.id, { onDelete: 'cascade' }),
+	fileName: text('file_name').notNull(),
+	storedName: text('stored_name').notNull(),
+	contentType: text('content_type').notNull(),
+	createdAt: timestamp('created_at').notNull().defaultNow(),
+	bytes: bytea('bytes')
+});
+
+export const drOnlyLabs = pgTable('dr_only_labs', {
+	id: serial('id').primaryKey(),
+	doctorId: integer('doctor_id')
+		.notNull()
+		.references(() => doctors.id, { onDelete: 'cascade' }),
+	patientId: integer('patient_id')
+		.notNull()
+		.references(() => drOnlyPatients.id, { onDelete: 'cascade' }),
+	uid: text('uid').unique(),
+	consultationUid: text('consultation_uid'),
+	orderUid: text('order_uid'),
+	name: text('name').notNull(),
+	category: text('category').notNull().default('Laboratory'),
+	collectedOn: date('collected_on'),
+	dueLabel: text('due_label'),
+	facility: text('facility'),
+	status: text('status').notNull().default('ordered'),
+	orderingMd: text('ordering_md'),
+	specimen: text('specimen'),
+	panelId: text('panel_id'),
+	note: text('note'),
+	acknowledged: boolean('acknowledged').notNull().default(false),
+	reportPath: text('report_path')
+});
+
+export const drOnlyLabResults = pgTable('dr_only_lab_results', {
+	id: serial('id').primaryKey(),
+	labId: integer('lab_id')
+		.notNull()
+		.references(() => drOnlyLabs.id, { onDelete: 'cascade' }),
+	name: text('name').notNull(),
+	detail: text('detail'),
+	valueNum: text('value_num'),
+	valueText: text('value_text'),
+	unit: text('unit'),
+	refLow: numeric('ref_low'),
+	refHigh: numeric('ref_high'),
+	flag: text('flag'),
+	sortOrder: integer('sort_order').notNull().default(0)
+});
+
+export const drOnlyImagingStudies = pgTable('dr_only_imaging_studies', {
+	id: serial('id').primaryKey(),
+	doctorId: integer('doctor_id')
+		.notNull()
+		.references(() => doctors.id, { onDelete: 'cascade' }),
+	patientId: integer('patient_id')
+		.notNull()
+		.references(() => drOnlyPatients.id, { onDelete: 'cascade' }),
+	modality: text('modality').notNull(),
+	title: text('title').notNull(),
+	performedOn: date('performed_on'),
+	facility: text('facility'),
+	equipment: text('equipment'),
+	radiologist: text('radiologist'),
+	protocol: text('protocol'),
+	summary: text('summary'),
+	impression: text('impression'),
+	meta: text('meta'),
+	calciumScore: integer('calcium_score'),
+	vessels: jsonb('vessels').notNull(),
+	status: text('status').notNull().default('final'),
+	imagePath: text('image_path'),
+	reportPath: text('report_path')
+});
+
+export const drOnlyTasks = pgTable('dr_only_tasks', {
+	id: serial('id').primaryKey(),
+	doctorId: integer('doctor_id')
+		.notNull()
+		.references(() => doctors.id, { onDelete: 'cascade' }),
+	patientId: integer('patient_id')
+		.notNull()
+		.references(() => drOnlyPatients.id, { onDelete: 'cascade' }),
+	consultationId: integer('consultation_id')
+		.notNull()
+		.references(() => drOnlyConsultations.id, { onDelete: 'cascade' }),
+	orderId: integer('order_id').references(() => drOnlyConsultationOrders.id, { onDelete: 'set null' }),
+	uid: text('uid').unique(),
+	orderUid: text('order_uid'),
+	title: text('title').notNull(),
+	detail: text('detail'),
+	note: text('note'),
+	status: text('status').notNull().default('open'),
+	fileName: text('file_name'),
+	storedName: text('stored_name'),
+	fileBytes: bytea('file_bytes'),
+	uploadedAt: timestamp('uploaded_at')
+});
+
+export const drOnlyVaccinations = pgTable('dr_only_vaccinations', {
+	id: serial('id').primaryKey(),
+	doctorId: integer('doctor_id')
+		.notNull()
+		.references(() => doctors.id, { onDelete: 'cascade' }),
+	patientId: integer('patient_id')
+		.notNull()
+		.references(() => drOnlyPatients.id, { onDelete: 'cascade' }),
+	consultationId: integer('consultation_id').references(() => drOnlyConsultations.id, { onDelete: 'cascade' }),
+	orderId: integer('order_id').references(() => drOnlyConsultationOrders.id, { onDelete: 'set null' }),
+	name: text('name').notNull(),
+	givenOn: date('given_on'),
+	source: text('source').notNull(),
+	status: text('status').notNull(),
+	note: text('note'),
+	lot: text('lot'),
+	site: text('site'),
+	proofName: text('proof_name'),
+	proofType: text('proof_type'),
+	proofBytes: bytea('proof_bytes'),
+	createdAt: timestamp('created_at').notNull().defaultNow()
+});
+
+export const drOnlyMonitoringPlans = pgTable('dr_only_monitoring_plans', {
+	id: serial('id').primaryKey(),
+	doctorId: integer('doctor_id')
+		.notNull()
+		.references(() => doctors.id, { onDelete: 'cascade' }),
+	patientId: integer('patient_id')
+		.notNull()
+		.references(() => drOnlyPatients.id, { onDelete: 'cascade' }),
+	consultationId: integer('consultation_id').references(() => drOnlyConsultations.id, { onDelete: 'cascade' }),
+	orderId: integer('order_id').references(() => drOnlyConsultationOrders.id, { onDelete: 'cascade' }),
+	status: text('status').notNull().default('active'),
+	title: text('title').notNull(),
+	instructions: text('instructions'),
+	formula: jsonb('formula').notNull(),
+	startsOn: date('starts_on').notNull(),
+	endsOn: date('ends_on'),
+	createdAt: timestamp('created_at').notNull().defaultNow(),
+	completedAt: timestamp('completed_at')
+});
+
+export const drOnlyMonitoringEntries = pgTable('dr_only_monitoring_entries', {
+	id: serial('id').primaryKey(),
+	planId: integer('plan_id')
+		.notNull()
+		.references(() => drOnlyMonitoringPlans.id, { onDelete: 'cascade' }),
+	patientId: integer('patient_id')
+		.notNull()
+		.references(() => drOnlyPatients.id, { onDelete: 'cascade' }),
+	recordedAt: timestamp('recorded_at').notNull(),
+	recordedDate: date('recorded_date').notNull(),
+	slotId: text('slot_id'),
+	slotLabel: text('slot_label'),
+	readings: jsonb('readings').notNull(),
+	note: text('note'),
+	createdAt: timestamp('created_at').notNull().defaultNow()
+});
+
+export const drOnlyMedicalCertificates = pgTable('dr_only_medical_certificates', {
+	id: serial('id').primaryKey(),
+	doctorId: integer('doctor_id')
+		.notNull()
+		.references(() => doctors.id, { onDelete: 'cascade' }),
+	patientId: integer('patient_id')
+		.notNull()
+		.references(() => drOnlyPatients.id, { onDelete: 'cascade' }),
+	consultationId: integer('consultation_id')
+		.notNull()
+		.unique()
+		.references(() => drOnlyConsultations.id, { onDelete: 'cascade' }),
+	code: text('code').unique(),
+	reason: text('reason').notNull(),
+	restFrom: date('rest_from').notNull(),
+	restUntil: date('rest_until').notNull(),
+	issuedOn: date('issued_on').notNull(),
+	status: text('status').notNull(),
+	createdAt: timestamp('created_at').notNull().defaultNow()
+});
+
+export const drOnlyInvoices = pgTable('dr_only_invoices', {
+	id: serial('id').primaryKey(),
+	doctorId: integer('doctor_id')
+		.notNull()
+		.references(() => doctors.id, { onDelete: 'cascade' }),
+	patientId: integer('patient_id')
+		.notNull()
+		.references(() => drOnlyPatients.id, { onDelete: 'cascade' }),
+	consultationId: integer('consultation_id').references(() => drOnlyConsultations.id, { onDelete: 'cascade' }),
+	code: text('code').notNull(),
+	title: text('title').notNull(),
+	issuedOn: date('issued_on').notNull(),
+	dueOn: date('due_on'),
+	status: text('status').notNull().default('pending'),
+	note: text('note'),
+	patientDue: numeric('patient_due').notNull(),
+	paidVia: text('paid_via'),
+	paidOn: date('paid_on')
+});
+
+export const drOnlyInvoiceLines = pgTable('dr_only_invoice_lines', {
+	id: serial('id').primaryKey(),
+	invoiceId: integer('invoice_id')
+		.notNull()
+		.references(() => drOnlyInvoices.id, { onDelete: 'cascade' }),
+	description: text('description').notNull(),
+	amount: numeric('amount').notNull()
+});

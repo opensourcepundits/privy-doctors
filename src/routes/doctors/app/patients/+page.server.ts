@@ -1,8 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { liveDay } from '#lib/format';
-import { doctorForUser, draftConsult, patientByPid } from '#lib/server/clinic';
+import { doctorForUser } from '#lib/server/clinic';
 import { requireSoloDoctor } from '#lib/server/guard';
-import { createSoloPatient, soloPatientAllowed, soloPatientsWithRecords } from '#lib/server/solo';
+import { createSoloPatient, soloDraftConsult, soloPatientByPid, soloPatientsWithRecords } from '#lib/server/solo';
 
 const sexes = ['Female', 'Male'] as const;
 
@@ -34,11 +34,11 @@ export const actions = {
 		const doctor = await requireSoloDoctor(locals);
 		const data = await request.formData();
 		const pid = String(data.get('pid') ?? '').trim();
-		const patient = await patientByPid(pid);
-		if (!patient || !(await soloPatientAllowed(patient.id, doctor.id))) {
+		const patient = await soloPatientByPid(doctor.id, pid);
+		if (!patient) {
 			return fail(404, { message: 'Patient record not found.' });
 		}
-		await draftConsult(patient.id, doctor.id);
+		await soloDraftConsult(patient.id, doctor.id);
 		redirect(303, `/doctors/app/patients/${patient.pid}/consult`);
 	},
 	addPatient: async ({ request, locals }) => {
@@ -110,7 +110,7 @@ export const actions = {
 		if ('error' in created) return fail(400, { ...entered, message: created.error });
 
 		if (startConsult) {
-			await draftConsult(created.patient.id, doctor.id);
+			await soloDraftConsult(created.patient.id, doctor.id);
 			redirect(303, `/doctors/app/patients/${created.patient.pid}/consult`);
 		}
 		redirect(303, `/doctors/app/patients?notice=${encodeURIComponent(`${created.patient.first_name} ${created.patient.last_name} added to My patients`)}`);

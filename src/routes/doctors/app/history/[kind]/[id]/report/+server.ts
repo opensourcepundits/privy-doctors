@@ -1,13 +1,13 @@
 import { error } from '@sveltejs/kit';
 import { renderConsultationPdf } from '#lib/server/consult-pdf';
-import { loadConsultationReport } from '#lib/server/consult-report';
+import { loadSoloConsultationReport } from '#lib/server/solo-report';
 import { doctorForUser } from '#lib/server/clinic';
 
 export async function GET({ locals, params }) {
 	if (!locals.user || locals.user.role !== 'doctor') error(401, 'Sign in required');
 	const doctor = await doctorForUser(locals.user.id);
 	if (!doctor) error(403, 'Sign in required');
-	const report = await loadConsultationReport(
+	const report = await loadSoloConsultationReport(
 		{
 			id: Number(doctor.id),
 			name: String(doctor.name ?? ''),

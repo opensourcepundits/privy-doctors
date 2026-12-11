@@ -18,10 +18,9 @@
 	let editingId = $state<number | null>(null);
 	let medicineCompletes = $state('');
 	let medicineInstruction = $state('');
-	let completesOn = $state('');
+	let completesOn = $derived(isoDate(data.consult.completes_on));
 	let photoPicked = $state(false);
 	let savingMed = $state(false);
-	let loadedId = 0;
 
 	let confirmOpen = $state(false);
 	let confirmTitle = $state('');
@@ -96,13 +95,6 @@
 		medQuery = med.name;
 		medList = false;
 	}
-
-	$effect.pre(() => {
-		const next = isoDate(data.consult.completes_on);
-		if (loadedId === data.consult.id) return;
-		loadedId = data.consult.id;
-		completesOn = next;
-	});
 
 	const meds = $derived(data.consult.orders.filter((order) => order.kind === 'medication'));
 </script>
@@ -333,8 +325,8 @@
 		<p class="text-xs text-muted">Upload a photo instead of typing each medicine.</p>
 		{#each data.consult.photos as photo (photo.id)}
 			<div class="flex items-start justify-between gap-2 rounded-xl border border-line bg-surface-subtle p-2.5">
-				<a href="/files/prescriptions/{photo.id}" target="_blank" rel="noreferrer">
-					<img class="max-h-48 rounded-lg border border-line bg-surface object-contain" src="/files/prescriptions/{photo.id}" alt={photo.file_name} loading="lazy" decoding="async" />
+				<a href="/doctors/app/files/prescriptions/{photo.id}" target="_blank" rel="noreferrer">
+					<img class="max-h-48 rounded-lg border border-line bg-surface object-contain" src="/doctors/app/files/prescriptions/{photo.id}" alt={photo.file_name} loading="lazy" decoding="async" />
 					<span class="mt-1 block text-xs text-muted">{photo.file_name}</span>
 				</a>
 				<form

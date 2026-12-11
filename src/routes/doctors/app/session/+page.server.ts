@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
-import { cancelConsult } from '#lib/server/clinic';
 import { requireSoloDoctor } from '#lib/server/guard';
+import { soloCancelConsult } from '#lib/server/solo';
 
 export function load() {
 	redirect(303, '/doctors/app');
@@ -13,7 +13,7 @@ export const actions = {
 		const id = Number(data.get('id'));
 		const raw = String(data.get('return') ?? '');
 		const back = raw.startsWith('/doctors/app') && !raw.includes('/consult') ? raw : '';
-		const result = await cancelConsult(id, doctor.id);
+		const result = await soloCancelConsult(id, doctor.id);
 		if ('error' in result) {
 			redirect(303, `${back || '/doctors/app'}?notice=${encodeURIComponent(result.error)}`);
 		}

@@ -3,28 +3,27 @@ import { medicineTags } from '#lib/doses';
 import { liveDay, restDays } from '#lib/format';
 import { readMonitoringPlanForm } from '#lib/monitoring';
 import { priorities, priorityOf } from '#lib/priority';
-import {
-	addConsultOrder,
-	addPrescriptionPhoto,
-	consultCertificate,
-	draftConsult,
-	finalizeConsult,
-	giveVaccination,
-	medicinesCatalog,
-	monitoringPlansForConsult,
-	orderMonitoringPlan,
-	orderVaccination,
-	prescriptionPhotos,
-	recordMedicineUse,
-	removeConsultCertificate,
-	removeConsultOrder,
-	removePrescriptionPhoto,
-	saveConsultCertificate,
-	setConsultCompletion,
-	updateConsultMedication,
-	vaccinationsForConsult
-} from '#lib/server/clinic';
+import { medicinesCatalog, recordMedicineUse } from '#lib/server/clinic';
 import { requireSoloChart } from '#lib/server/guard';
+import {
+	soloAddConsultOrder,
+	soloAddPrescriptionPhoto,
+	soloConsultCertificate,
+	soloDraftConsult,
+	soloFinalizeConsult,
+	soloGiveVaccination,
+	soloMonitoringPlansForConsult,
+	soloOrderMonitoringPlan,
+	soloOrderVaccination,
+	soloPrescriptionPhotos,
+	soloRemoveConsultCertificate,
+	soloRemoveConsultOrder,
+	soloRemovePrescriptionPhoto,
+	soloSaveConsultCertificate,
+	soloSetConsultCompletion,
+	soloUpdateConsultMedication,
+	soloVaccinationsForConsult
+} from '#lib/server/solo';
 import { acceptPrescriptionPhoto, optionalImage } from '#lib/server/uploads';
 
 function completionDate(value: FormDataEntryValue | null) {
@@ -119,19 +118,19 @@ function filedNotice(filed: { medications?: number; photos?: number; certificate
 
 async function context(locals: App.Locals, pid: string) {
 	const { doctor, patient } = await requireSoloChart(locals, pid);
-	const consult = await draftConsult(patient.id, doctor.id);
+	const consult = await soloDraftConsult(patient.id, doctor.id);
 	return { doctor, patient, consult };
 }
 
 export async function load({ parent }) {
 	const { doctor, patient } = await parent();
-	const consult = await draftConsult(patient.id, doctor.id);
+	const consult = await soloDraftConsult(patient.id, doctor.id);
 	const [medicines, photos, certificate, vaccines, monitoringPlans] = await Promise.all([
 		medicinesCatalog(),
-		prescriptionPhotos(consult.id),
-		consultCertificate(consult.id),
-		vaccinationsForConsult(consult.id),
-		monitoringPlansForConsult(consult.id, patient.id)
+		soloPrescriptionPhotos(consult.id, doctor.id),
+		soloConsultCertificate(consult.id, doctor.id),
+		soloVaccinationsForConsult(consult.id, doctor.id),
+		soloMonitoringPlansForConsult(consult.id, patient.id, doctor.id)
 	]);
 	return { doctor, patient, consult, medicines, photos, certificate, vaccines, monitoringPlans, today: liveDay() };
 }
@@ -149,31 +148,32 @@ export const actions = {
 		const tagText = medicineTags([...data.getAll('frequency'), ...data.getAll('meal')].map(String)).text;
 		const orderId = Number(data.get('id'));
 		if (orderId) {
-			const result = await updateConsultMedication(consult.id, orderId, doctor.id, doctor.name, title, completes, tagText, instruction);
+			const result = await soloUpdateConsultMedication(consult.id, orderId, doctor.id, doctor.name, title, completes, tagText, instruction);
 			if ('error' in result) return { message: result.error };
 			return { saved: true };
 		}
-		await addConsultOrder(consult.id, 'medication', title, '', instruction, completes, tagText);
+		await soloAddConsultOrder(consult.id, doctor.id, 'medication', title, '', instruction, completes, tagText);
 		await recordMedicineUse(doctor.id, doctor.name, title, '');
 		return { saved: true };
 	},
 	test: async ({ request, params, locals }) => {
-		const { consult } = await context(locals, params.pid);
+		const { consult, doctor } = await context(locals, params.pid);
 		const data = await request.formData();
 		const title = String(data.get('title') ?? '').trim();
 		if (!title) return { message: 'Name the test.' };
 		const priority = priorityOf(String(data.get('detail') ?? ''));
 		if (!priority) return { message: `Choose a priority: ${priorities.join(', ')}.` };
-		await addConsultOrder(consult.id, 'test', title, priority, '');
+		await soloAddConsultOrder(consult.id, doctor.id, 'test', title, priority, '');
 		return { saved: true };
 	},
 	give: async ({ request, params, locals }) => {
-		const { consult } = await context(locals, params.pid);
+		const { consult, doctor } = await context(locals, params.pid);
 		const data = await request.formData();
 		const proof = await optionalImage(data.get('proof'));
 		if (proof && 'error' in proof) return { message: proof.error, vaccine: 'give' as const };
-		const result = await giveVaccination(
+		const result = await soloGiveVaccination(
 			consult.id,
+			doctor.id,
 			{
 				name: String(data.get('name') ?? ''),
 				givenOn: String(data.get('given_on') ?? ''),
@@ -187,44 +187,44 @@ export const actions = {
 		return { saved: true };
 	},
 	orderVaccine: async ({ request, params, locals }) => {
-		const { consult } = await context(locals, params.pid);
+		const { consult, doctor } = await context(locals, params.pid);
 		const data = await request.formData();
-		const result = await orderVaccination(consult.id, String(data.get('name') ?? ''), String(data.get('note') ?? ''));
+		const result = await soloOrderVaccination(consult.id, doctor.id, String(data.get('name') ?? ''), String(data.get('note') ?? ''));
 		if ('error' in result) return { message: result.error, vaccine: 'order' as const };
 		return { saved: true };
 	},
 	orderMonitoring: async ({ request, params, locals }) => {
-		const { consult } = await context(locals, params.pid);
+		const { consult, doctor } = await context(locals, params.pid);
 		const data = await request.formData();
 		const parsed = readMonitoringPlanForm(data, liveDay());
 		if ('error' in parsed) return { message: parsed.error, monitoring: true };
-		const result = await orderMonitoringPlan(consult.id, parsed.value);
+		const result = await soloOrderMonitoringPlan(consult.id, doctor.id, parsed.value);
 		if ('error' in result) return { message: result.error, monitoring: true };
 		return { saved: true };
 	},
 	completion: async ({ request, params, locals }) => {
-		const { consult } = await context(locals, params.pid);
+		const { consult, doctor } = await context(locals, params.pid);
 		const data = await request.formData();
 		const completes = completionDate(data.get('completes_on'));
 		if (completes === false) return { message: 'Enter a valid completion date for the prescription.' };
-		await setConsultCompletion(consult.id, completes);
+		await soloSetConsultCompletion(consult.id, doctor.id, completes);
 		return { saved: true };
 	},
 	remove: async ({ request, params, locals }) => {
-		const { consult } = await context(locals, params.pid);
+		const { consult, doctor } = await context(locals, params.pid);
 		const data = await request.formData();
-		await removeConsultOrder(Number(data.get('id')), consult.id);
+		await soloRemoveConsultOrder(Number(data.get('id')), consult.id, doctor.id);
 		return { saved: true };
 	},
 	photo: async ({ request, params, locals }) => {
-		const { consult } = await context(locals, params.pid);
+		const { consult, doctor } = await context(locals, params.pid);
 		const data = await request.formData();
 		const file = data.get('photo');
 		if (!(file instanceof File)) return { message: 'Choose a photo of the prescription.' };
 		const accepted = await acceptPrescriptionPhoto(file);
 		if ('error' in accepted) return { message: accepted.error };
 		try {
-			const saved = await addPrescriptionPhoto(consult.id, accepted.name, accepted.bytes, accepted.ext, accepted.type);
+			const saved = await soloAddPrescriptionPhoto(consult.id, doctor.id, accepted.name, accepted.bytes, accepted.ext, accepted.type);
 			if (saved && 'error' in saved) return { message: saved.error };
 		} catch (error) {
 			console.error(error);
@@ -233,7 +233,7 @@ export const actions = {
 		return { saved: true };
 	},
 	certificate: async ({ request, params, locals }) => {
-		const { consult } = await context(locals, params.pid);
+		const { consult, doctor } = await context(locals, params.pid);
 		const data = await request.formData();
 		const draft = certificateFields(data);
 		const kept = {
@@ -243,7 +243,7 @@ export const actions = {
 			issuedOn: draft.issuedOn
 		};
 		if ('error' in draft) return { message: draft.error, certificateOpen: true, certificateDraft: kept };
-		const saved = await saveConsultCertificate(consult.id, {
+		const saved = await soloSaveConsultCertificate(consult.id, doctor.id, {
 			reason: draft.reason,
 			restFrom: draft.restFrom,
 			restUntil: draft.restUntil,
@@ -253,18 +253,18 @@ export const actions = {
 		return { certificateSaved: true };
 	},
 	removeCertificate: async ({ params, locals }) => {
-		const { consult } = await context(locals, params.pid);
-		await removeConsultCertificate(consult.id);
+		const { consult, doctor } = await context(locals, params.pid);
+		await soloRemoveConsultCertificate(consult.id, doctor.id);
 		return { saved: true };
 	},
 	removePhoto: async ({ request, params, locals }) => {
-		const { consult } = await context(locals, params.pid);
+		const { consult, doctor } = await context(locals, params.pid);
 		const data = await request.formData();
-		await removePrescriptionPhoto(Number(data.get('id')), consult.id);
+		await soloRemovePrescriptionPhoto(Number(data.get('id')), consult.id, doctor.id);
 		return { saved: true };
 	},
 	finalize: async ({ request, params, locals }) => {
-		const { consult, patient } = await context(locals, params.pid);
+		const { consult, doctor, patient } = await context(locals, params.pid);
 		const data = await request.formData();
 		const draft = chargesFrom(data);
 		const completes = completionDate(data.get('completes_on'));
@@ -274,7 +274,7 @@ export const actions = {
 		if ('error' in draft) return { message: draft.error, completesOn: completes ?? '', ...kept };
 		if (!consultTitle) return { message: 'Enter the consultation title.', completesOn: completes ?? '', ...kept };
 		if (consultTitle.length > 160) return { message: 'Keep the consultation title to 160 characters.', completesOn: completes ?? '', ...kept };
-		const filed = await finalizeConsult(consult.id, completes, draft.lines, consultTitle);
+		const filed = await soloFinalizeConsult(consult.id, doctor.id, completes, draft.lines, consultTitle);
 		if (filed && 'error' in filed) return { message: filed.error, completesOn: completes ?? '', ...kept };
 		const notice = filedNotice(filed);
 		redirect(303, `/doctors/app/patients/${patient.pid}?tab=consults&notice=${encodeURIComponent(notice)}`);

@@ -105,6 +105,7 @@ export function patientCalendarLinks(): CalendarLinks {
 }
 
 export function doctorCalendarLinks(pid: string, basePath = '/doctor'): CalendarLinks {
+	const fileBase = basePath === '/doctor' ? '/files' : `${basePath}/files`;
 	return {
 		visit: (id) => `${basePath}/patients/${pid}/visits/${id}`,
 		consult: (id, live) =>
@@ -115,7 +116,7 @@ export function doctorCalendarLinks(pid: string, basePath = '/doctor'): Calendar
 		monitoring: (planId) => `${basePath}/patients/${pid}/monitoring?plan=${planId}`,
 		prescription: (orderId) => `${basePath}/patients/${pid}/prescriptions/${orderId}`,
 		vaccination: () => `${basePath}/patients/${pid}?tab=tasks`,
-		task: (id, hasPdf) => (hasPdf ? `/files/tasks/${id}` : `${basePath}/patients/${pid}?tab=tasks`),
+		task: (id, hasPdf) => (hasPdf ? `${fileBase}/tasks/${id}` : `${basePath}/patients/${pid}?tab=tasks`),
 		certificate: (id) => `${basePath}/patients/${pid}/certificates/${id}`
 	};
 }

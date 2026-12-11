@@ -1,8 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { liveDay } from '#lib/format';
-import { doctorForUser, draftConsult, patientByPid } from '#lib/server/clinic';
+import { doctorForUser } from '#lib/server/clinic';
 import { requireSoloDoctor } from '#lib/server/guard';
-import { createSoloPatient, soloPatientAllowed, soloPatientsForDoctor } from '#lib/server/solo';
+import { createSoloPatient, soloDraftConsult, soloPatientByPid, soloPatientsForDoctor } from '#lib/server/solo';
 
 const sexes = ['Female', 'Male'] as const;
 
@@ -25,11 +25,11 @@ export const actions = {
 		const data = await request.formData();
 		const pid = String(data.get('pid') ?? '').trim();
 		if (!pid) return fail(400, { message: 'Select a patient to start the consultation.' });
-		const patient = await patientByPid(pid);
-		if (!patient || !(await soloPatientAllowed(patient.id, doctor.id))) {
+		const patient = await soloPatientByPid(doctor.id, pid);
+		if (!patient) {
 			return fail(404, { message: 'That patient could not be found in your directory.' });
 		}
-		await draftConsult(patient.id, doctor.id);
+		await soloDraftConsult(patient.id, doctor.id);
 		redirect(303, `/doctors/app/patients/${patient.pid}/consult`);
 	},
 	register: async ({ request, locals }) => {
@@ -85,7 +85,7 @@ export const actions = {
 			passport
 		});
 		if ('error' in created) return fail(400, { ...entered, message: created.error });
-		await draftConsult(created.patient.id, doctor.id);
+		await soloDraftConsult(created.patient.id, doctor.id);
 		redirect(303, `/doctors/app/patients/${created.patient.pid}/consult`);
 	}
 };
