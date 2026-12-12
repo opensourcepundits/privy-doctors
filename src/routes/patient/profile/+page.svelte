@@ -3,7 +3,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import { ageLabel, formatDate, initials, liveProcedureYear } from '#lib/format';
+	import { ageLabel, formatDate, initials, liveDay, liveProcedureYear } from '#lib/format';
 	import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import NotificationSettingsCard from '#lib/components/NotificationSettingsCard.svelte';
@@ -209,7 +209,7 @@
 						]}
 					/>
 				{:else if kind === 'date'}
-					<DatePicker id={inputId} bind:value={draft} />
+					<DatePicker id={inputId} max={field === 'dob' ? liveDay() : ''} bind:value={draft} />
 				{:else}
 					<input id={inputId} class="field" type={kind} bind:value={draft} autocomplete="off" />
 				{/if}
@@ -351,7 +351,7 @@
 		bind:open={identityOpen}
 	>
 		{@render editor('first_name', 'First name', 'text')}
-		{@render editor('last_name', 'Last name', 'text')}
+		{@render editor('last_name', 'Surname', 'text')}
 		{@render editor('other_names', 'Other names', 'text')}
 		{@render editor('dob', 'Date of birth', 'date')}
 		{@render editor('sex', 'Sex', 'sex')}

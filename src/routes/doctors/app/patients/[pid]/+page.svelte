@@ -13,7 +13,7 @@
 	import VaxxList from '#lib/components/VaxxList.svelte';
 	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import { buildFullCalendarEvents, doctorCalendarLinks, filterCalendarEventsBySlice } from '#lib/care-calendar';
-	import { ageLabel, asDate, formatDate, formatMonthDay, formatYear, isoDate } from '#lib/format';
+	import { ageLabel, asDate, formatDate, formatMonthDay, formatYear, isoDate, liveDay } from '#lib/format';
 	import { byRecent, historyEvents, type HistorySlice, type TimelineEvent } from '#lib/history';
 	import type { PageProps } from './$types';
 
@@ -358,7 +358,7 @@
 
 	{#if showEdit}
 		<form
-			class="card mt-4 max-w-2xl space-y-3"
+			class="card mt-4 max-w-2xl space-y-3 lg:mx-auto"
 			method="POST"
 			action="?/updatePatient"
 			use:enhance={() => {
@@ -382,7 +382,7 @@
 					<input class="field mt-1" id="edit-first-name" name="first_name" required value={data.patient.first_name} />
 				</label>
 				<label class="block text-sm font-semibold text-ink" for="edit-last-name">
-					Last name <span class="text-danger-fg" aria-hidden="true">*</span>
+					Surname <span class="text-danger-fg" aria-hidden="true">*</span>
 					<input class="field mt-1" id="edit-last-name" name="last_name" required value={data.patient.last_name} />
 				</label>
 			</div>
@@ -393,7 +393,7 @@
 			<div class="grid gap-3 sm:grid-cols-3">
 				<div class="block">
 					<label class="block text-sm font-semibold text-ink" for="edit-dob">Date of birth</label>
-					<DatePicker class="mt-1" id="edit-dob" name="dob" value={isoDate(data.patient.dob)} />
+					<DatePicker class="mt-1" id="edit-dob" name="dob" max={liveDay()} value={isoDate(data.patient.dob)} />
 				</div>
 				<div class="block">
 					<label class="block text-sm font-semibold text-ink" for="edit-sex">Sex <span class="text-danger-fg" aria-hidden="true">*</span></label>
@@ -496,7 +496,7 @@
 <section class="px-3 py-4 sm:px-4 lg:px-0">
 	{#if isOnlyLabs}
 		<form
-			class="card mb-6 max-w-3xl space-y-3"
+			class="card mb-6 max-w-3xl space-y-3 lg:mx-auto"
 			method="POST"
 			action="?/orderLab"
 			use:enhance={() => {
