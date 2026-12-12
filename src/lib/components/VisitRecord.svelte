@@ -378,7 +378,7 @@
 		</article>
 	{/if}
 
-	{#if monitoringOrders.length}
+	{#if !solo && monitoringOrders.length}
 		<article class="card">
 			<div class="flex items-center justify-between gap-2">
 				<p class="kicker">Monitoring plans</p>

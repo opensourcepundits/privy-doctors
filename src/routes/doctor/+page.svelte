@@ -7,21 +7,14 @@
 	import Mention from '#lib/components/Mention.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import Badge from '#lib/components/Badge.svelte';
-	import { CLINIC_DAY, ageLabel, appointmentStatus, dayRelation, formatLongDate, formatTime, toLive } from '#lib/format';
+	import { CLINIC_DAY, ageLabel, appointmentStatus, dayRelation, formatDayParts, formatLongDate, formatTime } from '#lib/format';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	const practice = $derived(
 		data.doctor.practice.includes(data.doctor.specialty) ? data.doctor.practice : `${data.doctor.practice} · ${data.doctor.specialty}`
 	);
-	const dayParts = (value: Date | string) => {
-		const date = toLive(value);
-		return {
-			weekday: new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(date),
-			day: new Intl.DateTimeFormat('en-US', { day: 'numeric' }).format(date),
-			month: new Intl.DateTimeFormat('en-US', { month: 'short' }).format(date)
-		};
-	};
+	const dayParts = (value: Date | string) => formatDayParts(value);
 </script>
 
 <header class="px-4 pt-5 lg:px-0 lg:pt-6">

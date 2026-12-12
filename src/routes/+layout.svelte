@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
@@ -39,12 +40,22 @@
 		}
 	}
 
+	if (browser) {
+		syncBrowserTimeZoneCookie();
+	}
+
 	onMount(() => {
 		syncBrowserTimeZoneCookie();
 		pwa.init();
+		const onVisible = () => {
+			if (document.visibilityState === 'visible') syncBrowserTimeZoneCookie();
+		};
+		document.addEventListener('visibilitychange', onVisible);
+		return () => document.removeEventListener('visibilitychange', onVisible);
 	});
 
 	afterNavigate(async (navigation) => {
+		syncBrowserTimeZoneCookie();
 		const pathname = navigation.to?.url.pathname ?? page.url.pathname;
 		if (navigator.onLine && (pathname === '/login' || pathname === '/doctors/login')) {
 			void pwa.clearOfflineData();

@@ -3927,7 +3927,7 @@ export async function taskOwned(id: number, patientId: number) {
 export async function saveTaskResult(id: number, patientId: number, fileName: string, storedName: string) {
 	const [task] = await client`
 		UPDATE patient_tasks
-		SET status = 'received', file_name = ${await sealText(patientId, 'file_name', fileName)}, stored_name = ${storedName}, uploaded_at = NOW()
+		SET status = 'received', file_name = ${await sealText(patientId, 'file_name', fileName)}, stored_name = ${storedName}, uploaded_at = ${nowLocal().stamp}
 		WHERE id = ${id} AND patient_id = ${patientId}
 		RETURNING id
 	`;

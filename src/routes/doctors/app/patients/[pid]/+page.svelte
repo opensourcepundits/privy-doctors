@@ -13,7 +13,7 @@
 	import VaxxList from '#lib/components/VaxxList.svelte';
 	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import { buildFullCalendarEvents, doctorCalendarLinks, filterCalendarEventsBySlice } from '#lib/care-calendar';
-	import { ageLabel, asDate, formatDate, isoDate } from '#lib/format';
+	import { ageLabel, asDate, formatDate, formatMonthDay, formatYear, isoDate } from '#lib/format';
 	import { byRecent, historyEvents, type HistorySlice, type TimelineEvent } from '#lib/history';
 	import type { PageProps } from './$types';
 
@@ -189,8 +189,8 @@
 				events.push({
 					at: date.getTime(),
 					rank: consult.id,
-					day: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(date),
-					year: String(date.getFullYear()),
+					day: formatMonthDay(consult.started_at),
+					year: formatYear(consult.started_at),
 					kind: 'Consultation',
 					tone: 'bg-brand',
 					title: note.split('\n')[0]?.slice(0, 80) || 'Consultation in progress',
@@ -241,8 +241,8 @@
 			const date = asDate(order.ordered_at);
 			return {
 				at: date.getTime(),
-				day: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(date),
-				year: String(date.getFullYear()),
+				day: formatMonthDay(order.ordered_at),
+				year: formatYear(order.ordered_at),
 				kind: 'Prescription',
 				tone: order.status === 'completed' ? 'bg-success' : order.status === 'ceased' ? 'bg-muted' : 'bg-brand',
 				title: `Order #${order.code}`,
@@ -526,7 +526,7 @@
 			</button>
 		</form>
 	{:else if isOnlyTasks && displayMode === 'timeline'}
-		<p class="mb-3 max-w-2xl text-sm text-muted">Tests, vaccinations, and monitoring plans recorded by you during consultations.</p>
+		<p class="mb-3 max-w-2xl text-sm text-muted">Tests and vaccinations recorded by you during consultations.</p>
 	{/if}
 	{#await data.chart}
 		<Skeleton count={4} />

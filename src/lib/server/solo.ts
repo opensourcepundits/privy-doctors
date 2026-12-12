@@ -196,7 +196,7 @@ export async function createSoloPatient(
 	const [row] = await client`
 		INSERT INTO dr_only_patients (
 			doctor_id, pid, first_name, last_name, other_names, dob, sex,
-			blood_type, allergies, conditions, surgeries, phone, nic, passport
+			blood_type, allergies, conditions, surgeries, phone, nic, passport, created_at
 		)
 		VALUES (
 			${doctorId},
@@ -216,7 +216,8 @@ export async function createSoloPatient(
 			'[]'::jsonb,
 			${phone},
 			${nic},
-			${passport}
+			${passport},
+			${nowLocal().stamp}
 		)
 		RETURNING *
 	`;
@@ -608,11 +609,11 @@ export async function scheduleSoloAppointment(
 
 	await client`
 		INSERT INTO dr_only_appointments (
-			doctor_id, patient_id, starts_at, duration_min, title, reason, status, location, last_visit_label
+			doctor_id, patient_id, starts_at, duration_min, title, reason, status, location, last_visit_label, created_at
 		)
 		VALUES (
 			${doctor.id}, ${patient.id}, ${startsAt}, ${duration}, ${title}, ${reason}, 'confirmed',
-			${location}, 'Scheduled in clinic'
+			${location}, 'Scheduled in clinic', ${nowLocal().stamp}
 		)
 	`;
 	return { ok: true as const };
