@@ -6,7 +6,7 @@
 	import Select from '#lib/components/Select.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import DatePicker from '#lib/components/ui/DatePicker.svelte';
-	import { ageLabel, initials } from '#lib/format';
+	import { ageLabel, initials, liveDay } from '#lib/format';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -59,7 +59,7 @@
 
 {#if data.intent === 'consult' && showNew}
 	<form
-		class="card mx-4 mt-4 space-y-3 lg:mx-0 lg:max-w-xl"
+		class="card mx-4 mt-4 space-y-3 lg:mx-auto lg:max-w-xl"
 		method="POST"
 		action="?intent=consult&/register"
 		use:enhance={() => {
@@ -83,7 +83,7 @@
 				<input class="field mt-1" id="first-name" name="first_name" required autocomplete="off" value={form?.firstName ?? ''} />
 			</label>
 			<label class="block text-sm font-semibold text-ink" for="last-name">
-				Last name <span class="text-danger-fg" aria-hidden="true">*</span>
+				Surname <span class="text-danger-fg" aria-hidden="true">*</span>
 				<input class="field mt-1" id="last-name" name="last_name" required autocomplete="off" value={form?.lastName ?? ''} />
 			</label>
 		</div>
@@ -95,7 +95,7 @@
 		<div class="grid gap-3 sm:grid-cols-2">
 			<div class="block">
 				<label class="block text-sm font-semibold text-ink" for="dob">Date of birth</label>
-				<DatePicker class="mt-1" id="dob" name="dob" value={form?.dob ?? ''} />
+				<DatePicker class="mt-1" id="dob" name="dob" max={liveDay()} value={form?.dob ?? ''} />
 			</div>
 			<div class="block">
 				<label class="block text-sm font-semibold text-ink" for="sex">

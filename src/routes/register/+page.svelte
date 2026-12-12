@@ -4,6 +4,7 @@
 	import PasswordField from '#lib/components/PasswordField.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import DatePicker from '#lib/components/ui/DatePicker.svelte';
+	import { liveDay } from '#lib/format';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -46,7 +47,7 @@
 			</div>
 			<div>
 				<label class="block text-sm font-semibold text-ink" for="lastName">
-					Last name <span class="text-danger-fg" aria-hidden="true">*</span>
+					Surname <span class="text-danger-fg" aria-hidden="true">*</span>
 				</label>
 				<input class="field mt-1" id="lastName" name="lastName" autocomplete="family-name" required value={form?.lastName ?? ''} />
 			</div>
@@ -100,7 +101,7 @@
 			<label class="block text-sm font-semibold text-ink" for="dob">
 				Date of birth <span class="font-normal text-muted">(optional)</span>
 			</label>
-			<DatePicker class="mt-1" id="dob" name="dob" value={form?.dob ?? ''} />
+			<DatePicker class="mt-1" id="dob" name="dob" max={liveDay()} value={form?.dob ?? ''} />
 		</div>
 		<fieldset class="min-w-0 space-y-3 border-0 p-0">
 			<legend class="text-sm font-semibold text-ink">

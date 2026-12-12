@@ -101,26 +101,22 @@ function normalizePatient(row: Record<string, unknown>): DrOnlyPatient {
 	};
 }
 
-function fullNameSortKey(patient: { first_name: string; last_name: string }) {
-	return `${patient.first_name} ${patient.last_name}`.trim();
-}
-
 export function sortPatientsAlphabetically<T extends { first_name: string; last_name: string; id: number }>(rows: T[]): T[] {
 	return [...rows].sort(
 		(a, b) =>
-			fullNameSortKey(a).localeCompare(fullNameSortKey(b), undefined, { sensitivity: 'base' }) ||
-			a.last_name.localeCompare(b.last_name, undefined, { sensitivity: 'base' }) ||
-			a.first_name.localeCompare(b.first_name, undefined, { sensitivity: 'base' }) ||
+			a.last_name.trim().localeCompare(b.last_name.trim(), undefined, { sensitivity: 'base' }) ||
+			a.first_name.trim().localeCompare(b.first_name.trim(), undefined, { sensitivity: 'base' }) ||
 			a.id - b.id
 	);
 }
 
 function patientHaystack(patient: DrOnlyPatient) {
 	return [
-		patient.first_name,
 		patient.last_name,
+		patient.first_name,
 		patient.other_names,
 		`${patient.first_name} ${patient.last_name}`,
+		`${patient.last_name}, ${patient.first_name}`,
 		patient.pid,
 		patient.nic,
 		patient.passport,

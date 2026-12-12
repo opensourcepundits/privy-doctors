@@ -85,7 +85,7 @@
 	{#if showScheduleForm}
 		<section class="px-4 pt-4 lg:px-0" aria-labelledby="schedule-visit-heading">
 			<form
-				class="card max-w-2xl space-y-3"
+				class="card max-w-2xl space-y-3 lg:mx-auto"
 				method="POST"
 				action="?/schedule"
 				use:enhance={() => {
@@ -124,7 +124,7 @@
 								bind:value={selectedPid}
 								options={schedule.patients.map((p) => ({
 									value: p.pid,
-									label: `${p.first_name} ${p.last_name} (${p.pid})`
+									label: `${p.last_name}, ${p.first_name}`
 								}))}
 							/>
 						</label>

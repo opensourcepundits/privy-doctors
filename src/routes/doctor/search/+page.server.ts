@@ -119,7 +119,7 @@ export const actions = {
 		const passport = String(data.get('passport') ?? '').trim();
 		const entered = { offerNew: true, firstName, lastName, otherNames, dob, sex, phone, nic, passport, name: `${firstName} ${lastName}`.trim() };
 
-		if (!firstName || !lastName) return fail(400, { ...entered, message: 'Enter a first and last name.' });
+		if (!firstName || !lastName) return fail(400, { ...entered, message: 'Enter a first name and surname.' });
 		if (otherNames.length > 120) return fail(400, { ...entered, message: 'Keep other names to 120 characters.' });
 		if (dob && (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || Number.isNaN(Date.parse(dob)) || dob < '1900-01-01' || dob > liveDay())) {
 			return fail(400, { ...entered, message: 'Enter a valid date of birth on or before today.' });

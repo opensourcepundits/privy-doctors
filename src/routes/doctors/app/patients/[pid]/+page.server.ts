@@ -48,7 +48,7 @@ export const actions = {
 		const allergies = parseList(String(data.get('allergies') ?? ''));
 		const conditions = parseList(String(data.get('conditions') ?? ''));
 
-		if (!firstName || !lastName) return fail(400, { editOpen: true, editError: 'Enter a first and last name.' });
+		if (!firstName || !lastName) return fail(400, { editOpen: true, editError: 'Enter a first name and surname.' });
 		if (otherNames.length > 120) return fail(400, { editOpen: true, editError: 'Keep other names to 120 characters.' });
 		if (dob && (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || Number.isNaN(Date.parse(dob)) || dob < '1900-01-01' || dob > liveDay())) {
 			return fail(400, { editOpen: true, editError: 'Enter a valid date of birth on or before today.' });
