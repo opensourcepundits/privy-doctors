@@ -17,13 +17,20 @@ function activeClock(): ClockContext | null {
 	return clockProvider ? clockProvider() : null;
 }
 
+export function hasActiveClock(): boolean {
+	const clock = activeClock();
+	return Boolean(clock?.timeZone || clock?.offsetMinutes != null);
+}
+
+const TZ_SUFFIX_RE = /(?:[zZ]|[+-]\d{2}(?::?\d{2})?)$/;
+
 function isWallClockValue(value: Date | string) {
 	if (typeof value !== 'string') return false;
 	const trimmed = value.trim();
 	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return true;
 	return (
 		/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?$/.test(trimmed) &&
-		!/(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(trimmed)
+		!TZ_SUFFIX_RE.test(trimmed)
 	);
 }
 
@@ -129,12 +136,23 @@ export function liveCopy(text: string) {
 
 export function asDate(value: Date | string) {
 	if (value instanceof Date) return new Date(value.getTime());
-	if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date(`${value}T00:00:00`);
-	const wall = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(value);
-	if (wall && !/(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(value)) {
+	const trimmed = value.trim();
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return new Date(`${trimmed}T00:00:00`);
+	const wall = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(trimmed);
+	if (wall && !TZ_SUFFIX_RE.test(trimmed)) {
 		return new Date(Number(wall[1]), Number(wall[2]) - 1, Number(wall[3]), Number(wall[4]), Number(wall[5]), Number(wall[6] ?? 0));
 	}
-	return new Date(value);
+	// Normalize Postgres timestamptz strings like "2026-12-11 22:02:00.123456+00"
+	// into strict ISO-8601 so every browser (including WebKit/Safari) parses the UTC offset accurately.
+	const pgTz = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?)([+-]\d{2})(?::?(\d{2}))?$/.exec(trimmed);
+	if (pgTz) {
+		return new Date(`${pgTz[1]}T${pgTz[2]}${pgTz[3]}:${pgTz[4] ?? '00'}`);
+	}
+	const shortTz = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?)([+-]\d{2})$/.exec(trimmed);
+	if (shortTz) {
+		return new Date(`${shortTz[1]}${shortTz[2]}:00`);
+	}
+	return new Date(trimmed);
 }
 
 export function formatDate(value: Date | string | null | undefined) {
@@ -148,7 +166,7 @@ export function formatDate(value: Date | string | null | undefined) {
 
 export function formatExactDate(value: Date | string | null | undefined) {
 	if (!value) return '';
-	if (typeof value === 'string') {
+	if (typeof value === 'string' && isWallClockValue(value)) {
 		const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
 		if (match) {
 			const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
@@ -159,8 +177,26 @@ export function formatExactDate(value: Date | string | null | undefined) {
 			}).format(date);
 		}
 	}
-	const date = value instanceof Date ? value : new Date(value);
+	const date = asDate(value);
 	if (Number.isNaN(date.getTime())) return '';
+	const clock = activeClock();
+	if (clock?.timeZone) {
+		return new Intl.DateTimeFormat('en-US', {
+			month: 'short',
+			day: 'numeric',
+			year: 'numeric',
+			timeZone: clock.timeZone
+		}).format(date);
+	}
+	if (clock?.offsetMinutes != null) {
+		const shifted = new Date(date.getTime() + clock.offsetMinutes * 60_000);
+		return new Intl.DateTimeFormat('en-US', {
+			month: 'short',
+			day: 'numeric',
+			year: 'numeric',
+			timeZone: 'UTC'
+		}).format(shifted);
+	}
 	return new Intl.DateTimeFormat('en-US', {
 		month: 'short',
 		day: 'numeric',
@@ -236,6 +272,27 @@ export function formatTime(value: Date | string) {
 		hour: 'numeric',
 		minute: '2-digit'
 	});
+}
+
+export function formatMonthDay(value: Date | string) {
+	return formatInActiveClock(value, {
+		month: 'short',
+		day: 'numeric'
+	});
+}
+
+export function formatYear(value: Date | string) {
+	return formatInActiveClock(value, {
+		year: 'numeric'
+	});
+}
+
+export function formatDayParts(value: Date | string) {
+	return {
+		weekday: formatInActiveClock(value, { weekday: 'short' }),
+		day: formatInActiveClock(value, { day: 'numeric' }),
+		month: formatInActiveClock(value, { month: 'short' })
+	};
 }
 
 export function ageOn(dob: Date | string | null | undefined, today = liveDay()) {

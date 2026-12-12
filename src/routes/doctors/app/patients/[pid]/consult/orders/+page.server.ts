@@ -1,7 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { medicineTags } from '#lib/doses';
 import { liveDay, restDays } from '#lib/format';
-import { readMonitoringPlanForm } from '#lib/monitoring';
 import { priorities, priorityOf } from '#lib/priority';
 import { medicinesCatalog, recordMedicineUse } from '#lib/server/clinic';
 import { requireSoloChart } from '#lib/server/guard';
@@ -12,8 +11,6 @@ import {
 	soloDraftConsult,
 	soloFinalizeConsult,
 	soloGiveVaccination,
-	soloMonitoringPlansForConsult,
-	soloOrderMonitoringPlan,
 	soloOrderVaccination,
 	soloPrescriptionPhotos,
 	soloRemoveConsultCertificate,
@@ -125,14 +122,13 @@ async function context(locals: App.Locals, pid: string) {
 export async function load({ parent }) {
 	const { doctor, patient } = await parent();
 	const consult = await soloDraftConsult(patient.id, doctor.id);
-	const [medicines, photos, certificate, vaccines, monitoringPlans] = await Promise.all([
+	const [medicines, photos, certificate, vaccines] = await Promise.all([
 		medicinesCatalog(),
 		soloPrescriptionPhotos(consult.id, doctor.id),
 		soloConsultCertificate(consult.id, doctor.id),
-		soloVaccinationsForConsult(consult.id, doctor.id),
-		soloMonitoringPlansForConsult(consult.id, patient.id, doctor.id)
+		soloVaccinationsForConsult(consult.id, doctor.id)
 	]);
-	return { doctor, patient, consult, medicines, photos, certificate, vaccines, monitoringPlans, today: liveDay() };
+	return { doctor, patient, consult, medicines, photos, certificate, vaccines, today: liveDay() };
 }
 
 export const actions = {
@@ -191,15 +187,6 @@ export const actions = {
 		const data = await request.formData();
 		const result = await soloOrderVaccination(consult.id, doctor.id, String(data.get('name') ?? ''), String(data.get('note') ?? ''));
 		if ('error' in result) return { message: result.error, vaccine: 'order' as const };
-		return { saved: true };
-	},
-	orderMonitoring: async ({ request, params, locals }) => {
-		const { consult, doctor } = await context(locals, params.pid);
-		const data = await request.formData();
-		const parsed = readMonitoringPlanForm(data, liveDay());
-		if ('error' in parsed) return { message: parsed.error, monitoring: true };
-		const result = await soloOrderMonitoringPlan(consult.id, doctor.id, parsed.value);
-		if ('error' in result) return { message: result.error, monitoring: true };
 		return { saved: true };
 	},
 	completion: async ({ request, params, locals }) => {

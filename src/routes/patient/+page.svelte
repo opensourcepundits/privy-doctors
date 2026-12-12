@@ -10,7 +10,7 @@
 	import Mention from '#lib/components/Mention.svelte';
 	import SegmentedControl from '#lib/components/SegmentedControl.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
-	import { appointmentStatus, dayRelation, formatDate, formatLongDate, formatTime, initials, isoDate, liveCopy, liveDay, restDays, toLive } from '#lib/format';
+	import { appointmentStatus, dayRelation, formatDate, formatDayParts, formatLongDate, formatTime, initials, isoDate, liveCopy, liveDay, restDays } from '#lib/format';
 	import { entryIsoDate, formatDateRange, formatMedicineSchedule, isMedicinePlan } from '#lib/monitoring';
 	import type { PageProps } from './$types';
 
@@ -26,14 +26,7 @@
 		data.circle ? data.circle.view_chart && data.circle.add_records : !data.preview
 	);
 	const clock = (value: Date | string) => formatTime(value).replace(/\s+/g, ' ');
-	const dayParts = (value: Date | string) => {
-		const date = toLive(value);
-		return {
-			weekday: new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(date),
-			day: new Intl.DateTimeFormat('en-US', { day: 'numeric' }).format(date),
-			month: new Intl.DateTimeFormat('en-US', { month: 'short' }).format(date)
-		};
-	};
+	const dayParts = (value: Date | string) => formatDayParts(value);
 </script>
 
 <header class="flex flex-col gap-4 px-4 pt-5 lg:flex-row lg:items-end lg:justify-between lg:px-0 lg:pt-6">

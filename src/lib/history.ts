@@ -1,5 +1,5 @@
 import { eyesOn } from '#lib/eyes';
-import { formatDate, formatTime, isoDate, liveProcedureYear, toLive } from '#lib/format';
+import { formatDate, formatMonthDay, formatTime, formatYear, isoDate, liveProcedureYear, toLive } from '#lib/format';
 import {
 	describeMonitoringPlan,
 	entryIsoDate,
@@ -262,8 +262,8 @@ function stamped(value: Date | string) {
 	const date = toLive(value);
 	return {
 		at: date.getTime(),
-		day: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(date),
-		year: String(date.getFullYear())
+		day: formatMonthDay(value),
+		year: formatYear(value)
 	};
 }
 

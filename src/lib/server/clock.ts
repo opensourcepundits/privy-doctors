@@ -12,7 +12,13 @@ export const TZ_OFFSET_COOKIE = 'careos_tz_offset';
 const clockStore = new AsyncLocalStorage<UserClock>();
 
 function validTimeZone(raw: string | null | undefined): string | null {
-	const value = (raw ?? '').trim();
+	if (!raw) return null;
+	let value = raw.trim();
+	try {
+		value = decodeURIComponent(value).trim();
+	} catch {
+		/* keep raw value if not percent-encoded */
+	}
 	if (!value || value.length > 80) return null;
 	try {
 		new Intl.DateTimeFormat('en-US', { timeZone: value }).format(new Date(0));
@@ -32,10 +38,12 @@ function validOffsetMinutes(raw: string | null | undefined): number | null {
 
 export function resolveUserClock(cookies: Cookies, request: Request): UserClock {
 	const cookieTz = validTimeZone(cookies.get(TZ_COOKIE));
-	const headerTz = cookieTz
-		? null
-		: validTimeZone(request.headers.get('x-vercel-ip-timezone'));
 	const offsetMinutes = validOffsetMinutes(cookies.get(TZ_OFFSET_COOKIE));
+	// Prefer device-reported cookies (IANA timezone or numeric offset) over IP geolocation.
+	const headerTz =
+		cookieTz || offsetMinutes != null
+			? null
+			: validTimeZone(request.headers.get('x-vercel-ip-timezone'));
 	return {
 		timeZone: cookieTz ?? headerTz,
 		offsetMinutes

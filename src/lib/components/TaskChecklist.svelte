@@ -500,7 +500,11 @@
 		{/each}
 	</div>
 {:else}
-	<p class="card text-sm text-muted">No tests, vaccinations, or monitoring plans are on this checklist yet.</p>
+	<p class="card text-sm text-muted">
+		{fileBase === '/files'
+			? 'No tests, vaccinations, or monitoring plans are on this checklist yet.'
+			: 'No tests or vaccinations are on this checklist yet.'}
+	</p>
 {/if}
 
 <form

@@ -4,17 +4,15 @@
 	import ConsultTimer from '#lib/components/ConsultTimer.svelte';
 	import DoseMarks from '#lib/components/DoseMarks.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import MonitoringPlanBuilder from '#lib/components/MonitoringPlanBuilder.svelte';
 	import PrescriptionPhotoField from '#lib/components/PrescriptionPhotoField.svelte';
 	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import { frequencyTags, mealTags, tagsFrom } from '#lib/doses';
 	import { formatDate, isoDate, money, restDays } from '#lib/format';
-	import { describeMonitoringPlan } from '#lib/monitoring';
 	import { priorities, priorityClass, priorityOf, prioritySwatch } from '#lib/priority';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	let open = $state<'medication' | 'test' | 'give' | 'order' | 'monitoring' | null>(null);
+	let open = $state<'medication' | 'test' | 'give' | 'order' | null>(null);
 	let sentFrom = $state('');
 	let busyKey = $state('');
 
@@ -125,7 +123,6 @@
 
 	$effect.pre(() => {
 		if (form && 'vaccine' in form && (form.vaccine === 'give' || form.vaccine === 'order')) open = form.vaccine;
-		if (form && 'monitoring' in form && form.monitoring) open = 'monitoring';
 	});
 
 	function postedCertificate() {
@@ -255,13 +252,11 @@
 	const meds = $derived(data.consult.orders.filter((order) => order.kind === 'medication'));
 	const tests = $derived(data.consult.orders.filter((order) => order.kind === 'test'));
 	const vaccines = $derived(data.consult.orders.filter((order) => order.kind === 'vaccine'));
-	const monitoringOrders = $derived(data.consult.orders.filter((order) => order.kind === 'monitoring'));
 
 	const sectionLinks = $derived([
 		{ id: 'section-rx', label: 'Rx', count: meds.length + data.photos.length },
 		{ id: 'section-diagnostics', label: 'Diagnostics', count: tests.length },
 		{ id: 'section-vaccines', label: 'Vaccines', count: vaccines.length },
-		{ id: 'section-monitoring', label: 'Monitoring', count: monitoringOrders.length },
 		{ id: 'section-billing', label: 'Bill & Cert', count: data.certificate ? 1 : 0 },
 		{ id: 'section-finalize', label: 'Finalize', count: 0 }
 	]);
@@ -272,7 +267,6 @@
 		if (data.photos.length) parts.push(`${data.photos.length} Rx ${data.photos.length === 1 ? 'photo' : 'photos'}`);
 		if (tests.length) parts.push(`${tests.length} ${tests.length === 1 ? 'diagnostic' : 'diagnostics'}`);
 		if (vaccines.length) parts.push(`${vaccines.length} ${vaccines.length === 1 ? 'vaccine' : 'vaccines'}`);
-		if (monitoringOrders.length) parts.push(`${monitoringOrders.length} monitoring`);
 		if (data.certificate) parts.push('medical cert');
 		return parts.length ? parts.join(' · ') : 'No orders drafted yet';
 	});
@@ -864,75 +858,6 @@
 						{busyKey === 'order' ? 'Saving…' : 'Save vaccination order'}
 					</button>
 				</form>
-			{/if}
-		</div>
-	</section>
-
-	<section id="section-monitoring" class="scroll-mt-52 space-y-2 lg:scroll-mt-56">
-		<div class="flex items-center justify-between gap-2">
-			<h2 class="display flex items-center gap-2 text-sm font-bold text-ink">
-				<span class="grid h-7 w-7 place-items-center rounded-lg border border-brand-tint bg-brand-soft text-brand">
-					<Icon name="monitoring" class="text-[18px]" />
-				</span>
-				Monitoring plans
-			</h2>
-			<button class="btn-sm" type="button" onclick={() => (open = open === 'monitoring' ? null : 'monitoring')}>
-				<Icon name={open === 'monitoring' ? 'close' : 'add'} class="text-base" />
-				{open === 'monitoring' ? 'Close' : 'Add monitoring plan'}
-			</button>
-		</div>
-		<p class="text-xs text-muted">
-			Record a structured monitoring routine (e.g. blood pressure &amp; heart rate, glucose, temperature, or symptom tracking) on this patient’s chart.
-		</p>
-		<div class="card space-y-2">
-			{#each monitoringOrders as order (order.id)}
-				{@const plan = data.monitoringPlans.find((item) => item.order_id === order.id)}
-				<div class="flex items-start justify-between gap-2 rounded-xl border border-line bg-surface-subtle p-2.5">
-					<div class="min-w-0">
-						<p class="text-sm font-bold text-ink">{order.title}</p>
-						{#if order.uid}
-							<p class="nums text-[11px] text-muted">
-								Order {order.uid}{#if data.consult.uid} · Consultation {data.consult.uid}{/if}
-							</p>
-						{/if}
-						<p class="mt-0.5 text-xs font-medium text-brand">
-							{plan ? describeMonitoringPlan(plan.formula, plan.starts_on, plan.ends_on) : (order.detail ?? '')}
-						</p>
-						{#if order.note}<p class="mt-0.5 text-[11px] text-muted">{order.note}</p>{/if}
-					</div>
-					<form
-						method="POST"
-						action="?/remove"
-						use:enhance={confirmingRemove({
-							title: 'Remove monitoring plan?',
-							description: `Remove ${order.title} from this consultation’s orders?`,
-							confirmLabel: 'Remove plan'
-						})}
-					>
-						<input type="hidden" name="id" value={order.id} />
-						<button
-							class="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-danger-soft hover:text-danger-fg pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-							type="submit"
-							aria-label="Remove {order.title}"
-						>
-							<Icon name="close" class="text-base" />
-						</button>
-					</form>
-				</div>
-			{:else}
-				<p class="text-sm text-muted">No monitoring plans added yet.</p>
-			{/each}
-
-			{#if open === 'monitoring'}
-				<MonitoringPlanBuilder
-					action="?/orderMonitoring"
-					today={data.today}
-					role="doctor"
-					submitLabel="Save monitoring plan"
-					message={form && 'monitoring' in form && form.monitoring && form.message ? form.message : ''}
-					oncancel={() => (open = null)}
-					onsaved={() => (open = null)}
-				/>
 			{/if}
 		</div>
 	</section>
