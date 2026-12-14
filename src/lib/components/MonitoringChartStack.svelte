@@ -555,34 +555,39 @@
 		x: number,
 		y: number,
 		label: string,
+		dateText: string,
 		svgW: number,
 		svgH: number,
 		belowY?: number
 	) {
 		const fontSize = isMobile ? 11 : 10.5;
+		const dateFontSize = isMobile ? 9.5 : 9;
 		const charW = fontSize * 0.64;
-		const padX = 7;
+		const dateCharW = dateFontSize * 0.62;
+		const padX = 8;
 		const dotSpace = 10;
-		const w = Math.max(40, Math.ceil(padX * 2 + dotSpace + label.length * charW + 4));
-		const h = isMobile ? 23 : 21;
+		const valW = dotSpace + label.length * charW;
+		const dateW = dateText.length * dateCharW;
+		const w = Math.max(54, Math.ceil(padX * 2 + Math.max(valW, dateW) + 4));
+		const h = isMobile ? 37 : 34;
 		const margin = 4;
 		const aboveBy = y - 10 - h;
 		if (aboveBy >= 3) {
 			const bx = Math.max(margin, Math.min(svgW - w - margin, x - w / 2));
 			const arrowX = Math.max(bx + 6, Math.min(bx + w - 6, x));
-			return { bx, by: aboveBy, w, h, fontSize, padX, dotSpace, arrowX, placement: 'above' as const };
+			return { bx, by: aboveBy, w, h, fontSize, dateFontSize, padX, dotSpace, arrowX, placement: 'above' as const };
 		}
 		const belowAnchor = belowY ?? y;
 		const belowBy = belowAnchor + 10;
 		if (belowBy + h <= svgH - 18) {
 			const bx = Math.max(margin, Math.min(svgW - w - margin, x - w / 2));
 			const arrowX = Math.max(bx + 6, Math.min(bx + w - 6, x));
-			return { bx, by: belowBy, w, h, fontSize, padX, dotSpace, arrowX, placement: 'below' as const };
+			return { bx, by: belowBy, w, h, fontSize, dateFontSize, padX, dotSpace, arrowX, placement: 'below' as const };
 		}
 		const sideBx =
 			x + 12 + w <= svgW - margin ? x + 12 : Math.max(margin, x - 12 - w);
 		const sideBy = Math.max(3, Math.min(svgH - 20 - h, y - h / 2));
-		return { bx: sideBx, by: sideBy, w, h, fontSize, padX, dotSpace, arrowX: x, placement: 'side' as const };
+		return { bx: sideBx, by: sideBy, w, h, fontSize, dateFontSize, padX, dotSpace, arrowX: x, placement: 'side' as const };
 	}
 
 	const reverseEntries = $derived([...filteredEntries].reverse());
@@ -596,12 +601,16 @@
 	x: number,
 	y: number,
 	label: string,
+	dateText: string,
 	color: string,
 	svgW: number,
 	svgH: number,
 	belowY?: number
 )}
-	{@const box = tooltipLayout(x, y, label, svgW, svgH, belowY)}
+	{@const box = tooltipLayout(x, y, label, dateText, svgW, svgH, belowY)}
+	{@const dateY = box.by + (isMobile ? 13 : 12)}
+	{@const valueY = box.by + box.h - (isMobile ? 7 : 6.5)}
+	{@const dotCy = valueY - (isMobile ? 4 : 3.5)}
 	<g class="pointer-events-none" aria-hidden="true">
 		{#if box.placement === 'above'}
 			<polygon
@@ -626,10 +635,19 @@
 			stroke-opacity="0.14"
 			stroke-width="1"
 		/>
-		<circle cx={box.bx + box.padX + 2.5} cy={box.by + box.h / 2} r="2.75" fill={color} />
+		<text
+			x={box.bx + box.padX}
+			y={dateY}
+			fill="#cbd5e1"
+			class="font-sans font-medium"
+			style:font-size="{box.dateFontSize}px"
+		>
+			{dateText}
+		</text>
+		<circle cx={box.bx + box.padX + 2.5} cy={dotCy} r="2.75" fill={color} />
 		<text
 			x={box.bx + box.padX + box.dotSpace}
-			y={box.by + box.h / 2 + box.fontSize * 0.35}
+			y={valueY}
 			fill="#ffffff"
 			class="font-mono font-semibold"
 			style:font-size="{box.fontSize}px"
@@ -1039,6 +1057,7 @@
 												activeBp.x,
 												activeBp.ySys,
 												`${activeBp.sys}/${activeBp.dia}${track.metric.unit ? ` ${track.metric.unit}` : ' mmHg'}`,
+												formatDate(activeBp.entry.recorded_at),
 												activeBp.color,
 												VIEW_W,
 												TRACK_H,
@@ -1196,6 +1215,7 @@
 												activeNum.x,
 												activeNum.y,
 												track.metric.unit ? `${activeNum.val} ${track.metric.unit}` : String(activeNum.val),
+												formatDate(activeNum.entry.recorded_at),
 												activeNum.color,
 												VIEW_W,
 												TRACK_H
@@ -1319,6 +1339,7 @@
 												activeScale.x,
 												activeScale.y,
 												`${activeScale.val}/${baseHi}`,
+												formatDate(activeScale.entry.recorded_at),
 												activeScale.color,
 												VIEW_W,
 												TRACK_H
@@ -1335,8 +1356,8 @@
 									})
 									.filter((p): p is NonNullable<typeof p> => p !== null)}
 								{@const activeBool = boolPoints.find((p) => p.entry.id === activeEntryId) ?? null}
-								{@const boolH = isMobile ? 96 : 88}
-								{@const boolY = 40}
+								{@const boolH = isMobile ? 106 : 98}
+								{@const boolY = 50}
 
 								<div class="mt-2 space-y-1.5">
 									<div class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-muted">
@@ -1444,6 +1465,7 @@
 												activeBool.x,
 												boolY,
 												activeBool.yes ? (track.metric.yesLabel ?? 'Taken') : (track.metric.noLabel ?? 'Skipped'),
+												formatDate(activeBool.entry.recorded_at),
 												activeBool.yes ? '#16a34a' : '#ca8a04',
 												VIEW_W,
 												boolH
