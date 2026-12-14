@@ -514,13 +514,6 @@
 		}
 	}
 
-	function inspectEntry(entry: MonitoringEntryRecord) {
-		pinnedEntryId = entry.id;
-		pinnedDay = null;
-		hoverEntryId = entry.id;
-		hoverDay = entryIsoDate(entry);
-	}
-
 	function hoverMissingDay(day: string) {
 		hoverDay = day;
 		hoverEntryId = null;
@@ -544,13 +537,6 @@
 		}
 	}
 
-	function clearHover() {
-		pinnedEntryId = null;
-		pinnedDay = null;
-		hoverEntryId = null;
-		hoverDay = null;
-	}
-
 	const activeEntryId = $derived(hoverEntryId ?? (hoverDay == null ? pinnedEntryId : null));
 
 	const hoveredEntry = $derived(
@@ -559,36 +545,10 @@
 
 	const activeDay = $derived(hoveredEntry ? entryIsoDate(hoveredEntry) : hoverDay ?? pinnedDay);
 
-	const hoveredIndex = $derived(
-		hoveredEntry ? filteredEntries.findIndex((entry) => entry.id === hoveredEntry.id) : -1
-	);
-
-	function stepEntry(delta: -1 | 1) {
-		if (!filteredEntries.length) return;
-		const base = hoveredIndex >= 0 ? hoveredIndex : delta < 0 ? filteredEntries.length : -1;
-		const nextIdx = Math.max(0, Math.min(filteredEntries.length - 1, base + delta));
-		const target = filteredEntries[nextIdx];
-		if (target) inspectEntry(target);
-	}
-
 	const crosshairX = $derived.by(() => {
 		if (hoveredEntry) return xForEntry(hoveredEntry);
 		if (activeDay) return xForDayCenter(activeDay);
 		return null;
-	});
-
-	const daySnapshot = $derived.by(() => {
-		const day = activeDay;
-		if (!day) return null;
-		const matching = filteredEntries.filter((entry) => entryIsoDate(entry) === day);
-		const missingLabels: string[] = [];
-		for (const plan of selectedPlans) {
-			const gap = missingForPlan(plan).find((item) => item.day === day);
-			if (gap) {
-				for (const slot of gap.missingSlots) missingLabels.push(slot.label);
-			}
-		}
-		return { day, entries: matching, missingLabels };
 	});
 
 	function tooltipLayout(
@@ -872,78 +832,6 @@
 					{highlightMissing ? 'Highlights on' : 'Highlight missed'}
 				</button>
 			</div>
-		{/if}
-
-		<!-- Live synchronized hover readout strip -->
-		{#if daySnapshot && viewMode === 'trend'}
-			<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-tint bg-brand-wash px-3 py-2 text-xs" role="status" aria-live="polite">
-				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-					<span class="nums font-bold text-brand">
-						{hoveredEntry
-							? `${formatDate(hoveredEntry.recorded_at)} · ${formatTime(hoveredEntry.recorded_at)}`
-							: formatDate(daySnapshot.day)}
-					</span>
-					{#if hoveredEntry}
-						{@const owner = planById(hoveredEntry.plan_id)}
-						{#if owner}
-							<span class="inline-flex items-center gap-1.5 rounded-full bg-surface px-2 py-0.5 font-semibold text-ink">
-								<span class="h-2 w-2 rounded-full" style:background={slotColorFor(owner, hoveredEntry)} aria-hidden="true"></span>
-								{slotLabelFor(owner, hoveredEntry)}
-							</span>
-							<span class="nums font-semibold text-ink">{formatEntrySummary(owner.formula, hoveredEntry.readings)}</span>
-							{#if hoveredEntry.note}
-								<span class="italic text-muted">“{hoveredEntry.note}”</span>
-							{/if}
-						{/if}
-					{:else if daySnapshot.entries.length}
-						{#each daySnapshot.entries.slice(0, 4) as item (item.id)}
-							{@const owner = planById(item.plan_id)}
-							{#if owner}
-								<span class="nums text-ink">
-									<strong>{slotLabelFor(owner, item)}:</strong> {formatEntrySummary(owner.formula, item.readings)}
-								</span>
-							{/if}
-						{/each}
-					{:else}
-						<span class="text-muted">No readings logged on this day.</span>
-					{/if}
-					{#if daySnapshot.missingLabels.length}
-						<span class="rounded-full border border-danger-border bg-danger-soft px-2 py-0.5 font-semibold text-danger-fg">
-							Missed: {daySnapshot.missingLabels.join(', ')}
-						</span>
-					{/if}
-				</div>
-				<div class="flex shrink-0 items-center gap-1.5">
-					{#if filteredEntries.length > 1}
-						<button
-							class="grid h-8 w-8 place-items-center rounded border border-brand-tint bg-surface text-ink disabled:opacity-35 pointer-coarse:h-10 pointer-coarse:w-10"
-							type="button"
-							aria-label="Previous reading"
-							disabled={hoveredIndex === 0}
-							onclick={() => stepEntry(-1)}
-						>
-							<span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_left</span>
-						</button>
-						<button
-							class="grid h-8 w-8 place-items-center rounded border border-brand-tint bg-surface text-ink disabled:opacity-35 pointer-coarse:h-10 pointer-coarse:w-10"
-							type="button"
-							aria-label="Next reading"
-							disabled={hoveredIndex >= filteredEntries.length - 1}
-							onclick={() => stepEntry(1)}
-						>
-							<span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_right</span>
-						</button>
-					{/if}
-					<button class="min-h-8 rounded px-2 py-1 text-xs font-semibold text-muted hover:bg-surface hover:text-ink pointer-coarse:min-h-10" type="button" onclick={clearHover}>Clear</button>
-				</div>
-			</div>
-		{:else if isMobile && viewMode === 'trend' && filteredEntries.length}
-			<p class="flex items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-muted">
-				<span>Tap any point on a graph to inspect values.</span>
-				<button class="min-h-8 shrink-0 font-semibold text-brand pointer-coarse:min-h-10" type="button" onclick={() => inspectEntry(filteredEntries.at(-1)!)}>
-					Inspect latest
-				</button>
-			</p>
 		{/if}
 
 		<!-- Stacked tracks -->
