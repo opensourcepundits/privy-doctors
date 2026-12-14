@@ -13,8 +13,6 @@
 		findMissingSessions,
 		formatEntrySummary,
 		isBpReading,
-		isReadingInTarget,
-		normalRangeLabel,
 		slotColorAt,
 		summarizeMetric,
 		type MonitoringEntryRecord,
@@ -97,7 +95,9 @@
 	let hiddenTrackIds = $state<string[]>([]);
 	let trackOrder = $state<string[]>([]);
 	let hoverDay = $state<string | null>(null);
+	let pinnedDay = $state<string | null>(null);
 	let hoverEntryId = $state<number | null>(null);
+	let pinnedEntryId = $state<number | null>(null);
 	let showLog = $state(false);
 
 	const activeToday = $derived(browser ? liveDay() : today || liveDay());
@@ -460,22 +460,6 @@
 		return { min, max };
 	}
 
-	function normalBandRect(
-		bandMin: number | null | undefined,
-		bandMax: number | null | undefined,
-		dom: { min: number; max: number }
-	) {
-		if (bandMin == null && bandMax == null) return null;
-		const lo = bandMin ?? dom.min;
-		const hi = bandMax ?? dom.max;
-		if (hi <= dom.min || lo >= dom.max) return null;
-		const topVal = Math.min(hi, dom.max);
-		const botVal = Math.max(lo, dom.min);
-		const yTop = yForVal(topVal, dom.min, dom.max);
-		const yBot = yForVal(botVal, dom.min, dom.max);
-		return { y: yTop, height: Math.max(1, yBot - yTop) };
-	}
-
 	function yForVal(val: number, min: number, max: number) {
 		const span = Math.max(1e-6, max - min);
 		const clamped = Math.max(min, Math.min(max, val));
@@ -504,19 +488,76 @@
 		return '#be123c';
 	}
 
-	function inspectEntry(entry: MonitoringEntryRecord) {
+	function hoverEntry(entry: MonitoringEntryRecord) {
 		hoverEntryId = entry.id;
 		hoverDay = entryIsoDate(entry);
 	}
 
+	function unhoverEntry(entry: MonitoringEntryRecord) {
+		if (hoverEntryId === entry.id) {
+			hoverEntryId = null;
+			hoverDay = null;
+		}
+	}
+
+	function tapEntry(entry: MonitoringEntryRecord) {
+		if (pinnedEntryId === entry.id) {
+			pinnedEntryId = null;
+			hoverEntryId = null;
+			hoverDay = null;
+			pinnedDay = null;
+		} else {
+			pinnedEntryId = entry.id;
+			pinnedDay = null;
+			hoverEntryId = entry.id;
+			hoverDay = entryIsoDate(entry);
+		}
+	}
+
+	function inspectEntry(entry: MonitoringEntryRecord) {
+		pinnedEntryId = entry.id;
+		pinnedDay = null;
+		hoverEntryId = entry.id;
+		hoverDay = entryIsoDate(entry);
+	}
+
+	function hoverMissingDay(day: string) {
+		hoverDay = day;
+		hoverEntryId = null;
+	}
+
+	function unhoverMissingDay(day: string) {
+		if (hoverDay === day && hoverEntryId == null) {
+			hoverDay = null;
+		}
+	}
+
+	function tapMissingDay(day: string) {
+		if (pinnedDay === day) {
+			pinnedDay = null;
+			hoverDay = null;
+		} else {
+			pinnedDay = day;
+			pinnedEntryId = null;
+			hoverEntryId = null;
+			hoverDay = day;
+		}
+	}
+
 	function clearHover() {
+		pinnedEntryId = null;
+		pinnedDay = null;
 		hoverEntryId = null;
 		hoverDay = null;
 	}
 
+	const activeEntryId = $derived(hoverEntryId ?? (hoverDay == null ? pinnedEntryId : null));
+
 	const hoveredEntry = $derived(
-		hoverEntryId != null ? filteredEntries.find((entry) => entry.id === hoverEntryId) ?? null : null
+		activeEntryId != null ? filteredEntries.find((entry) => entry.id === activeEntryId) ?? null : null
 	);
+
+	const activeDay = $derived(hoveredEntry ? entryIsoDate(hoveredEntry) : hoverDay ?? pinnedDay);
 
 	const hoveredIndex = $derived(
 		hoveredEntry ? filteredEntries.findIndex((entry) => entry.id === hoveredEntry.id) : -1
@@ -532,12 +573,12 @@
 
 	const crosshairX = $derived.by(() => {
 		if (hoveredEntry) return xForEntry(hoveredEntry);
-		if (hoverDay) return xForDayCenter(hoverDay);
+		if (activeDay) return xForDayCenter(activeDay);
 		return null;
 	});
 
 	const daySnapshot = $derived.by(() => {
-		const day = hoveredEntry ? entryIsoDate(hoveredEntry) : hoverDay;
+		const day = activeDay;
 		if (!day) return null;
 		const matching = filteredEntries.filter((entry) => entryIsoDate(entry) === day);
 		const missingLabels: string[] = [];
@@ -550,12 +591,93 @@
 		return { day, entries: matching, missingLabels };
 	});
 
+	function tooltipLayout(
+		x: number,
+		y: number,
+		label: string,
+		svgW: number,
+		svgH: number,
+		belowY?: number
+	) {
+		const fontSize = isMobile ? 11 : 10.5;
+		const charW = fontSize * 0.64;
+		const padX = 7;
+		const dotSpace = 10;
+		const w = Math.max(40, Math.ceil(padX * 2 + dotSpace + label.length * charW + 4));
+		const h = isMobile ? 23 : 21;
+		const margin = 4;
+		const aboveBy = y - 10 - h;
+		if (aboveBy >= 3) {
+			const bx = Math.max(margin, Math.min(svgW - w - margin, x - w / 2));
+			const arrowX = Math.max(bx + 6, Math.min(bx + w - 6, x));
+			return { bx, by: aboveBy, w, h, fontSize, padX, dotSpace, arrowX, placement: 'above' as const };
+		}
+		const belowAnchor = belowY ?? y;
+		const belowBy = belowAnchor + 10;
+		if (belowBy + h <= svgH - 18) {
+			const bx = Math.max(margin, Math.min(svgW - w - margin, x - w / 2));
+			const arrowX = Math.max(bx + 6, Math.min(bx + w - 6, x));
+			return { bx, by: belowBy, w, h, fontSize, padX, dotSpace, arrowX, placement: 'below' as const };
+		}
+		const sideBx =
+			x + 12 + w <= svgW - margin ? x + 12 : Math.max(margin, x - 12 - w);
+		const sideBy = Math.max(3, Math.min(svgH - 20 - h, y - h / 2));
+		return { bx: sideBx, by: sideBy, w, h, fontSize, padX, dotSpace, arrowX: x, placement: 'side' as const };
+	}
+
 	const reverseEntries = $derived([...filteredEntries].reverse());
 
 	function planById(id: number) {
 		return plans.find((plan) => plan.id === id);
 	}
 </script>
+
+{#snippet pointTooltip(
+	x: number,
+	y: number,
+	label: string,
+	color: string,
+	svgW: number,
+	svgH: number,
+	belowY?: number
+)}
+	{@const box = tooltipLayout(x, y, label, svgW, svgH, belowY)}
+	<g class="pointer-events-none" aria-hidden="true">
+		{#if box.placement === 'above'}
+			<polygon
+				points="{box.arrowX - 4},{box.by + box.h - 0.5} {box.arrowX + 4},{box.by + box.h - 0.5} {box.arrowX},{box.by + box.h + 4}"
+				fill="#0f1f26"
+			/>
+		{:else if box.placement === 'below'}
+			<polygon
+				points="{box.arrowX - 4},{box.by + 0.5} {box.arrowX + 4},{box.by + 0.5} {box.arrowX},{box.by - 4}"
+				fill="#0f1f26"
+			/>
+		{/if}
+		<rect
+			x={box.bx}
+			y={box.by}
+			width={box.w}
+			height={box.h}
+			rx="6"
+			fill="#0f1f26"
+			fill-opacity="0.96"
+			stroke="#ffffff"
+			stroke-opacity="0.14"
+			stroke-width="1"
+		/>
+		<circle cx={box.bx + box.padX + 2.5} cy={box.by + box.h / 2} r="2.75" fill={color} />
+		<text
+			x={box.bx + box.padX + box.dotSpace}
+			y={box.by + box.h / 2 + box.fontSize * 0.35}
+			fill="#ffffff"
+			class="font-mono font-semibold"
+			style:font-size="{box.fontSize}px"
+		>
+			{label}
+		</text>
+	</g>
+{/snippet}
 
 {#if !plans.length}
 	<div class="card text-sm text-muted">No monitoring plans have been created yet.</div>
@@ -834,7 +956,6 @@
 							{@const planEntries = entriesForPlan(track.plan.id)}
 							{@const planMissing = highlightMissing ? missingForPlan(track.plan) : []}
 							{@const summary = summarizeMetric(track.metric, planEntries, track.plan.formula.slots)}
-							{@const normalRangeText = normalRangeLabel(track.metric)}
 
 							<div class="flex flex-wrap items-start justify-between gap-2">
 								<div class="min-w-0">
@@ -845,12 +966,6 @@
 										{/if}
 										{#if selectedPlans.length > 1}
 											<span class="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-muted">{track.plan.title}</span>
-										{/if}
-										{#if normalRangeText}
-											<span class="nums inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-												<span class="h-2 w-2 rounded-xs bg-emerald-500/35 ring-1 ring-emerald-600/40" aria-hidden="true"></span>
-												{normalRangeText}
-											</span>
 										{/if}
 									</div>
 									<div class="mt-2 grid grid-cols-3 gap-2 rounded-lg border border-line/80 bg-surface-subtle/80 px-2.5 py-1.5 text-xs">
@@ -896,13 +1011,10 @@
 							<!-- SVG Metric Track -->
 							{#if track.metric.kind === 'bp'}
 								{@const dom = domainForBp(track.metric, planEntries)}
-								{@const sysBand = normalBandRect(track.metric.targetSysMin, track.metric.targetSysMax, dom)}
-								{@const diaBand = normalBandRect(track.metric.targetDiaMin, track.metric.targetDiaMax, dom)}
 								{@const bpPoints = planEntries
 									.map((entry) => {
 										const val = entry.readings[track.metric.key];
 										if (!isBpReading(val)) return null;
-										const ok = isReadingInTarget(track.metric, val);
 										return {
 											entry,
 											x: xForEntry(entry),
@@ -910,13 +1022,12 @@
 											yDia: yForVal(val.dia, dom.min, dom.max),
 											sys: val.sys,
 											dia: val.dia,
-											color: slotColorFor(track.plan, entry),
-											inTarget: ok
+											color: slotColorFor(track.plan, entry)
 										};
 									})
 									.filter((p): p is NonNullable<typeof p> => p !== null)}
 								{@const bpSeries = groupPointsByCategory(track.plan, bpPoints)}
-								{@const hasOutOfRange = bpPoints.some((p) => p.inTarget === false)}
+								{@const activeBp = bpPoints.find((p) => p.entry.id === activeEntryId) ?? null}
 
 								<div class="mt-2 space-y-1.5">
 									<div class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-muted">
@@ -930,12 +1041,6 @@
 											<span class="-ml-1 inline-block h-2 w-2 rounded-full border-[1.5px] border-ink-secondary bg-surface" aria-hidden="true"></span>
 											Diastolic
 										</span>
-										{#if hasOutOfRange}
-											<span class="inline-flex items-center gap-1.5 text-danger-fg">
-												<span class="inline-block h-2.5 w-2.5 rounded-full bg-danger/20 ring-1 ring-danger/50" aria-hidden="true"></span>
-												Outside normal range
-											</span>
-										{/if}
 									</div>
 									<svg
 										class="block w-full select-none"
@@ -943,28 +1048,6 @@
 										role="img"
 										aria-label="{track.metric.label} trend chart"
 									>
-										<!-- Normal range bands -->
-										{#if sysBand}
-											<rect
-												x={PAD_L}
-												y={sysBand.y}
-												width={PLOT_W}
-												height={sysBand.height}
-												fill="#10b981"
-												fill-opacity="0.10"
-											/>
-										{/if}
-										{#if diaBand}
-											<rect
-												x={PAD_L}
-												y={diaBand.y}
-												width={PLOT_W}
-												height={diaBand.height}
-												fill="#0d9488"
-												fill-opacity="0.10"
-											/>
-										{/if}
-
 										<!-- Horizontal gridlines & Y ticks -->
 										{#each yTicks(dom.min, dom.max, 4) as tick, tickIdx (tick)}
 											{@const ty = yForVal(tick, dom.min, dom.max)}
@@ -988,19 +1071,15 @@
 												role="button"
 												tabindex="0"
 												aria-label="{formatDate(gap.day)} missing: {gap.missingSlots.map((s) => s.label).join(', ')}"
-												onmouseenter={() => {
-													hoverDay = gap.day;
-													hoverEntryId = null;
-												}}
-												onclick={() => {
-													hoverDay = gap.day;
-													hoverEntryId = null;
-												}}
+												onmouseenter={() => hoverMissingDay(gap.day)}
+												onmouseleave={() => unhoverMissingDay(gap.day)}
+												onfocus={() => hoverMissingDay(gap.day)}
+												onblur={() => unhoverMissingDay(gap.day)}
+												onclick={() => tapMissingDay(gap.day)}
 												onkeydown={(event) => {
 													if (event.key === 'Enter' || event.key === ' ') {
 														event.preventDefault();
-														hoverDay = gap.day;
-														hoverEntryId = null;
+														tapMissingDay(gap.day);
 													}
 												}}
 											>
@@ -1027,23 +1106,27 @@
 
 										<!-- Pulse-pressure stems & systolic/diastolic points -->
 										{#each bpPoints as pt (pt.entry.id)}
-											{@const active = hoverEntryId === pt.entry.id}
+											{@const active = activeEntryId === pt.entry.id}
 											<g
-												class="cursor-pointer"
-												onmouseenter={() => inspectEntry(pt.entry)}
-												onclick={() => inspectEntry(pt.entry)}
+												class="cursor-pointer outline-none"
+												onmouseenter={() => hoverEntry(pt.entry)}
+												onmouseleave={() => unhoverEntry(pt.entry)}
+												onfocus={() => hoverEntry(pt.entry)}
+												onblur={() => unhoverEntry(pt.entry)}
+												onclick={() => tapEntry(pt.entry)}
 												role="button"
 												tabindex="0"
 												aria-label="{formatDate(pt.entry.recorded_at)} {pt.sys}/{pt.dia} mmHg"
 												onkeydown={(event) => {
-													if (event.key === 'Enter' || event.key === ' ') inspectEntry(pt.entry);
+													if (event.key === 'Enter' || event.key === ' ') {
+														event.preventDefault();
+														tapEntry(pt.entry);
+													}
 												}}
 											>
+												<line x1={pt.x} y1={pt.ySys} x2={pt.x} y2={pt.yDia} stroke="transparent" stroke-width={isMobile ? 24 : 16} />
 												<circle cx={pt.x} cy={pt.ySys} r={isMobile ? 16 : 10} fill="transparent" />
 												<circle cx={pt.x} cy={pt.yDia} r={isMobile ? 16 : 10} fill="transparent" />
-												{#if pt.inTarget === false}
-													<circle cx={pt.x} cy={pt.ySys} r={active ? 9.5 : 8} fill="#be123c" fill-opacity="0.16" />
-												{/if}
 												<line x1={pt.x} y1={pt.ySys} x2={pt.x} y2={pt.yDia} stroke={pt.color} stroke-width={active ? 3 : 2.25} stroke-opacity="0.65" />
 												<circle cx={pt.x} cy={pt.ySys} r={active ? (isMobile ? 6.5 : 5) : isMobile ? 5.5 : 4} fill={pt.color} stroke="white" stroke-width="1.2" />
 												<circle cx={pt.x} cy={pt.yDia} r={active ? (isMobile ? 5.5 : 4.5) : isMobile ? 4.5 : 3.5} fill="white" stroke={pt.color} stroke-width="2" />
@@ -1062,11 +1145,22 @@
 												No blood pressure readings in this window
 											</text>
 										{/if}
+
+										{#if activeBp}
+											{@render pointTooltip(
+												activeBp.x,
+												activeBp.ySys,
+												`${activeBp.sys}/${activeBp.dia}${track.metric.unit ? ` ${track.metric.unit}` : ' mmHg'}`,
+												activeBp.color,
+												VIEW_W,
+												TRACK_H,
+												activeBp.yDia
+											)}
+										{/if}
 									</svg>
 								</div>
 							{:else if track.metric.kind === 'number'}
 								{@const dom = domainForNumeric(track.metric, planEntries)}
-								{@const numBand = normalBandRect(track.metric.targetMin, track.metric.targetMax, dom)}
 								{@const numPoints = planEntries
 									.map((entry) => {
 										const val = entry.readings[track.metric.key];
@@ -1077,12 +1171,12 @@
 											y: yForVal(val, dom.min, dom.max),
 											val,
 											color: slotColorFor(track.plan, entry),
-											shape: slotShapeIndex(track.plan, entry),
-											inTarget: isReadingInTarget(track.metric, val)
+											shape: slotShapeIndex(track.plan, entry)
 										};
 									})
 									.filter((p): p is NonNullable<typeof p> => p !== null)}
 								{@const numSeries = groupPointsByCategory(track.plan, numPoints)}
+								{@const activeNum = numPoints.find((p) => p.entry.id === activeEntryId) ?? null}
 
 								<div class="mt-2">
 									<svg
@@ -1091,18 +1185,6 @@
 										role="img"
 										aria-label="{track.metric.label} trend chart"
 									>
-										<!-- Normal range zone -->
-										{#if numBand}
-											<rect
-												x={PAD_L}
-												y={numBand.y}
-												width={PLOT_W}
-												height={numBand.height}
-												fill="#10b981"
-												fill-opacity="0.11"
-											/>
-										{/if}
-
 										{#each yTicks(dom.min, dom.max, 4) as tick, tickIdx (tick)}
 											{@const ty = yForVal(tick, dom.min, dom.max)}
 											<line
@@ -1124,19 +1206,15 @@
 												role="button"
 												tabindex="0"
 												aria-label="{formatDate(gap.day)} missing: {gap.missingSlots.map((s) => s.label).join(', ')}"
-												onmouseenter={() => {
-													hoverDay = gap.day;
-													hoverEntryId = null;
-												}}
-												onclick={() => {
-													hoverDay = gap.day;
-													hoverEntryId = null;
-												}}
+												onmouseenter={() => hoverMissingDay(gap.day)}
+												onmouseleave={() => unhoverMissingDay(gap.day)}
+												onfocus={() => hoverMissingDay(gap.day)}
+												onblur={() => unhoverMissingDay(gap.day)}
+												onclick={() => tapMissingDay(gap.day)}
 												onkeydown={(event) => {
 													if (event.key === 'Enter' || event.key === ' ') {
 														event.preventDefault();
-														hoverDay = gap.day;
-														hoverEntryId = null;
+														tapMissingDay(gap.day);
 													}
 												}}
 											>
@@ -1164,22 +1242,25 @@
 										{/each}
 
 										{#each numPoints as pt (pt.entry.id)}
-											{@const active = hoverEntryId === pt.entry.id}
+											{@const active = activeEntryId === pt.entry.id}
 											<g
-												class="cursor-pointer"
-												onmouseenter={() => inspectEntry(pt.entry)}
-												onclick={() => inspectEntry(pt.entry)}
+												class="cursor-pointer outline-none"
+												onmouseenter={() => hoverEntry(pt.entry)}
+												onmouseleave={() => unhoverEntry(pt.entry)}
+												onfocus={() => hoverEntry(pt.entry)}
+												onblur={() => unhoverEntry(pt.entry)}
+												onclick={() => tapEntry(pt.entry)}
 												role="button"
 												tabindex="0"
 												aria-label="{formatDate(pt.entry.recorded_at)} {pt.val} {track.metric.unit ?? ''}"
 												onkeydown={(event) => {
-													if (event.key === 'Enter' || event.key === ' ') inspectEntry(pt.entry);
+													if (event.key === 'Enter' || event.key === ' ') {
+														event.preventDefault();
+														tapEntry(pt.entry);
+													}
 												}}
 											>
 												<circle cx={pt.x} cy={pt.y} r={isMobile ? 16 : 10} fill="transparent" />
-												{#if pt.inTarget === false}
-													<circle cx={pt.x} cy={pt.y} r={active ? 9.5 : 8} fill="#be123c" fill-opacity="0.16" />
-												{/if}
 												{#if pt.shape === 1}
 													{@const sz = active ? (isMobile ? 10 : 9) : isMobile ? 8.5 : 7}
 													<rect
@@ -1221,13 +1302,23 @@
 												No {track.metric.label.toLowerCase()} readings in this window
 											</text>
 										{/if}
+
+										{#if activeNum}
+											{@render pointTooltip(
+												activeNum.x,
+												activeNum.y,
+												track.metric.unit ? `${activeNum.val} ${track.metric.unit}` : String(activeNum.val),
+												activeNum.color,
+												VIEW_W,
+												TRACK_H
+											)}
+										{/if}
 									</svg>
 								</div>
 							{:else if track.metric.kind === 'scale'}
 								{@const baseLo = track.metric.min ?? 0}
 								{@const baseHi = track.metric.max ?? 10}
 								{@const dom = domainForScale(track.metric, planEntries)}
-								{@const scaleBand = normalBandRect(baseLo, track.metric.targetMax, dom)}
 								{@const scalePoints = planEntries
 									.map((entry) => {
 										const val = entry.readings[track.metric.key];
@@ -1246,6 +1337,7 @@
 									track.plan,
 									scalePoints.map((p) => ({ ...p, color: p.slotColor }))
 								)}
+								{@const activeScale = scalePoints.find((p) => p.entry.id === activeEntryId) ?? null}
 								{@const baseY = yForVal(dom.min, dom.min, dom.max)}
 
 								<div class="mt-2">
@@ -1255,10 +1347,6 @@
 										role="img"
 										aria-label="{track.metric.label} rating chart"
 									>
-										{#if scaleBand}
-											<rect x={PAD_L} y={scaleBand.y} width={PLOT_W} height={scaleBand.height} fill="#10b981" fill-opacity="0.09" />
-										{/if}
-
 										{#each scaleTicks(dom.min, dom.max) as tick (tick)}
 											{@const ty = yForVal(tick, dom.min, dom.max)}
 											<line x1={PAD_L} y1={ty} x2={PAD_L + PLOT_W} y2={ty} stroke="#e2e8f0" stroke-width="1" />
@@ -1272,19 +1360,15 @@
 												role="button"
 												tabindex="0"
 												aria-label="{formatDate(gap.day)} missing: {gap.missingSlots.map((s) => s.label).join(', ')}"
-												onmouseenter={() => {
-													hoverDay = gap.day;
-													hoverEntryId = null;
-												}}
-												onclick={() => {
-													hoverDay = gap.day;
-													hoverEntryId = null;
-												}}
+												onmouseenter={() => hoverMissingDay(gap.day)}
+												onmouseleave={() => unhoverMissingDay(gap.day)}
+												onfocus={() => hoverMissingDay(gap.day)}
+												onblur={() => unhoverMissingDay(gap.day)}
+												onclick={() => tapMissingDay(gap.day)}
 												onkeydown={(event) => {
 													if (event.key === 'Enter' || event.key === ' ') {
 														event.preventDefault();
-														hoverDay = gap.day;
-														hoverEntryId = null;
+														tapMissingDay(gap.day);
 													}
 												}}
 											>
@@ -1306,16 +1390,22 @@
 										{/each}
 
 										{#each scalePoints as pt (pt.entry.id)}
-											{@const active = hoverEntryId === pt.entry.id}
+											{@const active = activeEntryId === pt.entry.id}
 											<g
-												class="cursor-pointer"
-												onmouseenter={() => inspectEntry(pt.entry)}
-												onclick={() => inspectEntry(pt.entry)}
+												class="cursor-pointer outline-none"
+												onmouseenter={() => hoverEntry(pt.entry)}
+												onmouseleave={() => unhoverEntry(pt.entry)}
+												onfocus={() => hoverEntry(pt.entry)}
+												onblur={() => unhoverEntry(pt.entry)}
+												onclick={() => tapEntry(pt.entry)}
 												role="button"
 												tabindex="0"
 												aria-label="{formatDate(pt.entry.recorded_at)} {pt.val} of {baseHi}"
 												onkeydown={(event) => {
-													if (event.key === 'Enter' || event.key === ' ') inspectEntry(pt.entry);
+													if (event.key === 'Enter' || event.key === ' ') {
+														event.preventDefault();
+														tapEntry(pt.entry);
+													}
 												}}
 											>
 												<circle cx={pt.x} cy={pt.y} r={isMobile ? 16 : 10} fill="transparent" />
@@ -1335,6 +1425,17 @@
 												No ratings logged in this window
 											</text>
 										{/if}
+
+										{#if activeScale}
+											{@render pointTooltip(
+												activeScale.x,
+												activeScale.y,
+												`${activeScale.val}/${baseHi}`,
+												activeScale.color,
+												VIEW_W,
+												TRACK_H
+											)}
+										{/if}
 									</svg>
 								</div>
 							{:else if track.metric.kind === 'boolean'}
@@ -1345,6 +1446,9 @@
 										return { entry, x: xForEntry(entry), yes: val };
 									})
 									.filter((p): p is NonNullable<typeof p> => p !== null)}
+								{@const activeBool = boolPoints.find((p) => p.entry.id === activeEntryId) ?? null}
+								{@const boolH = isMobile ? 96 : 88}
+								{@const boolY = 40}
 
 								<div class="mt-2 space-y-1.5">
 									<div class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-muted">
@@ -1363,11 +1467,11 @@
 									</div>
 									<svg
 										class="block w-full select-none"
-										viewBox="0 0 {VIEW_W} {isMobile ? 84 : 76}"
+										viewBox="0 0 {VIEW_W} {boolH}"
 										role="img"
 										aria-label="{track.metric.label} completion strip"
 									>
-										<line x1={PAD_L} y1="28" x2={PAD_L + PLOT_W} y2="28" stroke="#e2e8f0" stroke-width="1.5" />
+										<line x1={PAD_L} y1={boolY} x2={PAD_L + PLOT_W} y2={boolY} stroke="#e2e8f0" stroke-width="1.5" />
 										{#each planMissing as gap (gap.day)}
 											{@const gx = xForDayCenter(gap.day)}
 											<g
@@ -1375,26 +1479,22 @@
 												role="button"
 												tabindex="0"
 												aria-label="{formatDate(gap.day)} missed: {gap.missingSlots.map((s) => s.label).join(', ')}"
-												onmouseenter={() => {
-													hoverDay = gap.day;
-													hoverEntryId = null;
-												}}
-												onclick={() => {
-													hoverDay = gap.day;
-													hoverEntryId = null;
-												}}
+												onmouseenter={() => hoverMissingDay(gap.day)}
+												onmouseleave={() => unhoverMissingDay(gap.day)}
+												onfocus={() => hoverMissingDay(gap.day)}
+												onblur={() => unhoverMissingDay(gap.day)}
+												onclick={() => tapMissingDay(gap.day)}
 												onkeydown={(event) => {
 													if (event.key === 'Enter' || event.key === ' ') {
 														event.preventDefault();
-														hoverDay = gap.day;
-														hoverEntryId = null;
+														tapMissingDay(gap.day);
 													}
 												}}
 											>
-												<rect x={gx - 12} y="14" width="24" height="28" fill="transparent" />
+												<rect x={gx - 12} y={boolY - 14} width="24" height="28" fill="transparent" />
 												<rect
 													x={gx - 5.5}
-													y="22.5"
+													y={boolY - 5.5}
 													width="11"
 													height="11"
 													rx="2.5"
@@ -1403,29 +1503,35 @@
 													stroke-width="1.25"
 													stroke-dasharray="2 1.5"
 												/>
-												<path d="M{gx - 2.5},25.5 L{gx + 2.5},30.5 M{gx + 2.5},25.5 L{gx - 2.5},30.5" stroke="#dc2626" stroke-width="1.4" stroke-linecap="round" />
+												<path d="M{gx - 2.5},{boolY - 2.5} L{gx + 2.5},{boolY + 2.5} M{gx + 2.5},{boolY - 2.5} L{gx - 2.5},{boolY + 2.5}" stroke="#dc2626" stroke-width="1.4" stroke-linecap="round" />
 											</g>
 										{/each}
 										{#if crosshairX != null}
-											<line x1={crosshairX} y1="6" x2={crosshairX} y2="52" stroke="#26487a" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
+											<line x1={crosshairX} y1="18" x2={crosshairX} y2={boolY + 24} stroke="#26487a" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
 										{/if}
 										{#each boolPoints as pt (pt.entry.id)}
-											{@const active = hoverEntryId === pt.entry.id}
+											{@const active = activeEntryId === pt.entry.id}
 											<g
-												class="cursor-pointer"
-												onmouseenter={() => inspectEntry(pt.entry)}
-												onclick={() => inspectEntry(pt.entry)}
+												class="cursor-pointer outline-none"
+												onmouseenter={() => hoverEntry(pt.entry)}
+												onmouseleave={() => unhoverEntry(pt.entry)}
+												onfocus={() => hoverEntry(pt.entry)}
+												onblur={() => unhoverEntry(pt.entry)}
+												onclick={() => tapEntry(pt.entry)}
 												role="button"
 												tabindex="0"
 												aria-label="{formatDate(pt.entry.recorded_at)} {pt.yes ? (track.metric.yesLabel ?? 'Taken') : (track.metric.noLabel ?? 'Skipped')}"
 												onkeydown={(event) => {
-													if (event.key === 'Enter' || event.key === ' ') inspectEntry(pt.entry);
+													if (event.key === 'Enter' || event.key === ' ') {
+														event.preventDefault();
+														tapEntry(pt.entry);
+													}
 												}}
 											>
-												<circle cx={pt.x} cy="28" r={isMobile ? 18 : 12} fill="transparent" />
+												<circle cx={pt.x} cy={boolY} r={isMobile ? 18 : 12} fill="transparent" />
 												<rect
 													x={pt.x - (active ? 7.5 : 6.5)}
-													y={28 - (active ? 7.5 : 6.5)}
+													y={boolY - (active ? 7.5 : 6.5)}
 													width={active ? 15 : 13}
 													height={active ? 15 : 13}
 													rx="3"
@@ -1434,17 +1540,27 @@
 													stroke-width={active ? '1.75' : '1.25'}
 												/>
 												{#if pt.yes}
-													<path d="M{pt.x - 3},28.2 L{pt.x - 0.8},30.5 L{pt.x + 3.2},25.6" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+													<path d="M{pt.x - 3},{boolY + 0.2} L{pt.x - 0.8},{boolY + 2.5} L{pt.x + 3.2},{boolY - 2.4}" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
 												{:else}
-													<line x1={pt.x - 3} y1="28" x2={pt.x + 3} y2="28" stroke="#854d0e" stroke-width="1.75" stroke-linecap="round" />
+													<line x1={pt.x - 3} y1={boolY} x2={pt.x + 3} y2={boolY} stroke="#854d0e" stroke-width="1.75" stroke-linecap="round" />
 												{/if}
 											</g>
 										{/each}
 										{#each xTicks as day (day)}
-											<text x={xForDayCenter(day)} y="68" text-anchor="middle" class="fill-[#4c5f68] font-sans text-[10px]">
+											<text x={xForDayCenter(day)} y={boolH - 8} text-anchor="middle" class="fill-[#4c5f68] font-sans text-[10px]">
 												{shortDayTick(day)}
 											</text>
 										{/each}
+										{#if activeBool}
+											{@render pointTooltip(
+												activeBool.x,
+												boolY,
+												activeBool.yes ? (track.metric.yesLabel ?? 'Taken') : (track.metric.noLabel ?? 'Skipped'),
+												activeBool.yes ? '#16a34a' : '#ca8a04',
+												VIEW_W,
+												boolH
+											)}
+										{/if}
 									</svg>
 								</div>
 							{/if}
@@ -1588,19 +1704,15 @@
 												role="button"
 												tabindex="0"
 												aria-label="{formatDate(day)} {slot.label}: {taken ? 'taken' : skipped ? 'skipped' : missed ? 'missed' : 'not scheduled'}"
-												onmouseenter={() => {
-													hoverDay = day;
-													hoverEntryId = null;
-												}}
-												onclick={() => {
-													hoverDay = day;
-													hoverEntryId = null;
-												}}
+												onmouseenter={() => hoverMissingDay(day)}
+												onmouseleave={() => unhoverMissingDay(day)}
+												onfocus={() => hoverMissingDay(day)}
+												onblur={() => unhoverMissingDay(day)}
+												onclick={() => tapMissingDay(day)}
 												onkeydown={(event) => {
 													if (event.key === 'Enter' || event.key === ' ') {
 														event.preventDefault();
-														hoverDay = day;
-														hoverEntryId = null;
+														tapMissingDay(day);
 													}
 												}}
 											>
@@ -1612,9 +1724,9 @@
 													height={boxH}
 													rx="3.5"
 													fill={taken ? '#16a34a' : skipped ? '#fef08a' : missed ? '#fee2e2' : '#f1f5f9'}
-													stroke={hoverDay === day ? '#0f1f26' : taken ? '#15803d' : skipped ? '#ca8a04' : missed ? '#dc2626' : '#e2e8f0'}
-													stroke-width={hoverDay === day ? '1.6' : '1.1'}
-													stroke-dasharray={missed && hoverDay !== day ? '2.5 1.5' : undefined}
+													stroke={activeDay === day ? '#0f1f26' : taken ? '#15803d' : skipped ? '#ca8a04' : missed ? '#dc2626' : '#e2e8f0'}
+													stroke-width={activeDay === day ? '1.6' : '1.1'}
+													stroke-dasharray={missed && activeDay !== day ? '2.5 1.5' : undefined}
 												/>
 												{#if taken && showGlyph}
 													<path
@@ -1671,7 +1783,6 @@
 				{#each visibleTracks.filter((t) => t.kind === 'metric') as track (track.id)}
 					{@const planEntries = entriesForPlan(track.plan.id)}
 					{@const summary = summarizeMetric(track.metric, planEntries, track.plan.formula.slots)}
-					{@const normalRangeText = normalRangeLabel(track.metric)}
 
 					<article class={embedded ? 'space-y-3 rounded-lg border border-line bg-surface-subtle p-3' : 'card space-y-3'}>
 						<div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -1681,12 +1792,6 @@
 									Compared by situation · Overall avg <strong class="nums text-ink">{summary.meanText}</strong>
 								</p>
 							</div>
-							{#if normalRangeText}
-								<span class="nums inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-									<span class="h-2 w-2 rounded-xs bg-emerald-500/35 ring-1 ring-emerald-600/40" aria-hidden="true"></span>
-									{normalRangeText}
-								</span>
-							{/if}
 						</div>
 
 						{#if summary.slotStats.length}
