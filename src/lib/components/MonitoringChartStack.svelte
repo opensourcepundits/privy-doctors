@@ -92,6 +92,7 @@
 	let viewMode = $state<'trend' | 'slots'>('trend');
 	let selectedSlotKeys = $state<string[]>([]);
 	let highlightMissing = $state(true);
+	let missingBannerDismissed = $state(false);
 	let hiddenTrackIds = $state<string[]>([]);
 	let trackOrder = $state<string[]>([]);
 	let hoverDay = $state<string | null>(null);
@@ -657,6 +658,52 @@
 	</g>
 {/snippet}
 
+{#snippet situationFilters()}
+	{#if availableSlots.length > 1}
+		<div class="mt-2.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter graph points by situation">
+			<button
+				class={[
+					'inline-flex min-h-7 items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-10',
+					!selectedSlotKeys.length
+						? 'border-ink bg-ink text-surface'
+						: 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
+				]}
+				type="button"
+				aria-pressed={!selectedSlotKeys.length}
+				onclick={() => (selectedSlotKeys = [])}
+			>
+				All
+			</button>
+			{#each availableSlots as slot (slot.key)}
+				{@const active = selectedSlotKeys.includes(slot.key)}
+				<button
+					class={[
+						'inline-flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-10',
+						active
+							? 'border-brand bg-brand text-surface'
+							: 'border-line bg-surface text-ink hover:border-line-strong'
+					]}
+					type="button"
+					aria-pressed={active}
+					onclick={() => toggleSlotKey(slot.key)}
+				>
+					<span class="h-2 w-2 shrink-0 rounded-full" style:background={active ? 'white' : slot.color} aria-hidden="true"></span>
+					{slot.label}
+				</button>
+			{/each}
+			{#if selectedSlotKeys.length}
+				<button
+					class="inline-flex min-h-7 items-center rounded-md px-1.5 text-[11px] font-semibold text-brand hover:underline pointer-coarse:min-h-10"
+					type="button"
+					onclick={() => (selectedSlotKeys = [])}
+				>
+					Reset
+				</button>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
 {#if !plans.length}
 	<div class="card text-sm text-muted">No monitoring plans have been created yet.</div>
 {:else}
@@ -735,67 +782,6 @@
 				</div>
 			{/if}
 
-			{#if availableSlots.length > 1}
-				<div class="space-y-1.5 border-t border-line pt-2.5">
-					<div class="flex flex-wrap items-center gap-2">
-						<span class="text-xs font-semibold text-muted">Filter situations</span>
-						<button
-							class={[
-								'inline-flex min-h-8 items-center rounded-full border px-3 py-1 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
-								!selectedSlotKeys.length
-									? 'border-ink bg-ink text-surface'
-									: 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
-							]}
-							type="button"
-							aria-pressed={!selectedSlotKeys.length}
-							onclick={() => (selectedSlotKeys = [])}
-						>
-							All
-						</button>
-						{#each availableSlots as slot (slot.key)}
-							{@const active = selectedSlotKeys.includes(slot.key)}
-							<button
-								class={[
-									'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
-									active
-										? 'border-brand bg-brand text-surface'
-										: 'border-line bg-surface text-ink hover:border-line-strong'
-								]}
-								type="button"
-								aria-pressed={active}
-								onclick={() => toggleSlotKey(slot.key)}
-							>
-								<span class="h-2 w-2 shrink-0 rounded-full" style:background={active ? 'white' : slot.color} aria-hidden="true"></span>
-								{slot.label}
-							</button>
-						{/each}
-						{#if selectedSlotKeys.length}
-							<button
-								class="inline-flex min-h-8 items-center rounded-md px-2 text-xs font-semibold text-brand hover:underline pointer-coarse:min-h-11"
-								type="button"
-								onclick={() => (selectedSlotKeys = [])}
-							>
-								Reset
-							</button>
-						{/if}
-					</div>
-					{#if selectedSlotKeys.length}
-						<p class="text-xs text-muted">
-							Showing:
-							<strong class="text-ink">
-								{availableSlots
-									.filter((slot) => selectedSlotKeys.includes(slot.key))
-									.map((slot) => slot.label)
-									.join(' + ')}
-							</strong>
-							· Tap more pills to combine.
-						</p>
-					{:else}
-						<p class="text-xs text-muted">Pick one situation or combine several (e.g. Morning + After exercise).</p>
-					{/if}
-				</div>
-			{/if}
-
 			{#if allAvailableTracks.length > 1 && !compact}
 				<div class="flex flex-wrap items-center gap-2 border-t border-line pt-2.5">
 					<span class="text-xs font-semibold text-muted">Visible tracks</span>
@@ -824,9 +810,9 @@
 		</div>
 
 		<!-- Missing datapoints alert strip -->
-		{#if totalMissingSummary.count > 0}
+		{#if totalMissingSummary.count > 0 && !missingBannerDismissed}
 			<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger-border bg-danger-soft/85 px-3 py-2 text-xs text-danger-fg" role="status">
-				<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+				<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
 					<span class="inline-flex items-center gap-1 font-semibold">
 						<span class="material-symbols-outlined text-[15px]" aria-hidden="true">error_outline</span>
 						<span class="nums">{totalMissingSummary.count}</span> missed {totalMissingSummary.count === 1 ? 'check-in' : 'check-ins'} in this window
@@ -841,14 +827,25 @@
 						{/if}
 					</span>
 				</div>
-				<button
-					class="min-h-8 rounded-md border border-danger-border bg-surface px-2.5 py-1 text-xs font-semibold text-danger-fg hover:bg-danger-soft pointer-coarse:min-h-10"
-					type="button"
-					aria-pressed={highlightMissing}
-					onclick={() => (highlightMissing = !highlightMissing)}
-				>
-					{highlightMissing ? 'Highlights on' : 'Highlight missed'}
-				</button>
+				<div class="flex shrink-0 items-center gap-1.5">
+					<button
+						class="min-h-8 rounded-md border border-danger-border bg-surface px-2.5 py-1 text-xs font-semibold text-danger-fg hover:bg-danger-soft pointer-coarse:min-h-10"
+						type="button"
+						aria-pressed={highlightMissing}
+						onclick={() => (highlightMissing = !highlightMissing)}
+					>
+						{highlightMissing ? 'Highlights on' : 'Highlight missed'}
+					</button>
+					<button
+						class="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-md text-danger-fg/80 transition-colors hover:bg-danger-border/30 hover:text-danger-fg pointer-coarse:h-10 pointer-coarse:w-10"
+						type="button"
+						aria-label="Dismiss missed check-ins banner"
+						title="Dismiss"
+						onclick={() => (missingBannerDismissed = true)}
+					>
+						<Icon name="close" class="text-[17px]" />
+					</button>
+				</div>
 			</div>
 		{/if}
 
@@ -913,6 +910,8 @@
 									</div>
 								{/if}
 							</div>
+
+							{@render situationFilters()}
 
 							<!-- SVG Metric Track -->
 							{#if track.metric.kind === 'bp'}
@@ -1703,6 +1702,7 @@
 								</p>
 							</div>
 						</div>
+						{@render situationFilters()}
 
 						{#if summary.slotStats.length}
 							{@const rawMins = summary.slotStats.map((s) => s.minDia ?? s.minNum ?? 0)}
