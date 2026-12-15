@@ -1,7 +1,8 @@
 import { error } from '@sveltejs/kit';
+import { sharingModuleForOrderKind } from '#lib/doctor-sharing';
 import { openPatientFile } from '#lib/server/chart-crypto';
 import { canTrusteeViewChart } from '#lib/server/circle';
-import { accessStatus, doctorForUser, patientForUser, taskFile } from '#lib/server/clinic';
+import { accessStatus, canViewerSeeDoctorRecord, doctorForUser, patientForUser, taskFile } from '#lib/server/clinic';
 import { readTaskPdf } from '#lib/server/uploads';
 
 function downloadName(name: string | null) {
@@ -14,6 +15,7 @@ export async function GET({ params, locals, url }) {
 	if (!locals.user) error(401, 'Sign in required');
 	const task = await taskFile(Number(params.id));
 	if (!task?.stored_name) error(404, 'Result not found');
+	const taskModule = sharingModuleForOrderKind(task.order_kind);
 	if (locals.user.role === 'patient') {
 		const patient = await patientForUser(locals.user.id);
 		if (!patient) error(403, 'That result is not on your chart');
@@ -21,10 +23,16 @@ export async function GET({ params, locals, url }) {
 			const trusteeAllowed = await canTrusteeViewChart(patient.id, task.patient_id);
 			if (!trusteeAllowed) error(403, 'That result is not on your chart');
 		}
+		if (task.doctor_id != null && !(await canViewerSeeDoctorRecord({ doctorId: task.doctor_id }, taskModule))) {
+			error(403, 'That result is not on your chart');
+		}
 	} else {
 		const doctor = await doctorForUser(locals.user.id);
 		if (!doctor || (await accessStatus(task.patient_id, doctor.id)) !== 'granted') {
 			error(403, 'That result is not on a chart you can open');
+		}
+		if (task.doctor_id != null && !(await canViewerSeeDoctorRecord({ doctorId: task.doctor_id }, taskModule))) {
+			error(403, 'That result is not shared by the ordering clinician');
 		}
 	}
 	let stored: Buffer;

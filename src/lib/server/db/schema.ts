@@ -32,7 +32,8 @@ export const doctors = pgTable('doctors', {
 	practice: text('practice').notNull(),
 	location: text('location').notNull(),
 	locationPinUrl: text('location_pin_url'),
-	phone: text('phone')
+	phone: text('phone'),
+	sharingSettings: jsonb('sharing_settings').notNull().default({})
 });
 
 export const patients = pgTable('patients', {

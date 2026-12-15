@@ -3,7 +3,9 @@ import { setClockProvider } from '#lib/format';
 import { userFromSession } from '#lib/server/auth';
 import { CIRCLE_COOKIE, circleCookieOptions, isAllowedCirclePath, resolveCircleSession } from '#lib/server/circle';
 import { currentUserClock, resolveUserClock, runWithUserClock } from '#lib/server/clock';
+import { client } from '#lib/server/db';
 import { runInSoloMode } from '#lib/server/solo-mode';
+import { runWithChartViewer, type ChartViewer } from '#lib/server/viewer-context';
 
 setClockProvider(currentUserClock);
 
@@ -36,7 +38,17 @@ export const handle: Handle = async ({ event, resolve }) => {
 			return new Response('Not allowed while viewing a circle chart', { status: 403 });
 		}
 
-		const response = await resolve(event);
+		let viewer: ChartViewer | null = null;
+		if (event.locals.user?.role === 'patient') {
+			viewer = { role: 'patient' };
+		} else if (event.locals.user?.role === 'doctor') {
+			const [doc] = await client<{ id: number }[]>`
+				SELECT id FROM doctors WHERE user_id = ${event.locals.user.id} LIMIT 1
+			`;
+			if (doc) viewer = { role: 'doctor', doctorId: Number(doc.id) };
+		}
+
+		const response = await runWithChartViewer(viewer, () => resolve(event));
 		response.headers.set('X-Content-Type-Options', 'nosniff');
 		response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
 		response.headers.set('X-Frame-Options', 'DENY');

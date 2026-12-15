@@ -17,7 +17,8 @@ CREATE TABLE doctors (
   practice text NOT NULL,
   location text NOT NULL,
   location_pin_url text,
-  phone text
+  phone text,
+  sharing_settings jsonb NOT NULL DEFAULT '{}'::jsonb
 );
 
 CREATE TABLE patients (
@@ -692,6 +693,7 @@ CREATE INDEX IF NOT EXISTS event_shares_creator_idx
   ON event_shares (created_by_user_id, created_at DESC);
 
 ALTER TABLE doctors ADD COLUMN IF NOT EXISTS location_pin_url text;
+ALTER TABLE doctors ADD COLUMN IF NOT EXISTS sharing_settings jsonb NOT NULL DEFAULT '{}'::jsonb;
 
 -- ============================================================================
 -- Standalone doctor-only PMS tables (DR_ONLY_*)
