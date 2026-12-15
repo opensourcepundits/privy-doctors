@@ -23,7 +23,13 @@ export async function load({ params, locals }) {
 	if (locals.user?.role === 'patient') {
 		const patient = await patientForUser(locals.user.id);
 		if (patient?.id === loaded.patient.id) {
-			viewerAccess = { kind: 'owner', historyHref: '/patient/history' };
+			viewerAccess = {
+				kind: 'owner',
+				historyHref:
+					loaded.share.kind === 'monitoring'
+						? `/patient/monitoring?plan=${loaded.share.eventId}`
+						: '/patient/history'
+			};
 		} else if (patient && (await canTrusteeViewChart(patient.id, loaded.patient.id))) {
 			viewerAccess = { kind: 'trustee', circleHref: `/patient/circle/${loaded.patient.pid}` };
 		} else {
@@ -32,7 +38,13 @@ export async function load({ params, locals }) {
 	} else if (locals.user?.role === 'doctor') {
 		const doctor = await doctorForUser(locals.user.id);
 		if (doctor && (await accessStatus(loaded.patient.id, Number(doctor.id))) === 'granted') {
-			viewerAccess = { kind: 'doctor_granted', chartHref: `/doctor/patients/${loaded.patient.pid}` };
+			viewerAccess = {
+				kind: 'doctor_granted',
+				chartHref:
+					loaded.share.kind === 'monitoring'
+						? `/doctor/patients/${loaded.patient.pid}/monitoring?plan=${loaded.share.eventId}`
+						: `/doctor/patients/${loaded.patient.pid}`
+			};
 		} else {
 			viewerAccess = { kind: 'doctor_request', requestHref: `/doctor/access/${loaded.patient.pid}` };
 		}
@@ -50,6 +62,7 @@ export async function load({ params, locals }) {
 			lastName: loaded.patient.lastName
 		},
 		record: loaded.record ?? null,
-		report: loaded.report ?? null
+		report: loaded.report ?? null,
+		monitoring: loaded.monitoring ?? null
 	};
 }

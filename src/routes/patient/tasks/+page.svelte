@@ -102,6 +102,7 @@
 			{canLogMonitoring}
 			canToggleMonitoring={!data.readOnly}
 			canEditMonitoring={!data.readOnly}
+			canShareMonitoring={!data.readOnly}
 			message={form && 'message' in form && !('monitoringBuilder' in form) ? form.message : ''}
 		/>
 	</section>

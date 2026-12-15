@@ -5663,6 +5663,38 @@ export async function monitoringPlansForPatient(
 	}
 }
 
+export async function monitoringPlanById(
+	patientId: number,
+	planId: number
+): Promise<MonitoringPlanRecord | null> {
+	if (!Number.isInteger(planId) || planId <= 0) return null;
+	try {
+		const [row] = await client<Record<string, unknown>[]>`
+			SELECT mp.*,
+				to_char(mp.starts_on, 'YYYY-MM-DD') AS starts_on_iso,
+				to_char(mp.ends_on, 'YYYY-MM-DD') AS ends_on_iso,
+				d.name AS doctor_name,
+				c.uid AS consultation_uid, c.code AS consultation_code,
+				t.uid AS task_uid, o.uid AS order_uid
+			FROM monitoring_plans mp
+			LEFT JOIN doctors d ON d.id = mp.doctor_id
+			LEFT JOIN consultations c ON c.id = mp.consultation_id
+			LEFT JOIN patient_tasks t ON t.id = mp.task_id
+			LEFT JOIN consultation_orders o ON o.id = mp.order_id
+			WHERE mp.patient_id = ${patientId}
+			  AND mp.id = ${planId}
+			LIMIT 1
+		`;
+		if (!row) return null;
+		const opened = await presentChart(patientId, row);
+		if ((opened as { shredded?: boolean }).shredded) return null;
+		return hydrateMonitoringPlan(opened);
+	} catch (error) {
+		if (isMissingMonitoringRelation(error)) return null;
+		throw error;
+	}
+}
+
 export async function monitoringPlansForConsult(consultId: number, patientId: number): Promise<MonitoringPlanRecord[]> {
 	try {
 		const rows = await client<Record<string, unknown>[]>`

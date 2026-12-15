@@ -1,9 +1,13 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import Badge from '#lib/components/Badge.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Mention from '#lib/components/Mention.svelte';
+	import MonitoringChartStack from '#lib/components/MonitoringChartStack.svelte';
 	import ReportRecord from '#lib/components/ReportRecord.svelte';
 	import VisitRecord from '#lib/components/VisitRecord.svelte';
-	import { formatExactDate } from '#lib/format';
+	import { formatDate, formatExactDate, liveDay } from '#lib/format';
+	import { describeMonitoringPlan } from '#lib/monitoring';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -18,11 +22,18 @@
 	const sharePath = $derived(share ? `/share/${share.token}` : '');
 	const nextQuery = $derived(sharePath ? `?next=${encodeURIComponent(sharePath)}` : '');
 	const eventKindLabel = $derived(
-		!share ? 'event' : share.kind === 'report' ? 'self report' : 'consultation'
+		!share
+			? 'event'
+			: share.kind === 'report'
+				? 'self report'
+				: share.kind === 'monitoring'
+					? 'tracking task'
+					: 'consultation'
 	);
 	const patientName = $derived(
 		patient ? `${patient.firstName} ${patient.lastName}`.trim() : ''
 	);
+	const activeToday = $derived(browser ? liveDay() : shared?.monitoring?.today ?? liveDay());
 </script>
 
 <svelte:head>
@@ -41,7 +52,7 @@
 				>
 					care<span class="font-mono font-medium text-brand">OS</span>
 				</a>
-				<Badge tone="brand">Shared event</Badge>
+				<Badge tone="brand">{share?.kind === 'monitoring' ? 'Shared tracking data' : 'Shared event'}</Badge>
 			</div>
 
 			<div class="flex flex-wrap items-center gap-2">
@@ -221,6 +232,50 @@
 				/>
 			{:else if shared.report}
 				<ReportRecord report={shared.report} sharedToken={share.token} />
+			{:else if shared.monitoring}
+				{@const plan = shared.monitoring.plan}
+				{@const planEntries = shared.monitoring.entries}
+				<section class="space-y-4 px-4 pt-4 lg:px-0">
+					<article class="card space-y-2">
+						<div class="flex flex-wrap items-start justify-between gap-2">
+							<div class="min-w-0">
+								<p class="kicker">
+									{plan.source === 'ordered' ? 'Ordered by clinician' : 'Self-started tracking'}
+								</p>
+								<h1 class="display mt-0.5 text-2xl font-bold text-ink">{plan.title}</h1>
+							</div>
+							<Badge
+								tone={plan.status === 'completed'
+									? 'success'
+									: plan.status === 'paused'
+										? 'muted'
+										: 'brand'}
+							>
+								{plan.status}
+							</Badge>
+						</div>
+						<p class="text-sm text-brand">
+							{describeMonitoringPlan(plan.formula, plan.starts_on, plan.ends_on)}
+						</p>
+						{#if plan.instructions}
+							<p class="text-sm text-ink-secondary">{plan.instructions}</p>
+						{/if}
+						<p class="text-xs text-muted">
+							<strong class="nums text-ink">{planEntries.length}</strong>
+							{planEntries.length === 1 ? 'reading' : 'readings'} logged
+							{#if plan.doctor_name} · <Mention text={plan.doctor_name} />{/if}
+							· Started {formatDate(plan.starts_on)}
+						</p>
+					</article>
+
+					<MonitoringChartStack
+						plans={[plan]}
+						entries={planEntries}
+						today={activeToday}
+						initialPlanIds={[plan.id]}
+						allowDeleteEntry={false}
+					/>
+				</section>
 			{/if}
 
 			{#if !data.signedIn}
