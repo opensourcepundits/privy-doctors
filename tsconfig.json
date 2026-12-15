@@ -1,5 +1,5 @@
 {
-	"extends": "$app/tsconfig",
+	"extends": "./node_modules/$app/tsconfig.json",
 	"compilerOptions": {
 		"strict": true,
 		"types": [

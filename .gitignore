@@ -28,3 +28,8 @@ Thumbs.db
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .cert
+
+# Playwright demo recordings (final MP4s are copied out as artifacts)
+/e2e/demos/output
+/test-results
+/playwright-report
