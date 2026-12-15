@@ -13,6 +13,7 @@
 	import MonitoringCheckIn from '#lib/components/MonitoringCheckIn.svelte';
 	import MonitoringPlanBuilder from '#lib/components/MonitoringPlanBuilder.svelte';
 	import SegmentedControl from '#lib/components/SegmentedControl.svelte';
+	import ShareEventButton from '#lib/components/ShareEventButton.svelte';
 	import { formatDate, liveDay } from '#lib/format';
 	import { describeMonitoringPlan } from '#lib/monitoring';
 	import type { PageProps } from './$types';
@@ -196,6 +197,7 @@
 
 								{#if !data.readOnly}
 									<div class="flex flex-wrap items-center gap-2">
+										<ShareEventButton kind="monitoring" id={plan.id} title={plan.title} label="Share" />
 										<button
 											class="btn-sm-line"
 											type="button"

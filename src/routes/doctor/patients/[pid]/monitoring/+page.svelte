@@ -5,6 +5,7 @@
 	import MonitoringChartStack from '#lib/components/MonitoringChartStack.svelte';
 	import MonitoringPlanBuilder from '#lib/components/MonitoringPlanBuilder.svelte';
 	import Select from '#lib/components/Select.svelte';
+	import ShareEventButton from '#lib/components/ShareEventButton.svelte';
 	import { formatDate } from '#lib/format';
 	import { describeMonitoringPlan } from '#lib/monitoring';
 	import type { PageProps } from './$types';
@@ -165,7 +166,8 @@
 								Patient self-tracking
 							{/if}
 						</p>
-						<div class="flex items-center gap-1.5">
+						<div class="flex flex-wrap items-center gap-1.5">
+							<ShareEventButton kind="monitoring" id={plan.id} pid={data.patient.pid} title={plan.title} label="Share" />
 							{#if plan.source === 'self' && plan.consultation_id == null && data.completedConsults.length}
 								<button
 									class="btn-sm-line"

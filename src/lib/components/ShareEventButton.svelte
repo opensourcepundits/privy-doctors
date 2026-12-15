@@ -9,12 +9,14 @@
 		id,
 		pid = '',
 		title = '',
+		label = '',
 		class: className = ''
 	}: {
-		kind: 'encounter' | 'consultation' | 'report';
+		kind: 'encounter' | 'consultation' | 'report' | 'monitoring';
 		id: number;
 		pid?: string;
 		title?: string;
+		label?: string;
 		class?: ClassValue;
 	} = $props();
 
@@ -39,8 +41,22 @@
 	const canNativeShare = $derived(
 		typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 	);
-	const kindLabel = $derived(kind === 'report' ? 'self report' : 'consultation');
-	const displayTitle = $derived(eventTitle || title || (kind === 'report' ? 'Self report' : 'Consultation'));
+	const kindLabel = $derived(
+		kind === 'report'
+			? 'self report'
+			: kind === 'monitoring'
+				? 'tracking task'
+				: 'consultation'
+	);
+	const displayTitle = $derived(
+		eventTitle ||
+			title ||
+			(kind === 'report'
+				? 'Self report'
+				: kind === 'monitoring'
+					? 'Tracking task'
+					: 'Consultation')
+	);
 	const ariaLabel = $derived(
 		title ? `Share ${kindLabel}: ${title}` : `Share ${kindLabel}`
 	);
@@ -195,7 +211,9 @@
 		{/if}
 		<button
 			bind:this={triggerEl}
-			class="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-md border border-line bg-surface text-brand transition-colors duration-150 hover:border-brand hover:bg-brand-soft disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none pointer-coarse:h-11 pointer-coarse:w-11"
+			class={label
+				? 'btn-sm-line cursor-pointer disabled:cursor-wait disabled:opacity-60'
+				: 'grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-md border border-line bg-surface text-brand transition-colors duration-150 hover:border-brand hover:bg-brand-soft disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none pointer-coarse:h-11 pointer-coarse:w-11'}
 			type="submit"
 			onclick={(event) => event.stopPropagation()}
 			aria-label={ariaLabel}
@@ -207,8 +225,11 @@
 		>
 			<Icon
 				name={busy && !open ? 'progress_activity' : 'share'}
-				class={['text-[18px]', busy && !open && 'animate-spin motion-reduce:animate-none']}
+				class={[label ? 'text-[15px]' : 'text-[18px]', busy && !open && 'animate-spin motion-reduce:animate-none']}
 			/>
+			{#if label}
+				<span>{label}</span>
+			{/if}
 		</button>
 	</form>
 

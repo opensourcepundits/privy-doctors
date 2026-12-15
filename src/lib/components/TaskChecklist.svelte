@@ -9,6 +9,7 @@
 	import MonitoringChartStack from '#lib/components/MonitoringChartStack.svelte';
 	import MonitoringCheckIn from '#lib/components/MonitoringCheckIn.svelte';
 	import MonitoringPlanBuilder from '#lib/components/MonitoringPlanBuilder.svelte';
+	import ShareEventButton from '#lib/components/ShareEventButton.svelte';
 	import DatePicker from '#lib/components/ui/DatePicker.svelte';
 	import DropdownMenu from '#lib/components/ui/DropdownMenu.svelte';
 	import { formatDate, liveDay } from '#lib/format';
@@ -55,6 +56,8 @@
 		canLogMonitoring = false,
 		canToggleMonitoring = false,
 		canEditMonitoring = false,
+		canShareMonitoring = false,
+		sharePid = '',
 		fileBase = '/files',
 		message = ''
 	}: {
@@ -68,6 +71,8 @@
 		canLogMonitoring?: boolean;
 		canToggleMonitoring?: boolean;
 		canEditMonitoring?: boolean;
+		canShareMonitoring?: boolean;
+		sharePid?: string;
 		fileBase?: string;
 		message?: string;
 	} = $props();
@@ -238,59 +243,66 @@
 										</div>
 									</div>
 
-									{#if canManagePlan}
-										<DropdownMenu
-											align="end"
-											side="bottom"
-											sideOffset={6}
-											contentClass="min-w-[13rem] p-1.5"
-										>
-											{#snippet trigger({ props })}
-												<button
-													{...props}
-													class="btn-icon -mt-1 -mr-1"
-													type="button"
-													aria-label="Plan options for {task.title}"
-												>
-													<Icon name="more_horiz" class="text-[20px]" />
-												</button>
-											{/snippet}
-
-											{#if canEditMonitoring}
-												<BitsDropdownMenu.Item
-													textValue={editingPlanId === plan.id ? 'Close edit' : 'Edit plan'}
-													onSelect={() => (editingPlanId = editingPlanId === plan.id ? null : plan.id)}
-													class="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm font-medium text-ink outline-none transition-colors data-[highlighted]:bg-brand-wash motion-reduce:transition-none"
-												>
-													<Icon name={editingPlanId === plan.id ? 'close' : 'edit'} class="text-[18px] text-muted" />
-													<span>{editingPlanId === plan.id ? 'Close edit' : 'Edit plan'}</span>
-												</BitsDropdownMenu.Item>
+									{#if canShareMonitoring || canManagePlan}
+										<div class="flex shrink-0 items-center gap-1">
+											{#if canShareMonitoring}
+												<ShareEventButton kind="monitoring" id={plan.id} pid={sharePid} title={plan.title} />
 											{/if}
-
-											{#if canToggleMonitoring}
-												<BitsDropdownMenu.Item
-													textValue={done ? 'Reopen plan' : 'Mark complete'}
-													disabled={togglingPlanId === plan.id}
-													onSelect={() => submitToggleStatus(plan.id, done ? 'active' : 'completed')}
-													class="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm font-medium text-ink outline-none transition-colors data-[highlighted]:bg-brand-wash data-[disabled]:opacity-50 motion-reduce:transition-none"
+											{#if canManagePlan}
+												<DropdownMenu
+													align="end"
+													side="bottom"
+													sideOffset={6}
+													contentClass="min-w-[13rem] p-1.5"
 												>
-													<Icon name={done ? 'replay' : 'check_circle'} class="text-[18px] text-muted" />
-													<span>{togglingPlanId === plan.id ? 'Updating…' : done ? 'Reopen plan' : 'Mark complete'}</span>
-												</BitsDropdownMenu.Item>
-											{/if}
+													{#snippet trigger({ props })}
+														<button
+															{...props}
+															class="btn-icon -mt-1 -mr-1"
+															type="button"
+															aria-label="Plan options for {task.title}"
+														>
+															<Icon name="more_horiz" class="text-[20px]" />
+														</button>
+													{/snippet}
 
-											{#if canEditMonitoring && plan.source === 'self'}
-												<BitsDropdownMenu.Separator class="my-1.5 h-px bg-line" />
-												<BitsDropdownMenu.Item
-													textValue="Remove from chart"
-													onSelect={() => askDeletePlan({ id: plan.id, title: plan.title })}
-													class="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm font-medium text-danger-fg outline-none transition-colors data-[highlighted]:bg-danger-soft motion-reduce:transition-none"
-												>
-													<Icon name="delete_outline" class="text-[18px]" />
-													<span>Remove from chart</span>
-												</BitsDropdownMenu.Item>
+													{#if canEditMonitoring}
+														<BitsDropdownMenu.Item
+															textValue={editingPlanId === plan.id ? 'Close edit' : 'Edit plan'}
+															onSelect={() => (editingPlanId = editingPlanId === plan.id ? null : plan.id)}
+															class="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm font-medium text-ink outline-none transition-colors data-[highlighted]:bg-brand-wash motion-reduce:transition-none"
+														>
+															<Icon name={editingPlanId === plan.id ? 'close' : 'edit'} class="text-[18px] text-muted" />
+															<span>{editingPlanId === plan.id ? 'Close edit' : 'Edit plan'}</span>
+														</BitsDropdownMenu.Item>
+													{/if}
+
+													{#if canToggleMonitoring}
+														<BitsDropdownMenu.Item
+															textValue={done ? 'Reopen plan' : 'Mark complete'}
+															disabled={togglingPlanId === plan.id}
+															onSelect={() => submitToggleStatus(plan.id, done ? 'active' : 'completed')}
+															class="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm font-medium text-ink outline-none transition-colors data-[highlighted]:bg-brand-wash data-[disabled]:opacity-50 motion-reduce:transition-none"
+														>
+															<Icon name={done ? 'replay' : 'check_circle'} class="text-[18px] text-muted" />
+															<span>{togglingPlanId === plan.id ? 'Updating…' : done ? 'Reopen plan' : 'Mark complete'}</span>
+														</BitsDropdownMenu.Item>
+													{/if}
+
+													{#if canEditMonitoring && plan.source === 'self'}
+														<BitsDropdownMenu.Separator class="my-1.5 h-px bg-line" />
+														<BitsDropdownMenu.Item
+															textValue="Remove from chart"
+															onSelect={() => askDeletePlan({ id: plan.id, title: plan.title })}
+															class="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm font-medium text-danger-fg outline-none transition-colors data-[highlighted]:bg-danger-soft motion-reduce:transition-none"
+														>
+															<Icon name="delete_outline" class="text-[18px]" />
+															<span>Remove from chart</span>
+														</BitsDropdownMenu.Item>
+													{/if}
+												</DropdownMenu>
 											{/if}
-										</DropdownMenu>
+										</div>
 									{/if}
 								</div>
 

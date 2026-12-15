@@ -1,9 +1,13 @@
 import { randomBytes } from 'node:crypto';
+import { liveDay } from '#lib/format';
+import type { MonitoringEntryRecord, MonitoringPlanRecord } from '#lib/monitoring';
 import type { SessionUser } from './auth';
 import { presentChart } from './chart-crypto';
 import {
 	accessStatus,
 	doctorForUser,
+	monitoringEntriesForPatient,
+	monitoringPlanById,
 	patientForUser,
 	reportAlerted,
 	selfReportById,
@@ -14,13 +18,18 @@ import {
 import { clockNow } from './clock';
 import { client } from './db';
 
-export type ShareEventKind = 'encounter' | 'consultation' | 'report';
+export type ShareEventKind = 'encounter' | 'consultation' | 'report' | 'monitoring';
 
 const SHARE_TTL_DAYS = 30;
 const WALL_STAMP = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/;
 
 export function isShareEventKind(value: unknown): value is ShareEventKind {
-	return value === 'encounter' || value === 'consultation' || value === 'report';
+	return (
+		value === 'encounter' ||
+		value === 'consultation' ||
+		value === 'report' ||
+		value === 'monitoring'
+	);
 }
 
 function parseWallStamp(raw: string | null | undefined) {
@@ -76,11 +85,16 @@ function isMissingTable(error: unknown) {
 	return Boolean(error && typeof error === 'object' && 'code' in error && (error as { code?: unknown }).code === '42P01');
 }
 
+function isCheckViolation(error: unknown) {
+	return Boolean(error && typeof error === 'object' && 'code' in error && (error as { code?: unknown }).code === '23514');
+}
+
 type EventTarget = {
 	patientId: number;
 	pid: string;
 	eventTitle: string;
 	consultDoctorId?: number;
+	eyesOnly?: boolean;
 };
 
 async function findEventTarget(kind: ShareEventKind, eventId: number): Promise<EventTarget | null> {
@@ -123,6 +137,33 @@ async function findEventTarget(kind: ShareEventKind, eventId: number): Promise<E
 			consultDoctorId: row.doctor_id
 		};
 	}
+	if (kind === 'monitoring') {
+		const [row] = await client<
+			{
+				patient_id: number;
+				pid: string;
+				title: string | null;
+				doctor_id: number | null;
+				eyes_only: boolean | null;
+			}[]
+		>`
+			SELECT mp.patient_id, p.pid, mp.title, mp.doctor_id, mp.eyes_only
+			FROM monitoring_plans mp
+			JOIN patients p ON p.id = mp.patient_id
+			WHERE mp.id = ${eventId}
+			LIMIT 1
+		`;
+		if (!row) return null;
+		const opened = await presentChart(row.patient_id, row);
+		if ((opened as { shredded?: boolean }).shredded) return null;
+		return {
+			patientId: row.patient_id,
+			pid: row.pid,
+			eventTitle: opened.title?.trim() || 'Tracking task',
+			consultDoctorId: row.doctor_id ?? undefined,
+			eyesOnly: Boolean(row.eyes_only)
+		};
+	}
 	const [row] = await client<{ patient_id: number; pid: string; title: string }[]>`
 		SELECT r.patient_id, p.pid, r.title
 		FROM self_reports r
@@ -162,12 +203,15 @@ async function authorizeEventShare(
 
 	const doctor = await doctorForUser(user.id);
 	if (!doctor) return { ok: false, status: 403, error: 'Your account is not on the clinic roster.' };
+	if (kind === 'monitoring' && target.eyesOnly) {
+		return { ok: false, status: 403, error: 'This tracking task is private to the patient.' };
+	}
 	const doctorId = Number(doctor.id);
 	const granted = (await accessStatus(target.patientId, doctorId)) === 'granted';
 	const allowed =
 		granted ||
 		(kind === 'report' && (await reportAlerted(eventId, doctorId))) ||
-		(kind === 'consultation' && target.consultDoctorId === doctorId);
+		((kind === 'consultation' || kind === 'monitoring') && target.consultDoctorId === doctorId);
 	if (!allowed) {
 		return { ok: false, status: 403, error: 'You do not have access to share this chart event.' };
 	}
@@ -252,6 +296,13 @@ export async function issueEventShare(params: {
 				error: 'Event share links are not enabled yet. Run the SQL migration for event_shares.'
 			};
 		}
+		if (isCheckViolation(error)) {
+			return {
+				ok: false as const,
+				status: 503,
+				error: 'Tracking task share links require updating the event_shares constraint. Run the SQL migration for event_shares.'
+			};
+		}
 		throw error;
 	}
 }
@@ -298,6 +349,13 @@ export async function revokeEventShare(params: {
 				error: 'Event share links are not enabled yet. Run the SQL migration for event_shares.'
 			};
 		}
+		if (isCheckViolation(error)) {
+			return {
+				ok: false as const,
+				status: 503,
+				error: 'Tracking task share links require updating the event_shares constraint. Run the SQL migration for event_shares.'
+			};
+		}
 		throw error;
 	}
 }
@@ -323,6 +381,11 @@ export type LoadedSharedEvent =
 			};
 			record?: VisitRecord;
 			report?: NonNullable<Awaited<ReturnType<typeof selfReportById>>>;
+			monitoring?: {
+				plan: MonitoringPlanRecord;
+				entries: MonitoringEntryRecord[];
+				today: string;
+			};
 	  };
 
 export async function loadSharedEvent(rawToken: string): Promise<LoadedSharedEvent> {
@@ -410,6 +473,12 @@ export async function loadSharedEvent(rawToken: string): Promise<LoadedSharedEve
 		const record = await visitByConsult(openedPatient.id, row.event_id, 0, openedPatient.pid);
 		if (!record) return { status: 'invalid' };
 		return { ...base, record };
+	}
+	if (row.event_kind === 'monitoring') {
+		const plan = await monitoringPlanById(openedPatient.id, row.event_id);
+		if (!plan || (row.creator_role === 'doctor' && plan.eyes_only)) return { status: 'invalid' };
+		const entries = await monitoringEntriesForPatient(openedPatient.id, plan.id);
+		return { ...base, monitoring: { plan, entries, today: liveDay() } };
 	}
 	const report = await selfReportById(openedPatient.id, row.event_id);
 	if (!report) return { status: 'invalid' };

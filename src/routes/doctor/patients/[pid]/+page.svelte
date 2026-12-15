@@ -440,6 +440,8 @@
 					entries={loaded.monitoringEntries}
 					today={data.today}
 					monitorBaseHref="/doctor/patients/{data.patient.pid}/monitoring"
+					canShareMonitoring
+					sharePid={data.patient.pid}
 				/>
 			</div>
 		{:else}

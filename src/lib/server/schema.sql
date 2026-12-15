@@ -678,7 +678,7 @@ CREATE TABLE IF NOT EXISTS event_shares (
   token text PRIMARY KEY,
   patient_id int NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
   created_by_user_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  event_kind text NOT NULL CHECK (event_kind IN ('encounter', 'consultation', 'report')),
+  event_kind text NOT NULL CHECK (event_kind IN ('encounter', 'consultation', 'report', 'monitoring')),
   event_id int NOT NULL,
   created_at timestamp NOT NULL DEFAULT now(),
   expires_at timestamp,
