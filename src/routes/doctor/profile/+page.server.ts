@@ -1,5 +1,12 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { doctorForUser, doctorSchedule, removeAvailability, setDayAvailability, updateDoctorProfile } from '#lib/server/clinic';
+import {
+	doctorForUser,
+	doctorSchedule,
+	removeAvailability,
+	setDayAvailability,
+	updateDoctorProfile,
+	updateDoctorSharingSettings
+} from '#lib/server/clinic';
 import { pushSettingsForUser, saveNotificationPreferences } from '#lib/server/push';
 
 async function requireDoctor(locals: App.Locals) {
@@ -89,5 +96,20 @@ export const actions = {
 		const saved = await saveNotificationPreferences(userId, patch);
 		if ('error' in saved) return fail(400, { notifications: true, message: saved.error });
 		redirect(303, `/doctor/profile?notice=${encodeURIComponent('Notification preferences saved')}`);
+	},
+	sharing: async ({ request, locals }) => {
+		const doctor = await requireDoctor(locals);
+		const data = await request.formData();
+		const result = await updateDoctorSharingSettings(Number(doctor.id), {
+			shareWithPatients: data.get('share_with_patients') === 'yes',
+			consultNotes: data.get('consult_notes') === 'yes',
+			prescriptions: data.get('prescriptions') === 'yes',
+			treatments: data.get('treatments') === 'yes',
+			diagnostics: data.get('diagnostics') === 'yes',
+			vaccinations: data.get('vaccinations') === 'yes',
+			certificates: data.get('certificates') === 'yes'
+		});
+		if ('error' in result) return fail(400, { sharing: true, message: result.error });
+		redirect(303, `/doctor/profile?notice=${encodeURIComponent('Chart visibility settings saved')}`);
 	}
 };

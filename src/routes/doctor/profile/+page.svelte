@@ -5,6 +5,7 @@
 	import Badge from '#lib/components/Badge.svelte';
 	import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import DoctorSharingCard from '#lib/components/DoctorSharingCard.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import InviteColleague from '#lib/components/InviteColleague.svelte';
 	import LocationPinCard from '#lib/components/LocationPinCard.svelte';
@@ -93,6 +94,10 @@
 			{ enableHighAccuracy: true, timeout: 10000 }
 		);
 	}
+	let sharingOpen = $derived(
+		page.url.searchParams.get('notice') === 'Chart visibility settings saved' ||
+			Boolean(form && 'sharing' in form && form.sharing)
+	);
 	let notificationsOpen = $derived(
 		page.url.searchParams.get('notice') === 'Notification preferences saved' ||
 			Boolean(form && 'notifications' in form && form.notifications)
@@ -198,11 +203,17 @@
 	</a>
 </div>
 
-{#if form && 'message' in form && form.message && !('notifications' in form && form.notifications)}
+{#if form && 'message' in form && form.message && !('notifications' in form && form.notifications) && !('sharing' in form && form.sharing)}
 	<p class="mx-4 mt-4 rounded-xl border border-danger-border bg-danger-soft px-4 py-3 text-sm text-danger-fg lg:mx-0" role="alert">{form.message}</p>
 {/if}
 
 <section class="grid items-start gap-4 px-4 py-4 lg:grid-cols-2 lg:px-0">
+	<DoctorSharingCard
+		settings={data.doctor.sharing_settings}
+		formMessage={form && 'sharing' in form && form.sharing && 'message' in form && typeof form.message === 'string' ? form.message : ''}
+		bind:open={sharingOpen}
+	/>
+
 	{#await data.pushSettings}
 		<CollapsibleCard
 			as="article"

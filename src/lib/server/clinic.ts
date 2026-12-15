@@ -9,6 +9,13 @@ function attach<T, E extends Record<string, unknown>>(row: T, extra: E): T & E {
 	return { ...(row as object), ...extra } as T & E;
 }
 import { tagsFrom } from '#lib/doses';
+import {
+	DEFAULT_DOCTOR_SHARING,
+	parseDoctorSharing,
+	sharingModuleForOrderKind,
+	type DoctorSharingModule,
+	type DoctorSharingSettings
+} from '#lib/doctor-sharing';
 import { eyesOn } from '#lib/eyes';
 import { parseGoogleMapsPin } from '#lib/maps';
 import {
@@ -43,6 +50,7 @@ import type { PushCategory } from '#lib/notifications';
 import { sendPushNotification } from './push';
 import { isSoloMode } from './solo-mode';
 import { resolveImagePaths } from './storage';
+import { currentChartViewer, type ChartViewer } from './viewer-context';
 import {
 	deletePrescriptionPhoto,
 	deleteReportFile,
@@ -86,7 +94,106 @@ export async function doctorForUser(userId: number) {
 	const [doctor] = await client`
 		SELECT * FROM doctors WHERE user_id = ${userId}
 	`;
-	return doctor ?? null;
+	if (!doctor) return null;
+	return {
+		...doctor,
+		sharing_settings: parseDoctorSharing(doctor.sharing_settings)
+	};
+}
+
+function isMissingSharingSettingsColumn(error: unknown) {
+	if (!error || typeof error !== 'object') return false;
+	const rec = error as { code?: unknown; message?: unknown };
+	const code = typeof rec.code === 'string' ? rec.code : '';
+	const message = typeof rec.message === 'string' ? rec.message : '';
+	return (
+		(code === '42703' && /sharing_settings/i.test(message)) ||
+		/column\s+[^\s]*sharing_settings[^\s]*\s+does not exist/i.test(message) ||
+		/column\s+"?sharing_settings"?\s+of relation "doctors" does not exist/i.test(message)
+	);
+}
+
+type DoctorSharingEntry = { id: number; name: string; settings: DoctorSharingSettings };
+
+async function doctorSharingIndex(): Promise<DoctorSharingEntry[]> {
+	try {
+		const rows = await client<{ id: number; name: string; sharing_settings: unknown }[]>`
+			SELECT id, name, sharing_settings FROM doctors
+		`;
+		return rows.map((row) => ({
+			id: Number(row.id),
+			name: String(row.name ?? ''),
+			settings: parseDoctorSharing(row.sharing_settings)
+		}));
+	} catch (error) {
+		if (!isMissingSharingSettingsColumn(error)) throw error;
+		const rows = await client<{ id: number; name: string }[]>`SELECT id, name FROM doctors`;
+		return rows.map((row) => ({
+			id: Number(row.id),
+			name: String(row.name ?? ''),
+			settings: { ...DEFAULT_DOCTOR_SHARING }
+		}));
+	}
+}
+
+function findAuthorDoctor(
+	index: DoctorSharingEntry[],
+	ref: { doctorId?: number | null; doctorName?: string | null }
+): DoctorSharingEntry | null {
+	if (ref.doctorId != null && Number.isInteger(Number(ref.doctorId)) && Number(ref.doctorId) > 0) {
+		const byId = index.find((entry) => entry.id === Number(ref.doctorId));
+		if (byId) return byId;
+	}
+	const rawName = (ref.doctorName ?? '').trim();
+	if (!rawName) return null;
+	const lower = rawName.toLowerCase();
+	if (lower === 'self-reported' || lower === 'patient') return null;
+	return index.find((entry) => sameClinician(rawName, entry.name)) ?? null;
+}
+
+function canSeeDoctorModule(
+	viewer: ChartViewer | null,
+	author: DoctorSharingEntry | null,
+	module: DoctorSharingModule
+): boolean {
+	if (!viewer || !author) return true;
+	if (viewer.role === 'doctor') {
+		if (viewer.doctorId === author.id) return true;
+		return author.settings[module];
+	}
+	return author.settings.shareWithPatients;
+}
+
+export async function canViewerSeeDoctorRecord(
+	ref: { doctorId?: number | null; doctorName?: string | null },
+	module: DoctorSharingModule,
+	viewerOverride?: ChartViewer | null
+): Promise<boolean> {
+	const viewer = viewerOverride !== undefined ? viewerOverride : currentChartViewer();
+	if (!viewer) return true;
+	const index = await doctorSharingIndex();
+	const author = findAuthorDoctor(index, ref);
+	return canSeeDoctorModule(viewer, author, module);
+}
+
+export async function updateDoctorSharingSettings(doctorId: number, input: DoctorSharingSettings) {
+	const clean = parseDoctorSharing(input);
+	try {
+		await client`
+			UPDATE doctors
+			SET sharing_settings = ${JSON.stringify(clean)}::jsonb
+			WHERE id = ${doctorId}
+		`;
+		return { ok: true as const, settings: clean };
+	} catch (error) {
+		if (isMissingSharingSettingsColumn(error)) {
+			return {
+				error:
+					'Chart visibility settings are not enabled in the database yet. Run the SQL migration to add doctors.sharing_settings.'
+			};
+		}
+		throw error;
+	}
 }
 
 function isMissingLocationPinColumn(error: unknown) {
@@ -1601,13 +1708,27 @@ export async function patientsForDoctor(doctorId: number, query: string) {
 
 export async function encountersFor(patientId: number) {
 	const rows = await client`
-		SELECT e.*, c.started_at
+		SELECT e.*, c.started_at, c.doctor_id AS consult_doctor_id
 		FROM encounters e
 		LEFT JOIN consultations c ON c.id = e.consultation_id
 		WHERE e.patient_id = ${patientId}
 		ORDER BY COALESCE(c.started_at, e.occurred_on::timestamptz) DESC, e.id DESC
 	`;
-	return presentChart(patientId, rows);
+	const opened = await presentChart(patientId, rows);
+	const viewer = currentChartViewer();
+	if (!viewer) return opened;
+	const index = await doctorSharingIndex();
+	return opened.flatMap((row) => {
+		const author = findAuthorDoctor(index, {
+			doctorId: row.consult_doctor_id != null ? Number(row.consult_doctor_id) : null,
+			doctorName: typeof row.doctor_name === 'string' ? row.doctor_name : null
+		});
+		if (!canSeeDoctorModule(viewer, author, 'consultNotes')) return [];
+		if (!canSeeDoctorModule(viewer, author, 'treatments')) {
+			return [{ ...row, plan: '' }];
+		}
+		return [row];
+	});
 }
 
 export async function consultationsFor(patientId: number) {
@@ -1619,7 +1740,17 @@ export async function consultationsFor(patientId: number) {
 		WHERE c.patient_id = ${patientId}
 		ORDER BY c.started_at DESC
 	`;
-	return presentChart(patientId, rows);
+	const opened = await presentChart(patientId, rows);
+	const viewer = currentChartViewer();
+	if (!viewer) return opened;
+	const index = await doctorSharingIndex();
+	return opened.filter((row) => {
+		const author = findAuthorDoctor(index, {
+			doctorId: row.doctor_id != null ? Number(row.doctor_id) : null,
+			doctorName: typeof row.doctor_name === 'string' ? row.doctor_name : null
+		});
+		return canSeeDoctorModule(viewer, author, 'consultNotes');
+	});
 }
 
 type VisitEntry = { id: number; kind: string; label: string; detail: string | null };
@@ -1869,7 +2000,14 @@ export async function certificatesForPatient(patientId: number) {
 		WHERE mc.patient_id = ${patientId} AND mc.status = 'issued'
 		ORDER BY mc.issued_on DESC, mc.id DESC
 	`;
-	return presentChart(patientId, rows);
+	const opened = await presentChart(patientId, rows);
+	const viewer = currentChartViewer();
+	if (!viewer) return opened;
+	const index = await doctorSharingIndex();
+	return opened.filter((row) => {
+		const author = findAuthorDoctor(index, { doctorId: row.doctor_id, doctorName: row.doctor_name });
+		return canSeeDoctorModule(viewer, author, 'certificates');
+	});
 }
 
 export async function consultCertificate(consultId: number) {
@@ -2004,7 +2142,11 @@ export async function medicalCertificateView(id: number, patientId: number) {
 		JOIN doctors d ON d.id = mc.doctor_id
 		WHERE mc.id = ${id} AND mc.patient_id = ${patientId}
 	`;
-	return row ? presentChart(patientId, row) : null;
+	if (!row) return null;
+	if (!(await canViewerSeeDoctorRecord({ doctorId: row.doctor_id, doctorName: row.doctor_name }, 'certificates'))) {
+		return null;
+	}
+	return presentChart(patientId, row);
 }
 
 export async function prescriptionPhotoBytes(id: number) {
@@ -2021,8 +2163,8 @@ export async function prescriptionPhotoBytes(id: number) {
 }
 
 async function referralsOnVisit(patientId: number, day: string, doctorName: string, consultId: number | null) {
-	const rows = await client<VisitReferral[]>`
-		SELECT r.id, r.note, r.status, r.created_at,
+	const rows = await client<(VisitReferral & { to_doctor_id: number })[]>`
+		SELECT r.id, r.note, r.status, r.created_at, r.to_doctor_id,
 			f.name AS from_name, f.credentials AS from_credentials, f.specialty AS from_specialty,
 			t.name AS to_name, t.credentials AS to_credentials, t.specialty AS to_specialty
 		FROM referrals r
@@ -2069,7 +2211,13 @@ async function consultParts(patientId: number, consultId: number) {
 	const [entries, orders, tasks] = await Promise.all([
 		client<VisitEntry[]>`SELECT id, kind, label, detail FROM consultation_entries WHERE consultation_id = ${consultId} ORDER BY id`,
 		client<VisitOrder[]>`SELECT id, kind, title, detail, note, completes_on FROM consultation_orders WHERE consultation_id = ${consultId} ORDER BY id`,
-		client<VisitTask[]>`SELECT id, title, detail, note, status FROM patient_tasks WHERE consultation_id = ${consultId} ORDER BY id`
+		client<(VisitTask & { order_kind: string | null })[]>`
+			SELECT t.id, t.title, t.detail, t.note, t.status, o.kind AS order_kind
+			FROM patient_tasks t
+			LEFT JOIN consultation_orders o ON o.id = t.order_id
+			WHERE t.consultation_id = ${consultId}
+			ORDER BY t.id
+		`
 	]);
 	return {
 		consult: await presentChart(patientId, consult),
@@ -2126,14 +2274,35 @@ export async function visitByEncounter(
 	const openedVisit = await presentChart(patientId, visit);
 	if (options?.hidePrivate && eyesOn(openedVisit.eyes_only)) return null;
 	const linked = openedVisit.consultation_id ? await consultParts(patientId, openedVisit.consultation_id) : null;
+	const viewer = currentChartViewer();
+	const sharingIndex = viewer ? await doctorSharingIndex() : null;
+	const author = sharingIndex
+		? findAuthorDoctor(sharingIndex, {
+				doctorId: linked?.consult.doctor_id ?? null,
+				doctorName: openedVisit.doctor_name
+			})
+		: null;
+	if (!canSeeDoctorModule(viewer, author, 'consultNotes')) return null;
+	const showRx = canSeeDoctorModule(viewer, author, 'prescriptions');
+	const showTreatments = canSeeDoctorModule(viewer, author, 'treatments');
+	const showCertificates = canSeeDoctorModule(viewer, author, 'certificates');
 	const day = isoDate(openedVisit.occurred_on);
 	const consultId = linked?.consult.id ?? null;
 	const [prescriptions, referrals, photos, certificates] = await Promise.all([
-		prescriptionsOnVisit(patientId, day, openedVisit.doctor_name, consultId),
+		showRx ? prescriptionsOnVisit(patientId, day, openedVisit.doctor_name, consultId) : Promise.resolve([]),
 		referralsOnVisit(patientId, day, openedVisit.doctor_name, consultId),
-		consultId ? prescriptionPhotos(consultId) : Promise.resolve([]),
-		certificatesOnVisit(patientId, consultId)
+		showRx && consultId ? prescriptionPhotos(consultId) : Promise.resolve([]),
+		showCertificates ? certificatesOnVisit(patientId, consultId) : Promise.resolve([])
 	]);
+	const visibleOrders = (linked?.orders ?? []).filter((order) =>
+		canSeeDoctorModule(viewer, author, sharingModuleForOrderKind(order.kind))
+	);
+	const visibleTasks = (linked?.tasks ?? [])
+		.filter((task) => canSeeDoctorModule(viewer, author, sharingModuleForOrderKind(task.order_kind)))
+		.map(({ order_kind: _orderKind, ...task }) => task);
+	const visibleReferrals = referrals
+		.filter((ref) => showTreatments || (viewer?.role === 'doctor' && ref.to_doctor_id === viewer.doctorId))
+		.map(({ to_doctor_id: _toId, ...ref }) => ref);
 	const open = linked?.consult.status === 'in_session' && linked.consult.doctor_id === doctorId;
 	const editable = Boolean(linked && linked.consult.status === 'signed' && linked.consult.doctor_id === doctorId);
 	const [actor] = await client<{ name: string }[]>`SELECT name FROM doctors WHERE id = ${doctorId}`;
@@ -2151,7 +2320,7 @@ export async function visitByEncounter(
 			kind: openedVisit.kind,
 			focus: openedVisit.focus ?? '',
 			findings: openedVisit.findings ?? '',
-			plan: openedVisit.plan ?? '',
+			plan: showTreatments ? (openedVisit.plan ?? '') : '',
 			narrative: linked && linked.consult.narrative !== openedVisit.findings ? (linked.consult.narrative ?? '') : '',
 			continueHref: open ? `/doctor/patients/${pid}/consult` : '',
 			editHref: editable && linked
@@ -2166,9 +2335,9 @@ export async function visitByEncounter(
 			encounterId: openedVisit.id,
 			eyesOnly: eyesOn(openedVisit.eyes_only)
 		},
-		linked ?? { entries: [], orders: [], tasks: [] },
+		{ entries: linked?.entries ?? [], orders: visibleOrders, tasks: visibleTasks },
 		options?.hidePrivate ? prescriptions.filter((order) => !eyesOn(order.eyes_only)) : prescriptions,
-		referrals
+		visibleReferrals
 	);
 }
 
@@ -2185,15 +2354,33 @@ export async function visitByConsult(patientId: number, consultId: number, docto
 	const linked = await consultParts(patientId, consultId);
 	if (!linked) return null;
 	const { consult, entries, orders, tasks } = linked;
+	const viewer = currentChartViewer();
+	const sharingIndex = viewer ? await doctorSharingIndex() : null;
+	const author = sharingIndex
+		? findAuthorDoctor(sharingIndex, { doctorId: consult.doctor_id, doctorName: consult.doctor_name })
+		: null;
+	if (!canSeeDoctorModule(viewer, author, 'consultNotes')) return null;
+	const showRx = canSeeDoctorModule(viewer, author, 'prescriptions');
+	const showTreatments = canSeeDoctorModule(viewer, author, 'treatments');
+	const showCertificates = canSeeDoctorModule(viewer, author, 'certificates');
 	const doctor = [consult.doctor_name, consult.credentials].filter(Boolean).join(', ');
 	const day = isoDate(consult.started_at);
 	const [prescriptions, referrals, photos, certificates, titled] = await Promise.all([
-		prescriptionsOnVisit(patientId, day, doctor, consult.id),
+		showRx ? prescriptionsOnVisit(patientId, day, doctor, consult.id) : Promise.resolve([]),
 		referralsOnVisit(patientId, day, consult.doctor_name, consult.id),
-		prescriptionPhotos(consult.id),
-		certificatesOnVisit(patientId, consult.id),
+		showRx ? prescriptionPhotos(consult.id) : Promise.resolve([]),
+		showCertificates ? certificatesOnVisit(patientId, consult.id) : Promise.resolve([]),
 		encounterFocus(patientId, consult.id)
 	]);
+	const visibleOrders = orders.filter((order) =>
+		canSeeDoctorModule(viewer, author, sharingModuleForOrderKind(order.kind))
+	);
+	const visibleTasks = tasks
+		.filter((task) => canSeeDoctorModule(viewer, author, sharingModuleForOrderKind(task.order_kind)))
+		.map(({ order_kind: _orderKind, ...task }) => task);
+	const visibleReferrals = referrals
+		.filter((ref) => showTreatments || (viewer?.role === 'doctor' && ref.to_doctor_id === viewer.doctorId))
+		.map(({ to_doctor_id: _toId, ...ref }) => ref);
 	const open = consult.status === 'in_session' && consult.doctor_id === doctorId;
 	const editable = consult.status === 'signed' && consult.doctor_id === doctorId;
 	return visitShape(
@@ -2218,9 +2405,9 @@ export async function visitByConsult(patientId: number, consultId: number, docto
 			photos,
 			certificates
 		},
-		{ entries, orders, tasks },
+		{ entries, orders: visibleOrders, tasks: visibleTasks },
 		prescriptions,
-		referrals
+		visibleReferrals
 	);
 }
 
@@ -2527,7 +2714,7 @@ export async function updateSelfReport(
 }
 
 export async function prescriptionsFor(patientId: number) {
-	const [rows, items, photos, notes] = await Promise.all([
+	const [rows, items, photos, notes, consultDoctors] = await Promise.all([
 		client`
 			SELECT * FROM prescriptions WHERE patient_id = ${patientId} ORDER BY ordered_at DESC
 		`,
@@ -2538,7 +2725,10 @@ export async function prescriptionsFor(patientId: number) {
 			ORDER BY i.sort_order, i.id
 		`,
 		photosByPatient(patientId),
-		medicineNoteRows(patientId)
+		medicineNoteRows(patientId),
+		client<{ code: string; doctor_id: number }[]>`
+			SELECT code, doctor_id FROM consultations WHERE patient_id = ${patientId}
+		`
 	]);
 	const opened = await presentChart(
 		patientId,
@@ -2553,7 +2743,25 @@ export async function prescriptionsFor(patientId: number) {
 			})
 		)
 	);
-	return withReactions(opened);
+	const withRx = await withReactions(opened);
+	const viewer = currentChartViewer();
+	if (!viewer) return withRx;
+	const index = await doctorSharingIndex();
+	const consultByCode = new Map(consultDoctors.map((c) => [c.code, Number(c.doctor_id)]));
+	return withRx.filter((row) => {
+		const code = String(row.code ?? '');
+		const prescriber = String(row.prescriber ?? '');
+		if (code === 'OTC-SELF' || prescriber.trim().toLowerCase() === 'self-reported') return true;
+		const matchedConsultDoc =
+			consultByCode.get(code) ??
+			consultDoctors.find((c) => code.startsWith(`${c.code}-`))?.doctor_id ??
+			null;
+		const author = findAuthorDoctor(index, {
+			doctorId: matchedConsultDoc,
+			doctorName: prescriber
+		});
+		return canSeeDoctorModule(viewer, author, 'prescriptions');
+	});
 }
 
 export async function addPrescriptionItemNote(patientId: number, itemId: number, body: string) {
@@ -2601,14 +2809,20 @@ export async function prescriptionById(patientId: number, id: number) {
 
 export async function labsFor(patientId: number) {
 	await ensureChartLinks(patientId);
-	const rows = await client`SELECT * FROM labs WHERE patient_id = ${patientId} ORDER BY collected_on DESC NULLS LAST`;
+	const rows = await client`
+		SELECT l.*, c.doctor_id AS consult_doctor_id
+		FROM labs l
+		LEFT JOIN consultations c ON c.uid = l.consultation_uid AND c.patient_id = l.patient_id
+		WHERE l.patient_id = ${patientId}
+		ORDER BY l.collected_on DESC NULLS LAST
+	`;
 	const results = await client`
 		SELECT r.* FROM lab_results r
 		JOIN labs l ON l.id = r.lab_id
 		WHERE l.patient_id = ${patientId}
 		ORDER BY r.sort_order, r.id
 	`;
-	return presentChart(
+	const opened = await presentChart(
 		patientId,
 		rows.map((row) =>
 			attach(row, {
@@ -2616,6 +2830,16 @@ export async function labsFor(patientId: number) {
 			})
 		)
 	);
+	const viewer = currentChartViewer();
+	if (!viewer) return opened;
+	const index = await doctorSharingIndex();
+	return opened.filter((row) => {
+		const author = findAuthorDoctor(index, {
+			doctorId: row.consult_doctor_id != null ? Number(row.consult_doctor_id) : null,
+			doctorName: typeof row.ordering_md === 'string' ? row.ordering_md : null
+		});
+		return canSeeDoctorModule(viewer, author, 'diagnostics');
+	});
 }
 
 export async function labById(patientId: number, id: number) {
@@ -2648,7 +2872,17 @@ export async function imagingFor(patientId: number) {
 	const rows = await client<(Record<string, unknown> & { image_path: string | null; added_by_patient_id?: number | null })[]>`
 		SELECT * FROM imaging_studies WHERE patient_id = ${patientId} ORDER BY performed_on DESC NULLS LAST
 	`;
-	return withAddedBy(await presentChart(patientId, await resolveImagePaths(rows)));
+	const opened = await withAddedBy(await presentChart(patientId, await resolveImagePaths(rows)));
+	const viewer = currentChartViewer();
+	if (!viewer) return opened;
+	const index = await doctorSharingIndex();
+	return opened.filter((row) => {
+		if (row.added_by_patient_id != null) return true;
+		const author = findAuthorDoctor(index, {
+			doctorName: typeof row.radiologist === 'string' ? row.radiologist : null
+		});
+		return canSeeDoctorModule(viewer, author, 'diagnostics');
+	});
 }
 
 export async function imagingById(patientId: number, id: number) {
@@ -2658,6 +2892,14 @@ export async function imagingById(patientId: number, id: number) {
 	if (!row) return null;
 	const [resolved] = await resolveImagePaths([row]);
 	const [opened] = await withAddedBy([await presentChart(patientId, resolved)]);
+	if (!opened) return null;
+	if (opened.added_by_patient_id == null) {
+		const ok = await canViewerSeeDoctorRecord(
+			{ doctorName: typeof opened.radiologist === 'string' ? opened.radiologist : null },
+			'diagnostics'
+		);
+		if (!ok) return null;
+	}
 	return opened;
 }
 
@@ -3868,11 +4110,12 @@ export async function ensureChartLinks(patientId: number, taskId?: number, fileN
 export async function tasksForPatient(patientId: number, options?: { forDoctor?: boolean }) {
 	await ensureChartLinks(patientId);
 	const forDoctor = Boolean(options?.forDoctor);
+	let opened: Record<string, unknown>[];
 	try {
 		const rows = await client`
 			SELECT t.*, c.code AS consultation_code, c.uid AS consultation_uid,
 				COALESCE(c.started_at, mp.created_at) AS started_at,
-				d.name AS doctor_name, d.id AS doctor_id,
+				d.name AS doctor_name, COALESCE(c.doctor_id, mp.doctor_id) AS doctor_id,
 				COALESCE(
 					o.kind,
 					CASE
@@ -3887,15 +4130,15 @@ export async function tasksForPatient(patientId: number, options?: { forDoctor?:
 				mp.eyes_only AS monitoring_eyes_only
 			FROM patient_tasks t
 			LEFT JOIN consultations c ON c.id = t.consultation_id
-			LEFT JOIN doctors d ON d.id = c.doctor_id
+			LEFT JOIN monitoring_plans mp ON mp.task_id = t.id
+			LEFT JOIN doctors d ON d.id = COALESCE(c.doctor_id, mp.doctor_id)
 			LEFT JOIN consultation_orders o ON o.id = t.order_id
 			LEFT JOIN vaccinations v ON v.task_id = t.id
-			LEFT JOIN monitoring_plans mp ON mp.task_id = t.id
 			WHERE t.patient_id = ${patientId}
 			  AND (${!forDoctor} OR mp.id IS NULL OR NOT COALESCE(mp.eyes_only, false))
 			ORDER BY COALESCE(c.started_at, mp.created_at, NOW()) DESC, t.consultation_id NULLS FIRST, t.id
 		`;
-		return presentChart(patientId, rows);
+		opened = await presentChart(patientId, rows);
 	} catch (error) {
 		if (!isMissingMonitoringRelation(error)) throw error;
 		const rows = await client`
@@ -3915,8 +4158,20 @@ export async function tasksForPatient(patientId: number, options?: { forDoctor?:
 			WHERE t.patient_id = ${patientId}
 			ORDER BY COALESCE(c.started_at, NOW()) DESC, t.consultation_id NULLS FIRST, t.id
 		`;
-		return presentChart(patientId, rows);
+		opened = await presentChart(patientId, rows);
 	}
+	const viewer = currentChartViewer();
+	if (!viewer) return opened;
+	const index = await doctorSharingIndex();
+	return opened.filter((row) => {
+		if (row.consultation_id == null && row.monitoring_source === 'self') return true;
+		const author = findAuthorDoctor(index, {
+			doctorId: row.doctor_id != null ? Number(row.doctor_id) : null,
+			doctorName: typeof row.doctor_name === 'string' ? row.doctor_name : null
+		});
+		const mod = sharingModuleForOrderKind(typeof row.order_kind === 'string' ? row.order_kind : null);
+		return canSeeDoctorModule(viewer, author, mod);
+	});
 }
 
 export async function taskOwned(id: number, patientId: number) {
@@ -3937,8 +4192,21 @@ export async function saveTaskResult(id: number, patientId: number, fileName: st
 }
 
 export async function taskFile(id: number) {
-	const [task] = await client<{ id: number; patient_id: number; file_name: string | null; stored_name: string | null }[]>`
-		SELECT id, patient_id, file_name, stored_name FROM patient_tasks WHERE id = ${id}
+	const [task] = await client<
+		{
+			id: number;
+			patient_id: number;
+			file_name: string | null;
+			stored_name: string | null;
+			doctor_id: number | null;
+			order_kind: string | null;
+		}[]
+	>`
+		SELECT t.id, t.patient_id, t.file_name, t.stored_name, c.doctor_id, o.kind AS order_kind
+		FROM patient_tasks t
+		LEFT JOIN consultations c ON c.id = t.consultation_id
+		LEFT JOIN consultation_orders o ON o.id = t.order_id
+		WHERE t.id = ${id}
 	`;
 	return task ? presentChart(task.patient_id, task) : null;
 }
@@ -4383,7 +4651,15 @@ export async function vaccinationsForPatient(patientId: number) {
 		WHERE v.patient_id = ${patientId} AND v.status = 'done'
 		ORDER BY v.given_on DESC NULLS LAST, v.id DESC
 	`;
-	return presentChart(patientId, rows);
+	const opened = await presentChart(patientId, rows);
+	const viewer = currentChartViewer();
+	if (!viewer) return opened;
+	const index = await doctorSharingIndex();
+	return opened.filter((row) => {
+		if (row.source === 'self') return true;
+		const author = findAuthorDoctor(index, { doctorId: row.doctor_id, doctorName: row.doctor_name });
+		return canSeeDoctorModule(viewer, author, 'vaccinations');
+	});
 }
 
 export async function vaccinationsForConsult(consultId: number) {
@@ -5656,7 +5932,15 @@ export async function monitoringPlansForPatient(
 			ORDER BY CASE mp.status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 ELSE 2 END, mp.created_at DESC, mp.id DESC
 		`;
 		const opened = await presentChart(patientId, rows);
-		return opened.map(hydrateMonitoringPlan).filter((item): item is MonitoringPlanRecord => item !== null);
+		const plans = opened.map(hydrateMonitoringPlan).filter((item): item is MonitoringPlanRecord => item !== null);
+		const viewer = currentChartViewer();
+		if (!viewer) return plans;
+		const index = await doctorSharingIndex();
+		return plans.filter((plan) => {
+			if (plan.source === 'self') return true;
+			const author = findAuthorDoctor(index, { doctorId: plan.doctor_id, doctorName: plan.doctor_name });
+			return canSeeDoctorModule(viewer, author, 'treatments');
+		});
 	} catch (error) {
 		if (isMissingMonitoringRelation(error)) return [];
 		throw error;
@@ -5688,7 +5972,16 @@ export async function monitoringPlanById(
 		if (!row) return null;
 		const opened = await presentChart(patientId, row);
 		if ((opened as { shredded?: boolean }).shredded) return null;
-		return hydrateMonitoringPlan(opened);
+		const plan = hydrateMonitoringPlan(opened);
+		if (!plan) return null;
+		if (plan.source !== 'self') {
+			const ok = await canViewerSeeDoctorRecord(
+				{ doctorId: plan.doctor_id, doctorName: plan.doctor_name },
+				'treatments'
+			);
+			if (!ok) return null;
+		}
+		return plan;
 	} catch (error) {
 		if (isMissingMonitoringRelation(error)) return null;
 		throw error;

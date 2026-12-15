@@ -5,6 +5,7 @@ import type { SessionUser } from './auth';
 import { presentChart } from './chart-crypto';
 import {
 	accessStatus,
+	canViewerSeeDoctorRecord,
 	doctorForUser,
 	monitoringEntriesForPatient,
 	monitoringPlanById,
@@ -17,6 +18,7 @@ import {
 } from './clinic';
 import { clockNow } from './clock';
 import { client } from './db';
+import { runWithChartViewer } from './viewer-context';
 
 export type ShareEventKind = 'encounter' | 'consultation' | 'report' | 'monitoring';
 
@@ -94,16 +96,20 @@ type EventTarget = {
 	pid: string;
 	eventTitle: string;
 	consultDoctorId?: number;
+	doctorName?: string;
 	eyesOnly?: boolean;
 };
 
 async function findEventTarget(kind: ShareEventKind, eventId: number): Promise<EventTarget | null> {
 	if (!Number.isInteger(eventId) || eventId <= 0) return null;
 	if (kind === 'encounter') {
-		const [row] = await client<{ patient_id: number; pid: string; focus: string | null }[]>`
-			SELECT e.patient_id, p.pid, e.focus
+		const [row] = await client<
+			{ patient_id: number; pid: string; focus: string | null; doctor_name: string; consult_doctor_id: number | null }[]
+		>`
+			SELECT e.patient_id, p.pid, e.focus, e.doctor_name, c.doctor_id AS consult_doctor_id
 			FROM encounters e
 			JOIN patients p ON p.id = e.patient_id
+			LEFT JOIN consultations c ON c.id = e.consultation_id
 			WHERE e.id = ${eventId}
 			LIMIT 1
 		`;
@@ -113,7 +119,9 @@ async function findEventTarget(kind: ShareEventKind, eventId: number): Promise<E
 		return {
 			patientId: row.patient_id,
 			pid: row.pid,
-			eventTitle: opened.focus?.trim() || 'Consultation'
+			eventTitle: opened.focus?.trim() || 'Consultation',
+			consultDoctorId: row.consult_doctor_id ?? undefined,
+			doctorName: row.doctor_name
 		};
 	}
 	if (kind === 'consultation') {
@@ -193,10 +201,22 @@ async function authorizeEventShare(
 		return { ok: false, status: 403, error: 'You cannot share that event.' };
 	}
 
+	const visibilityModule = kind === 'monitoring' ? 'treatments' : 'consultNotes';
+
 	if (user.role === 'patient') {
 		const patient = await patientForUser(user.id);
 		if (!patient || patient.shredded || patient.id !== target.patientId) {
 			return { ok: false, status: 403, error: 'You can only share events from your own chart.' };
+		}
+		if (kind !== 'report' && (target.consultDoctorId != null || target.doctorName)) {
+			const visible = await canViewerSeeDoctorRecord(
+				{ doctorId: target.consultDoctorId ?? null, doctorName: target.doctorName ?? null },
+				visibilityModule,
+				{ role: 'patient' }
+			);
+			if (!visible) {
+				return { ok: false, status: 403, error: 'That record is not shared by the clinician.' };
+			}
 		}
 		return { ok: true, target };
 	}
@@ -214,6 +234,16 @@ async function authorizeEventShare(
 		((kind === 'consultation' || kind === 'monitoring') && target.consultDoctorId === doctorId);
 	if (!allowed) {
 		return { ok: false, status: 403, error: 'You do not have access to share this chart event.' };
+	}
+	if (kind !== 'report' && (target.consultDoctorId != null || target.doctorName)) {
+		const visible = await canViewerSeeDoctorRecord(
+			{ doctorId: target.consultDoctorId ?? null, doctorName: target.doctorName ?? null },
+			visibilityModule,
+			{ role: 'doctor', doctorId }
+		);
+		if (!visible) {
+			return { ok: false, status: 403, error: 'That record is private to its authoring clinician.' };
+		}
 	}
 	return { ok: true, target };
 }
@@ -464,25 +494,27 @@ export async function loadSharedEvent(rawToken: string): Promise<LoadedSharedEve
 		}
 	};
 
-	if (row.event_kind === 'encounter') {
-		const record = await visitByEncounter(openedPatient.id, row.event_id, 0, openedPatient.pid);
-		if (!record) return { status: 'invalid' };
-		return { ...base, record };
-	}
-	if (row.event_kind === 'consultation') {
-		const record = await visitByConsult(openedPatient.id, row.event_id, 0, openedPatient.pid);
-		if (!record) return { status: 'invalid' };
-		return { ...base, record };
-	}
-	if (row.event_kind === 'monitoring') {
-		const plan = await monitoringPlanById(openedPatient.id, row.event_id);
-		if (!plan || (row.creator_role === 'doctor' && plan.eyes_only)) return { status: 'invalid' };
-		const entries = await monitoringEntriesForPatient(openedPatient.id, plan.id);
-		return { ...base, monitoring: { plan, entries, today: liveDay() } };
-	}
-	const report = await selfReportById(openedPatient.id, row.event_id);
-	if (!report) return { status: 'invalid' };
-	return { ...base, report };
+	return runWithChartViewer(null, async () => {
+		if (row.event_kind === 'encounter') {
+			const record = await visitByEncounter(openedPatient.id, row.event_id, 0, openedPatient.pid);
+			if (!record) return { status: 'invalid' as const };
+			return { ...base, record };
+		}
+		if (row.event_kind === 'consultation') {
+			const record = await visitByConsult(openedPatient.id, row.event_id, 0, openedPatient.pid);
+			if (!record) return { status: 'invalid' as const };
+			return { ...base, record };
+		}
+		if (row.event_kind === 'monitoring') {
+			const plan = await monitoringPlanById(openedPatient.id, row.event_id);
+			if (!plan || (row.creator_role === 'doctor' && plan.eyes_only)) return { status: 'invalid' as const };
+			const entries = await monitoringEntriesForPatient(openedPatient.id, plan.id);
+			return { ...base, monitoring: { plan, entries, today: liveDay() } };
+		}
+		const report = await selfReportById(openedPatient.id, row.event_id);
+		if (!report) return { status: 'invalid' as const };
+		return { ...base, report };
+	});
 }
 
 export async function shareAllowsReportFile(rawToken: string | null, reportId: number) {
