@@ -562,7 +562,7 @@ export async function soloRescheduleSlots(doctorId: number) {
 		SELECT starts_at, duration_min
 		FROM dr_only_appointments
 		WHERE doctor_id = ${doctorId}
-		  AND starts_at::date > ${CLINIC_DAY}
+		  AND starts_at::date >= ${CLINIC_DAY}
 		  AND starts_at::date <= ${horizon}
 		  AND status NOT IN ('cancelled', 'declined')
 	`;

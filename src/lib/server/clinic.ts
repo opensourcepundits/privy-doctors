@@ -650,7 +650,7 @@ export async function bookingBoard() {
 	const taken = await client<{ doctor_id: number; starts_at: Date | string; duration_min: number }[]>`
 		SELECT doctor_id, starts_at, duration_min
 		FROM appointments
-		WHERE starts_at::date > ${CLINIC_DAY}
+		WHERE starts_at::date >= ${CLINIC_DAY}
 		  AND starts_at::date <= ${horizon}
 		  AND status NOT IN ('cancelled', 'declined')
 	`;
@@ -716,7 +716,7 @@ export async function rescheduleSlots(doctorId: number) {
 		SELECT starts_at, duration_min
 		FROM appointments
 		WHERE doctor_id = ${doctorId}
-		  AND starts_at::date > ${CLINIC_DAY}
+		  AND starts_at::date >= ${CLINIC_DAY}
 		  AND starts_at::date <= ${horizon}
 		  AND status NOT IN ('cancelled', 'declined')
 	`;
