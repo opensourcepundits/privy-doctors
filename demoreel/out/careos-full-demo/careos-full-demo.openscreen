@@ -1,0 +1,843 @@
+{
+  "version": 2,
+  "videoPath": "c:\\Users\\noor_\\Documents\\42\\privy_doctors\\demoreel\\out\\careos-full-demo\\recording.mp4",
+  "media": {
+    "screenVideoPath": "c:\\Users\\noor_\\Documents\\42\\privy_doctors\\demoreel\\out\\careos-full-demo\\recording.mp4",
+    "cursorCaptureMode": "editable-overlay"
+  },
+  "editor": {
+    "wallpaper": "linear-gradient(135deg, #0f172a 0%, #164e63 52%, #0e7490 100%)",
+    "shadowIntensity": 0.45,
+    "showBlur": false,
+    "showTrimWaveform": true,
+    "motionBlurAmount": 0.2,
+    "borderRadius": 16,
+    "padding": 36,
+    "cropRegion": {
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 1
+    },
+    "zoomRegions": [
+      {
+        "id": "zoom-1",
+        "startMs": 812,
+        "endMs": 8174,
+        "depth": 2,
+        "focus": {
+          "cx": 0.5519,
+          "cy": 0.4277
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      },
+      {
+        "id": "zoom-2",
+        "startMs": 8878,
+        "endMs": 13320,
+        "depth": 2,
+        "focus": {
+          "cx": 0.4882,
+          "cy": 0.4053
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      },
+      {
+        "id": "zoom-3",
+        "startMs": 15311,
+        "endMs": 32763,
+        "depth": 2,
+        "focus": {
+          "cx": 0.5519,
+          "cy": 0.5947
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      },
+      {
+        "id": "zoom-4",
+        "startMs": 33694,
+        "endMs": 34973,
+        "depth": 2,
+        "focus": {
+          "cx": 0.5519,
+          "cy": 0.5947
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      },
+      {
+        "id": "zoom-5",
+        "startMs": 40594,
+        "endMs": 52928,
+        "depth": 2,
+        "focus": {
+          "cx": 0.5519,
+          "cy": 0.4053
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      },
+      {
+        "id": "zoom-6",
+        "startMs": 57245,
+        "endMs": 71269,
+        "depth": 2,
+        "focus": {
+          "cx": 0.4882,
+          "cy": 0.4691
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      },
+      {
+        "id": "zoom-7",
+        "startMs": 72960,
+        "endMs": 89979,
+        "depth": 2,
+        "focus": {
+          "cx": 0.4882,
+          "cy": 0.4273
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      },
+      {
+        "id": "zoom-8",
+        "startMs": 91776,
+        "endMs": 92947,
+        "depth": 2,
+        "focus": {
+          "cx": 0.5519,
+          "cy": 0.4427
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      },
+      {
+        "id": "zoom-9",
+        "startMs": 96327,
+        "endMs": 106708,
+        "depth": 2,
+        "focus": {
+          "cx": 0.4882,
+          "cy": 0.4053
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      },
+      {
+        "id": "zoom-10",
+        "startMs": 111725,
+        "endMs": 112892,
+        "depth": 2,
+        "focus": {
+          "cx": 0.5519,
+          "cy": 0.4053
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      },
+      {
+        "id": "zoom-11",
+        "startMs": 114793,
+        "endMs": 116212,
+        "depth": 2,
+        "focus": {
+          "cx": 0.4481,
+          "cy": 0.5093
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      },
+      {
+        "id": "zoom-12",
+        "startMs": 117075,
+        "endMs": 119912,
+        "depth": 2,
+        "focus": {
+          "cx": 0.4481,
+          "cy": 0.4478
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      }
+    ],
+    "autoZoomEnabled": false,
+    "autoFocusAll": false,
+    "trimRegions": [
+      {
+        "id": "trim-1",
+        "startMs": 36587,
+        "endMs": 39297
+      },
+      {
+        "id": "trim-2",
+        "startMs": 54219,
+        "endMs": 55948
+      }
+    ],
+    "speedRegions": [],
+    "annotationRegions": [
+      {
+        "id": "annotation-1",
+        "startMs": 16,
+        "endMs": 1999,
+        "type": "text",
+        "content": "careOS: Dual-portal private practice & patient records",
+        "textContent": "careOS: Dual-portal private practice & patient records",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 1
+      },
+      {
+        "id": "annotation-2",
+        "startMs": 2039,
+        "endMs": 3959,
+        "type": "text",
+        "content": "Doctor portal: sign in to the clinic",
+        "textContent": "Doctor portal: sign in to the clinic",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 2
+      },
+      {
+        "id": "annotation-3",
+        "startMs": 7954,
+        "endMs": 10034,
+        "type": "text",
+        "content": "Clinic home: daily queue, referrals, and quick actions",
+        "textContent": "Clinic home: daily queue, referrals, and quick actions",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 3
+      },
+      {
+        "id": "annotation-4",
+        "startMs": 10039,
+        "endMs": 11531,
+        "type": "text",
+        "content": "Consent-gated access: QR scan or 24-hour code",
+        "textContent": "Consent-gated access: QR scan or 24-hour code",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 4
+      },
+      {
+        "id": "annotation-5",
+        "startMs": 11571,
+        "endMs": 13811,
+        "type": "text",
+        "content": "Patient directory & walk-in onboarding",
+        "textContent": "Patient directory & walk-in onboarding",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 5
+      },
+      {
+        "id": "annotation-6",
+        "startMs": 20188,
+        "endMs": 22268,
+        "type": "text",
+        "content": "Complete medical timeline & medication calendar",
+        "textContent": "Complete medical timeline & medication calendar",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 6
+      },
+      {
+        "id": "annotation-7",
+        "startMs": 23469,
+        "endMs": 25869,
+        "type": "text",
+        "content": "Filter consults, prescriptions, labs, and tasks",
+        "textContent": "Filter consults, prescriptions, labs, and tasks",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 7
+      },
+      {
+        "id": "annotation-8",
+        "startMs": 29569,
+        "endMs": 31649,
+        "type": "text",
+        "content": "Interactive patient monitoring plans & logbooks",
+        "textContent": "Interactive patient monitoring plans & logbooks",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 8
+      },
+      {
+        "id": "annotation-9",
+        "startMs": 40186,
+        "endMs": 42426,
+        "type": "text",
+        "content": "Live consultation with timer & Telehealth",
+        "textContent": "Live consultation with timer & Telehealth",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 9
+      },
+      {
+        "id": "annotation-10",
+        "startMs": 44465,
+        "endMs": 46705,
+        "type": "text",
+        "content": "Log vitals, symptoms, and clinical notes",
+        "textContent": "Log vitals, symptoms, and clinical notes",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 10
+      },
+      {
+        "id": "annotation-11",
+        "startMs": 56839,
+        "endMs": 58839,
+        "type": "text",
+        "content": "Consultation history with one-click PDF export",
+        "textContent": "Consultation history with one-click PDF export",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 11
+      },
+      {
+        "id": "annotation-12",
+        "startMs": 59050,
+        "endMs": 61290,
+        "type": "text",
+        "content": "Practice analytics: volume & top medicines",
+        "textContent": "Practice analytics: volume & top medicines",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 12
+      },
+      {
+        "id": "annotation-13",
+        "startMs": 65685,
+        "endMs": 67765,
+        "type": "text",
+        "content": "Clinic hours, home visits & colleague invites",
+        "textContent": "Clinic hours, home visits & colleague invites",
+        "position": {
+          "x": 8,
+          "y": 3.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 13
+      },
+      {
+        "id": "annotation-14",
+        "startMs": 72665,
+        "endMs": 74905,
+        "type": "text",
+        "content": "Patient portal: your record in your control",
+        "textContent": "Patient portal: your record in your control",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 14
+      },
+      {
+        "id": "annotation-15",
+        "startMs": 78797,
+        "endMs": 80957,
+        "type": "text",
+        "content": "Patient home: visits, to-dos, vitals & doses",
+        "textContent": "Patient home: visits, to-dos, vitals & doses",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 15
+      },
+      {
+        "id": "annotation-16",
+        "startMs": 81828,
+        "endMs": 83908,
+        "type": "text",
+        "content": "Book appointments by specialty & open hours",
+        "textContent": "Book appointments by specialty & open hours",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 16
+      },
+      {
+        "id": "annotation-17",
+        "startMs": 85347,
+        "endMs": 87507,
+        "type": "text",
+        "content": "To-do checklist & stackable health graphs",
+        "textContent": "To-do checklist & stackable health graphs",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 17
+      },
+      {
+        "id": "annotation-18",
+        "startMs": 91430,
+        "endMs": 93510,
+        "type": "text",
+        "content": "Log at-home blood pressure & heart rate",
+        "textContent": "Log at-home blood pressure & heart rate",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 18
+      },
+      {
+        "id": "annotation-19",
+        "startMs": 94395,
+        "endMs": 96475,
+        "type": "text",
+        "content": "Self-report symptoms, treatments & scans",
+        "textContent": "Self-report symptoms, treatments & scans",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 19
+      },
+      {
+        "id": "annotation-20",
+        "startMs": 97546,
+        "endMs": 99626,
+        "type": "text",
+        "content": "Longitudinal patient history with focused filters",
+        "textContent": "Longitudinal patient history with focused filters",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 20
+      },
+      {
+        "id": "annotation-21",
+        "startMs": 100528,
+        "endMs": 102768,
+        "type": "text",
+        "content": "QR check-in, privacy mode & clinician access",
+        "textContent": "QR check-in, privacy mode & clinician access",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 21
+      },
+      {
+        "id": "annotation-22",
+        "startMs": 107077,
+        "endMs": 109317,
+        "type": "text",
+        "content": "My Circle: delegated family chart permissions",
+        "textContent": "My Circle: delegated family chart permissions",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 22
+      },
+      {
+        "id": "annotation-23",
+        "startMs": 110010,
+        "endMs": 112410,
+        "type": "text",
+        "content": "Prescriptions, billing, vaxx card & privacy",
+        "textContent": "Prescriptions, billing, vaxx card & privacy",
+        "position": {
+          "x": 8,
+          "y": 88.5
+        },
+        "size": {
+          "width": 84,
+          "height": 8.5
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 23
+      }
+    ],
+    "aspectRatio": "16:9",
+    "webcamLayoutPreset": "picture-in-picture",
+    "webcamMaskShape": "rectangle",
+    "webcamMirrored": true,
+    "webcamReactiveZoom": false,
+    "webcamSizePreset": 25,
+    "webcamPosition": null,
+    "exportQuality": "good",
+    "exportFormat": "mp4",
+    "gifFrameRate": 15,
+    "gifLoop": true,
+    "gifSizePreset": "medium",
+    "cursorTheme": "default"
+  }
+}

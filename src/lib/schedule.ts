@@ -1,4 +1,4 @@
-import { CLINIC_DAY, formatLongDate } from './format';
+import { CLINIC_DAY, formatLongDate, toLive } from './format';
 
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 export const SLOT_MINUTES = 30;
@@ -85,9 +85,9 @@ export function openSlots(
 	horizonDays = HORIZON_DAYS
 ) {
 	const slots: OpenSlot[] = [];
-	for (let offset = 1; offset <= horizonDays; offset += 1) {
+	for (let offset = 0; offset <= horizonDays; offset += 1) {
 		const date = addDays(from, offset);
-		const weekday = weekdayOf(date);
+		const weekday = toLive(date).getDay();
 		for (const window of windows) {
 			if (window.weekday !== weekday) continue;
 			if (window.kind !== 'clinic' && window.kind !== 'home') continue;
