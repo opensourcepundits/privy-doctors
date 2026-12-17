@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
+	import { onDestroy, untrack } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import IncomingMenu from '#lib/components/IncomingMenu.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -10,11 +11,177 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	type ListedPatient = Awaited<typeof data.patients>[number];
+
 	let opened = $state(false);
 	let sex = $derived(form?.sex === 'Female' || form?.sex === 'Male' ? form.sex : '');
 	let registering = $state(false);
+	let searchQuery = $state(untrack(() => data.q));
+	let loadedPatients = $state.raw<ListedPatient[] | null>(null);
+	let cachedGranted = $state.raw<ListedPatient[] | null>(null);
+	let loadedForQ = $state('');
+	let loadedForIntent = $state<string | null>(null);
+	let loadError = $state(false);
+	let searching = $state(false);
+
+	let previousUrlQ = untrack(() => data.q);
+	let ownNavigations: string[] = [];
+	let requestSeq = 0;
+	let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+
 	const showNew = $derived(opened || Boolean(form?.offerNew));
-	const searched = $derived(data.q.trim().length > 0);
+	const searched = $derived(searchQuery.trim().length > 0);
+
+	function consumeCurrentPatients() {
+		const seq = ++requestSeq;
+		const promise = data.patients;
+		const reqQ = data.q.trim().toLowerCase();
+		const reqIntent = data.intent;
+		searching = true;
+		loadError = false;
+		promise.then(
+			(rows) => {
+				if (seq !== requestSeq) return;
+				loadedPatients = rows;
+				loadedForQ = reqQ;
+				loadedForIntent = reqIntent;
+				if (reqQ === '' && reqIntent === 'consult') {
+					cachedGranted = rows.filter((row: ListedPatient) => row.access === 'granted');
+				}
+				searching = false;
+			},
+			() => {
+				if (seq !== requestSeq) return;
+				loadError = true;
+				searching = false;
+			}
+		);
+	}
+
+	afterNavigate(() => {
+		const urlQ = data.q;
+		if (urlQ !== previousUrlQ) {
+			previousUrlQ = urlQ;
+			const ownIdx = ownNavigations.indexOf(urlQ);
+			if (ownIdx !== -1) {
+				ownNavigations.splice(ownIdx, 1);
+			} else {
+				searchQuery = urlQ;
+			}
+		}
+		consumeCurrentPatients();
+	});
+
+	onDestroy(() => {
+		requestSeq++;
+		clearTimeout(debounceTimer);
+	});
+
+	function matchesPatient(patient: ListedPatient, needle: string) {
+		if (!needle) return true;
+		return [
+			patient.last_name,
+			patient.first_name,
+			patient.other_names,
+			`${patient.first_name} ${patient.last_name}`,
+			`${patient.last_name}, ${patient.first_name}`,
+			patient.pid,
+			patient.nic,
+			patient.passport,
+			patient.phone
+		]
+			.filter(Boolean)
+			.join('\n')
+			.toLowerCase()
+			.includes(needle);
+	}
+
+	function sortAlphabetically(rows: ListedPatient[]) {
+		return [...rows].sort(
+			(a, b) =>
+				a.last_name.trim().localeCompare(b.last_name.trim(), undefined, { sensitivity: 'base' }) ||
+				a.first_name.trim().localeCompare(b.first_name.trim(), undefined, { sensitivity: 'base' }) ||
+				a.id - b.id
+		);
+	}
+
+	function filterList(rows: ListedPatient[]): ListedPatient[] {
+		const needle = searchQuery.trim().toLowerCase();
+		const genericPid = /^(p|pi|pid|pid-)$/.test(needle);
+
+		if (data.intent === 'consult') {
+			const grantedByPid: Record<string, ListedPatient> = {};
+			for (const row of cachedGranted ?? []) {
+				if (row.access === 'granted') grantedByPid[row.pid] = row;
+			}
+			for (const row of rows) {
+				if (row.access === 'granted') grantedByPid[row.pid] = row;
+			}
+			const granted = Object.values(grantedByPid).filter((row) => matchesPatient(row, needle));
+			if (!needle || needle.length < 2 || genericPid) {
+				return sortAlphabetically(granted);
+			}
+			const lockedSource = rows.filter((row) => row.access !== 'granted');
+			const exactServerMatch = loadedForIntent === 'consult' && loadedForQ === needle;
+			const locked = exactServerMatch
+				? lockedSource
+				: lockedSource.filter((row) => matchesPatient(row, needle));
+			return sortAlphabetically([...granted, ...locked]);
+		}
+
+		if (loadedForIntent !== 'consult' && loadedForQ === needle) {
+			return rows;
+		}
+		return rows.filter((row) => matchesPatient(row, needle));
+	}
+
+	const visiblePatients = $derived(loadedPatients !== null ? filterList(loadedPatients) : []);
+
+	function buildSearchHref(raw: string) {
+		const params = new URLSearchParams();
+		if (data.intent) params.set('intent', data.intent);
+		const trimmed = raw.trim();
+		if (trimmed) params.set('q', trimmed);
+		const qs = params.toString();
+		return qs ? `/doctor/search?${qs}` : '/doctor/search';
+	}
+
+	function syncServerSearch(raw: string) {
+		clearTimeout(debounceTimer);
+		const trimmed = raw.trim();
+		const currentUrlQ = data.q.trim();
+		const needle = trimmed.toLowerCase();
+		const genericPid = /^(p|pi|pid|pid-)$/.test(needle);
+
+		if (data.intent === 'consult' && currentUrlQ === '' && (needle.length < 2 || genericPid)) {
+			return;
+		}
+		if (trimmed === currentUrlQ) return;
+
+		ownNavigations.push(trimmed);
+		void goto(buildSearchHref(trimmed), { replace: true, reset: false });
+	}
+
+	function handleSearchInput(event: Event & { currentTarget: HTMLInputElement }) {
+		const next = event.currentTarget.value;
+		searchQuery = next;
+		clearTimeout(debounceTimer);
+		debounceTimer = setTimeout(() => syncServerSearch(next), 220);
+	}
+
+	function handleSearchSubmit(event: SubmitEvent) {
+		event.preventDefault();
+		syncServerSearch(searchQuery);
+	}
+
+	function clearSearch() {
+		searchQuery = '';
+		syncServerSearch('');
+	}
+
+	function retryLoad() {
+		void invalidateAll().then(() => consumeCurrentPatients());
+	}
 
 	function identity(patient: { access: string; nic: string | null; passport: string | null }) {
 		if (patient.access !== 'granted') return 'Record locked';
@@ -127,13 +294,94 @@
 	</form>
 {/if}
 
+{#snippet consultResults(patients: ListedPatient[])}
+	<div class="mx-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted lg:mx-0">
+		<p>
+			<span class="nums">{patients.length}</span> {patients.length === 1 ? 'patient' : 'patients'}{#if searching} · Searching…{/if}
+		</p>
+		{#if searched}
+			<button class="font-semibold text-brand hover:underline" type="button" onclick={clearSearch}>Clear search</button>
+		{/if}
+	</div>
+	<section class="cards-2 px-4 py-4 lg:px-0">
+		{#each patients as patient (patient.pid)}
+			<form class="card lg:flex lg:items-center lg:justify-between lg:gap-6" method="POST" action="?intent=consult&/start">
+				<input type="hidden" name="pid" value={patient.pid} />
+				<div class="flex min-w-0 items-center gap-3">
+					<div class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-soft font-bold text-brand">
+						{initials(patient.first_name, patient.last_name)}
+					</div>
+					<div class="min-w-0">
+						<p class="font-semibold text-ink">{patient.first_name} {patient.last_name}</p>
+						<p class="text-sm text-muted">{[ageLabel(patient.dob), patient.sex, patient.pid].filter(Boolean).join(' · ')}</p>
+						<p class="text-sm text-ink-secondary">{identity(patient)}</p>
+					</div>
+				</div>
+				{#if patient.access === 'granted'}
+					<button class="btn mt-3 shrink-0 lg:mt-0" type="submit">
+						<Icon name="play_arrow" class="text-lg" />
+						Select and start consultation
+					</button>
+				{:else if patient.access === 'pending'}
+					<p class="mt-3 shrink-0 text-sm text-muted lg:mt-0 lg:max-w-56">Waiting for the patient to allow access.</p>
+				{:else if patient.access === 'revoked'}
+					<a class="btn mt-3 shrink-0 lg:mt-0" href="/doctor/access/{patient.pid}">Scan QR or enter a code</a>
+				{:else if patient.has_portal}
+					<button class="btn mt-3 shrink-0 lg:mt-0" type="submit" formaction="?intent=consult&/request">Ask the patient for access</button>
+				{:else}
+					<a class="btn mt-3 shrink-0 lg:mt-0" href="/doctor/access/{patient.pid}">Scan QR or enter a code</a>
+				{/if}
+			</form>
+		{:else}
+			<p class="text-sm text-muted">{searched ? 'No patient matches that search.' : 'No patients have shared their record with you yet.'}</p>
+		{/each}
+	</section>
+{/snippet}
+
+{#snippet directoryResults(patients: ListedPatient[])}
+	<section class="cards-2 px-4 py-4 lg:px-0">
+		{#each patients as patient (patient.pid)}
+			<a class="card card-fill card-interactive" href={patient.access === 'granted' ? `/doctor/patients/${patient.pid}` : `/doctor/access/${patient.pid}`}>
+				<div class="flex items-center gap-3">
+					<div class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-soft font-bold text-brand">
+						{initials(patient.first_name, patient.last_name)}
+					</div>
+					<div class="min-w-0">
+						<p class="font-semibold text-ink">{patient.first_name} {patient.last_name}</p>
+						<p class="text-sm text-muted">{[patient.pid, ageLabel(patient.dob), patient.sex].filter(Boolean).join(' · ')}</p>
+						{#if patient.access === 'granted'}
+							{#if patient.conditions[0]}<p class="text-sm text-ink-secondary">{patient.conditions[0]}</p>{/if}
+						{:else if patient.access === 'pending'}
+							<p class="text-sm text-muted">Waiting for the patient to allow access</p>
+						{:else if patient.access === 'revoked'}
+							<p class="text-sm text-muted">Access revoked. Scan the QR code or enter an access code.</p>
+						{:else}
+							<p class="text-sm text-muted">Record locked</p>
+						{/if}
+					</div>
+				</div>
+			</a>
+		{:else}
+			<p class="text-sm text-muted">No patients match that search.</p>
+		{/each}
+	</section>
+{/snippet}
+
 {#if data.intent === 'consult'}
-	<form class="px-4 pt-4 lg:max-w-xl lg:px-0" method="GET" role="search">
+	<form class="px-4 pt-4 lg:max-w-xl lg:px-0" method="GET" role="search" onsubmit={handleSearchSubmit}>
 		<input type="hidden" name="intent" value="consult" />
 		<label class="relative block" for="consult-patient-search">
 			<span class="sr-only">Search patients by name, NIC, passport, or PID</span>
 			<Icon name="search" class="field-icon text-muted" />
-			<input class="field field-search" id="consult-patient-search" name="q" value={data.q} autocomplete="off" placeholder="Search by name, NIC, passport, or PID" />
+			<input
+				class="field field-search"
+				id="consult-patient-search"
+				name="q"
+				value={searchQuery}
+				oninput={handleSearchInput}
+				autocomplete="off"
+				placeholder="Search by name, NIC, passport, or PID"
+			/>
 			<button class="field-search-btn" type="submit">Find</button>
 		</label>
 	</form>
@@ -144,92 +392,60 @@
 	{#if !searched}
 		<p class="mx-4 text-xs text-muted lg:mx-0">Patients you can ask for access appear only after you search their name, NIC, passport, or PID.</p>
 	{/if}
-	{#await data.patients}
-		<div class="px-4 py-4 lg:px-0"><Skeleton count={4} /></div>
-	{:then patients}
-		<p class="mx-4 text-sm text-muted lg:mx-0">{patients.length} {patients.length === 1 ? 'patient' : 'patients'}</p>
-		<section class="cards-2 px-4 py-4 lg:px-0">
-			{#each patients as patient (patient.pid)}
-				<form class="card lg:flex lg:items-center lg:justify-between lg:gap-6" method="POST" action="?intent=consult&/start">
-					<input type="hidden" name="pid" value={patient.pid} />
-					<div class="flex min-w-0 items-center gap-3">
-						<div class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-soft font-bold text-brand">
-							{initials(patient.first_name, patient.last_name)}
-						</div>
-						<div class="min-w-0">
-							<p class="font-semibold text-ink">{patient.first_name} {patient.last_name}</p>
-							<p class="text-sm text-muted">{[ageLabel(patient.dob), patient.sex, patient.pid].filter(Boolean).join(' · ')}</p>
-							<p class="text-sm text-ink-secondary">{identity(patient)}</p>
-						</div>
-					</div>
-					{#if patient.access === 'granted'}
-						<button class="btn mt-3 shrink-0 lg:mt-0" type="submit">
-							<Icon name="play_arrow" class="text-lg" />
-							Select and start consultation
-						</button>
-					{:else if patient.access === 'pending'}
-						<p class="mt-3 shrink-0 text-sm text-muted lg:mt-0 lg:max-w-56">Waiting for the patient to allow access.</p>
-					{:else if patient.access === 'revoked'}
-						<a class="btn mt-3 shrink-0 lg:mt-0" href="/doctor/access/{patient.pid}">Scan QR or enter a code</a>
-					{:else if patient.has_portal}
-						<button class="btn mt-3 shrink-0 lg:mt-0" type="submit" formaction="?intent=consult&/request">Ask the patient for access</button>
-					{:else}
-						<a class="btn mt-3 shrink-0 lg:mt-0" href="/doctor/access/{patient.pid}">Scan QR or enter a code</a>
-					{/if}
-				</form>
-			{:else}
-				<p class="text-sm text-muted">{searched ? 'No patient matches that search.' : 'No patients have shared their record with you yet.'}</p>
-			{/each}
-		</section>
-	{:catch}
+	{#if loadError}
 		<div class="mx-4 mt-4 card flex flex-wrap items-center justify-between gap-3 text-sm text-muted lg:mx-0" role="alert">
 			<p>The patient list could not be loaded.</p>
-			<button class="btn-sm-line" type="button" onclick={() => void invalidateAll()}>Try again</button>
+			<button class="btn-sm-line" type="button" onclick={retryLoad}>Try again</button>
 		</div>
-	{/await}
+	{:else if loadedPatients !== null}
+		{@render consultResults(visiblePatients)}
+	{:else}
+		{#await data.patients}
+			<div class="px-4 py-4 lg:px-0"><Skeleton count={4} /></div>
+		{:then patients}
+			{@render consultResults(filterList(patients))}
+		{:catch}
+			<div class="mx-4 mt-4 card flex flex-wrap items-center justify-between gap-3 text-sm text-muted lg:mx-0" role="alert">
+				<p>The patient list could not be loaded.</p>
+				<button class="btn-sm-line" type="button" onclick={retryLoad}>Try again</button>
+			</div>
+		{/await}
+	{/if}
 {:else}
-	<form class="px-4 pt-4 lg:max-w-xl lg:px-0" method="GET" role="search">
+	<form class="px-4 pt-4 lg:max-w-xl lg:px-0" method="GET" role="search" onsubmit={handleSearchSubmit}>
 		<label class="relative block" for="directory-patient-search">
 			<span class="sr-only">Search patients by name, PID, NIC, or passport</span>
 			<Icon name="search" class="field-icon text-muted" />
-			<input class="field field-search" id="directory-patient-search" name="q" value={data.q} placeholder="Name, PID, NIC, or passport" />
+			<input
+				class="field field-search"
+				id="directory-patient-search"
+				name="q"
+				value={searchQuery}
+				oninput={handleSearchInput}
+				autocomplete="off"
+				placeholder="Name, PID, NIC, or passport"
+			/>
 			<button class="field-search-btn" type="submit">Find</button>
 		</label>
 	</form>
 
-	<section class="cards-2 px-4 py-4 lg:px-0">
+	{#if loadError}
+		<div class="mx-4 mt-4 card flex flex-wrap items-center justify-between gap-3 text-sm text-muted lg:mx-0" role="alert">
+			<p>The patient list could not be loaded.</p>
+			<button class="btn-sm-line" type="button" onclick={retryLoad}>Try again</button>
+		</div>
+	{:else if loadedPatients !== null}
+		{@render directoryResults(visiblePatients)}
+	{:else}
 		{#await data.patients}
-			<Skeleton count={4} />
+			<div class="px-4 py-4 lg:px-0"><Skeleton count={4} /></div>
 		{:then patients}
-			{#each patients as patient (patient.pid)}
-				<a class="card card-fill card-interactive" href={patient.access === 'granted' ? `/doctor/patients/${patient.pid}` : `/doctor/access/${patient.pid}`}>
-					<div class="flex items-center gap-3">
-						<div class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-soft font-bold text-brand">
-							{initials(patient.first_name, patient.last_name)}
-						</div>
-						<div class="min-w-0">
-							<p class="font-semibold text-ink">{patient.first_name} {patient.last_name}</p>
-							<p class="text-sm text-muted">{[patient.pid, ageLabel(patient.dob), patient.sex].filter(Boolean).join(' · ')}</p>
-							{#if patient.access === 'granted'}
-								{#if patient.conditions[0]}<p class="text-sm text-ink-secondary">{patient.conditions[0]}</p>{/if}
-							{:else if patient.access === 'pending'}
-								<p class="text-sm text-muted">Waiting for the patient to allow access</p>
-							{:else if patient.access === 'revoked'}
-								<p class="text-sm text-muted">Access revoked. Scan the QR code or enter an access code.</p>
-							{:else}
-								<p class="text-sm text-muted">Record locked</p>
-							{/if}
-						</div>
-					</div>
-				</a>
-			{:else}
-				<p class="text-sm text-muted">No patients match that search.</p>
-			{/each}
+			{@render directoryResults(filterList(patients))}
 		{:catch}
-			<div class="span-2 card flex flex-wrap items-center justify-between gap-3 text-sm text-muted" role="alert">
+			<div class="mx-4 mt-4 card flex flex-wrap items-center justify-between gap-3 text-sm text-muted lg:mx-0" role="alert">
 				<p>The patient list could not be loaded.</p>
-				<button class="btn-sm-line" type="button" onclick={() => void invalidateAll()}>Try again</button>
+				<button class="btn-sm-line" type="button" onclick={retryLoad}>Try again</button>
 			</div>
 		{/await}
-	</section>
+	{/if}
 {/if}

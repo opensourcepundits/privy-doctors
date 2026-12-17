@@ -57,9 +57,19 @@ async function roster(locals: App.Locals, q: string, intent: string | null) {
 		.filter((row) => {
 			if (row.access === 'granted') {
 				if (!needle) return true;
-				return [row.first_name, row.last_name, row.other_names, row.pid, row.nic, row.passport]
+				return [
+					row.last_name,
+					row.first_name,
+					row.other_names,
+					`${row.first_name} ${row.last_name}`,
+					`${row.last_name}, ${row.first_name}`,
+					row.pid,
+					row.nic,
+					row.passport,
+					row.phone
+				]
 					.filter(Boolean)
-					.join(' ')
+					.join('\n')
 					.toLowerCase()
 					.includes(needle);
 			}
