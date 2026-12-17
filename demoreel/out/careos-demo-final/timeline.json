@@ -1,0 +1,4859 @@
+{
+ "version": 1,
+ "scenario": "careos-demo-final",
+ "createdAt": "2026-12-16T21:18:57.407Z",
+ "durationMs": 307993,
+ "outputDurationMs": 307993,
+ "frameCount": 2097,
+ "viewport": {
+  "width": 2880,
+  "height": 1800
+ },
+ "frameSize": {
+  "height": 1800,
+  "width": 2880
+ },
+ "options": {
+  "zoom": {
+   "maxDepth": 2,
+   "leadMs": 420,
+   "holdMs": 1200,
+   "mergeGapMs": 3200
+  },
+  "look": {
+   "wallpaper": "linear-gradient(135deg, #0f172a 0%, #164e63 52%, #0e7490 100%)",
+   "padding": 36,
+   "borderRadius": 16,
+   "shadowIntensity": 0.45,
+   "captionPosition": "auto",
+   "captionFontSize": 24,
+   "captionAnimation": "fade"
+  },
+  "trimIdle": {
+   "minMs": 2600,
+   "keepMs": 1800
+  },
+  "cursor": {
+   "size": 2.8,
+   "clickBounce": 1,
+   "smoothing": 0.76,
+   "motionBlur": 0.12,
+   "show": true
+  }
+ },
+ "actions": [
+  {
+   "kind": "pause",
+   "startMs": 67,
+   "arriveMs": 67,
+   "endMs": 2073
+  },
+  {
+   "kind": "click",
+   "startMs": 2351,
+   "arriveMs": 2878,
+   "box": {
+    "x": 2094.5,
+    "y": 1205.5,
+    "width": 416,
+    "height": 96
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2305,
+    "y": 1253.1
+   },
+   "label": "switch to doctor portal",
+   "endMs": 3109
+  },
+  {
+   "kind": "pause",
+   "startMs": 3873,
+   "arriveMs": 3873,
+   "endMs": 5888
+  },
+  {
+   "kind": "type",
+   "startMs": 6133,
+   "arriveMs": 6661,
+   "box": {
+    "x": 1678.5,
+    "y": 1586.5,
+    "width": 832,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 1678.5,
+    "y": 1530.5,
+    "width": 832,
+    "height": 560
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2095.2,
+    "y": 1632.7
+   },
+   "label": "doctor email",
+   "text": "testdoctor1@clinica.privata",
+   "endMs": 8109
+  },
+  {
+   "kind": "scroll",
+   "startMs": 8657,
+   "arriveMs": 8657,
+   "endMs": 9670
+  },
+  {
+   "kind": "type",
+   "startMs": 9690,
+   "arriveMs": 10329,
+   "box": {
+    "x": 1678.5,
+    "y": 761.5,
+    "width": 832,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 1678.5,
+    "y": 521.5,
+    "width": 832,
+    "height": 560
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2083.8,
+    "y": 810
+   },
+   "label": "doctor password",
+   "text": "testdoctor",
+   "endMs": 11117
+  },
+  {
+   "kind": "click",
+   "startMs": 11662,
+   "arriveMs": 12095,
+   "box": {
+    "x": 1678.5,
+    "y": 985.5,
+    "width": 832,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 1678.5,
+    "y": 521.5,
+    "width": 832,
+    "height": 560
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2098.9,
+    "y": 1035
+   },
+   "label": "doctor sign in",
+   "endMs": 13789
+  },
+  {
+   "kind": "pause",
+   "startMs": 14557,
+   "arriveMs": 14557,
+   "endMs": 16570
+  },
+  {
+   "kind": "pause",
+   "startMs": 16570,
+   "arriveMs": 16570,
+   "endMs": 18572
+  },
+  {
+   "kind": "scroll",
+   "startMs": 18593,
+   "arriveMs": 18593,
+   "endMs": 19303
+  },
+  {
+   "kind": "zoom",
+   "startMs": 19310,
+   "arriveMs": 19310,
+   "endMs": 21910,
+   "box": {
+    "x": 596,
+    "y": 146.3,
+    "width": 1520,
+    "height": 1328
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "label": "css section[aria-labelledby=\"today-heading\"]"
+  },
+  {
+   "kind": "pause",
+   "startMs": 19311,
+   "arriveMs": 19311,
+   "endMs": 21320
+  },
+  {
+   "kind": "scroll",
+   "startMs": 21581,
+   "arriveMs": 21581,
+   "endMs": 22511
+  },
+  {
+   "kind": "click",
+   "startMs": 22521,
+   "arriveMs": 23230,
+   "box": {
+    "x": 1124,
+    "y": 380.3,
+    "width": 251,
+    "height": 96
+   },
+   "zoom": false,
+   "point": {
+    "x": 1247.8,
+    "y": 431.8
+   },
+   "label": "open QR scanner",
+   "endMs": 23440
+  },
+  {
+   "kind": "pause",
+   "startMs": 24211,
+   "arriveMs": 24211,
+   "endMs": 26220
+  },
+  {
+   "kind": "highlight",
+   "startMs": 26236,
+   "arriveMs": 26236,
+   "endMs": 28436,
+   "box": {
+    "x": 630,
+    "y": 715.6,
+    "width": 1084,
+    "height": 96
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "label": "css input[name=\"code\"], input[placeholder*=\"code\" i], input[type=\"text\"]"
+  },
+  {
+   "kind": "pause",
+   "startMs": 26241,
+   "arriveMs": 26241,
+   "endMs": 28251
+  },
+  {
+   "kind": "click",
+   "startMs": 28488,
+   "arriveMs": 29144,
+   "box": {
+    "x": 20,
+    "y": 401.6,
+    "width": 446,
+    "height": 88
+   },
+   "zoom": false,
+   "point": {
+    "x": 239.7,
+    "y": 445.5
+   },
+   "label": "open consult directory",
+   "endMs": 29367
+  },
+  {
+   "kind": "pause",
+   "startMs": 30125,
+   "arriveMs": 30125,
+   "endMs": 32136
+  },
+  {
+   "kind": "click",
+   "startMs": 32418,
+   "arriveMs": 33176,
+   "box": {
+    "x": 2057.3,
+    "y": 417.6,
+    "width": 714.7,
+    "height": 96
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2419.9,
+    "y": 469.1
+   },
+   "label": "open walk-in onboarding",
+   "endMs": 33384
+  },
+  {
+   "kind": "pause",
+   "startMs": 33752,
+   "arriveMs": 33752,
+   "endMs": 35757
+  },
+  {
+   "kind": "goto",
+   "startMs": 35762,
+   "arriveMs": 35762,
+   "label": "https://careos.dot42.dev/doctor/patients/PID-1000",
+   "endMs": 36944
+  },
+  {
+   "kind": "pause",
+   "startMs": 36944,
+   "arriveMs": 36944,
+   "endMs": 37452
+  },
+  {
+   "kind": "pause",
+   "startMs": 37917,
+   "arriveMs": 37917,
+   "endMs": 39919
+  },
+  {
+   "kind": "click",
+   "startMs": 40193,
+   "arriveMs": 40810,
+   "box": {
+    "x": 1921,
+    "y": 734,
+    "width": 205,
+    "height": 64
+   },
+   "zoomBox": {
+    "x": 532,
+    "y": 128,
+    "width": 2304,
+    "height": 5990.5
+   },
+   "zoom": false,
+   "point": {
+    "x": 2024,
+    "y": 768.6
+   },
+   "label": "chart calendar view",
+   "endMs": 41070
+  },
+  {
+   "kind": "pause",
+   "startMs": 41424,
+   "arriveMs": 41424,
+   "endMs": 43437
+  },
+  {
+   "kind": "click",
+   "startMs": 43678,
+   "arriveMs": 44161,
+   "box": {
+    "x": 1716.5,
+    "y": 734,
+    "width": 200.5,
+    "height": 64
+   },
+   "zoomBox": {
+    "x": 532,
+    "y": 128,
+    "width": 2304,
+    "height": 2206
+   },
+   "zoom": false,
+   "point": {
+    "x": 1826.8,
+    "y": 765.5
+   },
+   "label": "chart timeline view",
+   "endMs": 44388
+  },
+  {
+   "kind": "pause",
+   "startMs": 44748,
+   "arriveMs": 44748,
+   "endMs": 46751
+  },
+  {
+   "kind": "click",
+   "startMs": 46990,
+   "arriveMs": 47359,
+   "box": {
+    "x": 1630.7,
+    "y": 824,
+    "width": 242.7,
+    "height": 88
+   },
+   "zoomBox": {
+    "x": 532,
+    "y": 128,
+    "width": 2304,
+    "height": 5990.5
+   },
+   "zoom": false,
+   "point": {
+    "x": 1747.7,
+    "y": 869.8
+   },
+   "label": "filter labs",
+   "endMs": 47594
+  },
+  {
+   "kind": "pause",
+   "startMs": 47952,
+   "arriveMs": 47952,
+   "endMs": 49967
+  },
+  {
+   "kind": "click",
+   "startMs": 50215,
+   "arriveMs": 50677,
+   "box": {
+    "x": 1889.3,
+    "y": 824,
+    "width": 242.7,
+    "height": 88
+   },
+   "zoomBox": {
+    "x": 532,
+    "y": 128,
+    "width": 2304,
+    "height": 1684
+   },
+   "zoom": false,
+   "point": {
+    "x": 2015.3,
+    "y": 872
+   },
+   "label": "filter tasks",
+   "endMs": 50894
+  },
+  {
+   "kind": "pause",
+   "startMs": 51250,
+   "arriveMs": 51250,
+   "endMs": 53251
+  },
+  {
+   "kind": "click",
+   "startMs": 53504,
+   "arriveMs": 53944,
+   "box": {
+    "x": 596,
+    "y": 1132,
+    "width": 1536,
+    "height": 321.6
+   },
+   "zoomBox": {
+    "x": 532,
+    "y": 128,
+    "width": 2304,
+    "height": 3824.9
+   },
+   "zoom": false,
+   "point": {
+    "x": 1359.1,
+    "y": 1289.6
+   },
+   "label": "open monitoring graph",
+   "endMs": 54204
+  },
+  {
+   "kind": "pause",
+   "startMs": 54977,
+   "arriveMs": 54977,
+   "endMs": 56983
+  },
+  {
+   "kind": "click",
+   "startMs": 57227,
+   "arriveMs": 57960,
+   "box": {
+    "x": 2535.2,
+    "y": 927.6,
+    "width": 196.8,
+    "height": 72
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 413.6,
+    "width": 2176,
+    "height": 2362.7
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2643.3,
+    "y": 960.4
+   },
+   "label": "graph by time",
+   "endMs": 58174
+  },
+  {
+   "kind": "pause",
+   "startMs": 58533,
+   "arriveMs": 58533,
+   "endMs": 60545
+  },
+  {
+   "kind": "scroll",
+   "startMs": 60800,
+   "arriveMs": 60800,
+   "endMs": 62001
+  },
+  {
+   "kind": "click",
+   "startMs": 62009,
+   "arriveMs": 62460,
+   "box": {
+    "x": 2507.9,
+    "y": 773.6,
+    "width": 230.1,
+    "height": 72
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": -929.4,
+    "width": 2176,
+    "height": 1905
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2634.3,
+    "y": 807
+   },
+   "label": "show logbook",
+   "endMs": 62665
+  },
+  {
+   "kind": "pause",
+   "startMs": 63018,
+   "arriveMs": 63018,
+   "endMs": 65032
+  },
+  {
+   "kind": "goto",
+   "startMs": 65034,
+   "arriveMs": 65034,
+   "label": "https://careos.dot42.dev/doctor/patients/PID-1008",
+   "endMs": 65644
+  },
+  {
+   "kind": "pause",
+   "startMs": 65644,
+   "arriveMs": 65644,
+   "endMs": 66147
+  },
+  {
+   "kind": "pause",
+   "startMs": 66584,
+   "arriveMs": 66584,
+   "endMs": 68599
+  },
+  {
+   "kind": "click",
+   "startMs": 68872,
+   "arriveMs": 69609,
+   "box": {
+    "x": 596,
+    "y": 560,
+    "width": 410.4,
+    "height": 96
+   },
+   "zoom": false,
+   "point": {
+    "x": 799.1,
+    "y": 605.3
+   },
+   "label": "start consultation",
+   "endMs": 69822
+  },
+  {
+   "kind": "pause",
+   "startMs": 70583,
+   "arriveMs": 70583,
+   "endMs": 72583
+  },
+  {
+   "kind": "click",
+   "startMs": 72823,
+   "arriveMs": 73643,
+   "box": {
+    "x": 2512.9,
+    "y": 452,
+    "width": 219.1,
+    "height": 68
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 412,
+    "width": 2176,
+    "height": 164
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2625.5,
+    "y": 489.1
+   },
+   "label": "toggle telehealth",
+   "endMs": 73853
+  },
+  {
+   "kind": "pause",
+   "startMs": 74208,
+   "arriveMs": 74208,
+   "endMs": 76211
+  },
+  {
+   "kind": "click",
+   "startMs": 76465,
+   "arriveMs": 76925,
+   "box": {
+    "x": 2297.7,
+    "y": 452,
+    "width": 211.2,
+    "height": 68
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 412,
+    "width": 2176,
+    "height": 164
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2394.4,
+    "y": 488.9
+   },
+   "label": "toggle in-person",
+   "endMs": 77151
+  },
+  {
+   "kind": "pause",
+   "startMs": 77513,
+   "arriveMs": 77513,
+   "endMs": 79514
+  },
+  {
+   "kind": "click",
+   "startMs": 79772,
+   "arriveMs": 80526,
+   "box": {
+    "x": 856.1,
+    "y": 744,
+    "width": 206.5,
+    "height": 68
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 608,
+    "width": 1072,
+    "height": 779.6
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 962.6,
+    "y": 781
+   },
+   "label": "select vital sign",
+   "endMs": 80743
+  },
+  {
+   "kind": "type",
+   "startMs": 81356,
+   "arriveMs": 81891,
+   "box": {
+    "x": 978.7,
+    "y": 959.6,
+    "width": 629.3,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 608,
+    "width": 1072,
+    "height": 779.6
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 1293.1,
+    "y": 1005.1
+   },
+   "label": "enter vital finding",
+   "text": "BP 126/78 mmHg, HR 68 bpm",
+   "endMs": 83388
+  },
+  {
+   "kind": "type",
+   "startMs": 83938,
+   "arriveMs": 84360,
+   "box": {
+    "x": 656,
+    "y": 1115.6,
+    "width": 952,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 608,
+    "width": 1072,
+    "height": 779.6
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 1127.8,
+    "y": 1162
+   },
+   "label": "enter vital context",
+   "text": "Seated morning clinic reading, regular rhythm",
+   "endMs": 86746
+  },
+  {
+   "kind": "click",
+   "startMs": 87289,
+   "arriveMs": 87760,
+   "box": {
+    "x": 1224,
+    "y": 1231.6,
+    "width": 384,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 608,
+    "width": 1072,
+    "height": 779.6
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 1425.1,
+    "y": 1281.1
+   },
+   "label": "save vital entry",
+   "endMs": 87970
+  },
+  {
+   "kind": "pause",
+   "startMs": 88697,
+   "arriveMs": 88697,
+   "endMs": 90697
+  },
+  {
+   "kind": "click",
+   "startMs": 90936,
+   "arriveMs": 91658,
+   "box": {
+    "x": 630,
+    "y": 744,
+    "width": 210.1,
+    "height": 68
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 608,
+    "width": 1072,
+    "height": 779.6
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 730.9,
+    "y": 780.8
+   },
+   "label": "select symptom",
+   "endMs": 91852
+  },
+  {
+   "kind": "type",
+   "startMs": 92458,
+   "arriveMs": 93026,
+   "box": {
+    "x": 978.7,
+    "y": 959.6,
+    "width": 629.3,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 608,
+    "width": 1072,
+    "height": 779.6
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 1283.4,
+    "y": 1008.8
+   },
+   "label": "enter symptom",
+   "text": "Mild seasonal wheezing & evening cough",
+   "endMs": 95010
+  },
+  {
+   "kind": "type",
+   "startMs": 95557,
+   "arriveMs": 95974,
+   "box": {
+    "x": 656,
+    "y": 1115.6,
+    "width": 952,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 608,
+    "width": 1072,
+    "height": 779.6
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 1121.4,
+    "y": 1162.6
+   },
+   "label": "enter symptom context",
+   "text": "SpO2 99% on room air, no chest tightness",
+   "endMs": 98238
+  },
+  {
+   "kind": "click",
+   "startMs": 98793,
+   "arriveMs": 99324,
+   "box": {
+    "x": 1224,
+    "y": 1231.6,
+    "width": 384,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 608,
+    "width": 1072,
+    "height": 779.6
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 1427.2,
+    "y": 1283.5
+   },
+   "label": "save symptom entry",
+   "endMs": 99549
+  },
+  {
+   "kind": "pause",
+   "startMs": 100274,
+   "arriveMs": 100274,
+   "endMs": 102276
+  },
+  {
+   "kind": "scroll",
+   "startMs": 102531,
+   "arriveMs": 102531,
+   "endMs": 103483
+  },
+  {
+   "kind": "type",
+   "startMs": 103490,
+   "arriveMs": 103890,
+   "box": {
+    "x": 630,
+    "y": 591.6,
+    "width": 2108,
+    "height": 436
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 485.6,
+    "width": 2176,
+    "height": 637
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 1688,
+    "y": 812.5
+   },
+   "label": "clinical narrative",
+   "text": "Blood pressure well controlled on Amlodipine 5 mg (126/78 mmHg). Mild intermittent seasonal wheezing; lungs clear with SpO2 99%. Starting rescue bronchodilator and ordering fasting lipid panel.",
+   "endMs": 112608
+  },
+  {
+   "kind": "pause",
+   "startMs": 112912,
+   "arriveMs": 112912,
+   "endMs": 114911
+  },
+  {
+   "kind": "click",
+   "startMs": 115176,
+   "arriveMs": 115725,
+   "box": {
+    "x": 596,
+    "y": 1154.6,
+    "width": 2176,
+    "height": 96
+   },
+   "zoom": false,
+   "point": {
+    "x": 1692.4,
+    "y": 1203.9
+   },
+   "label": "proceed to orders",
+   "endMs": 117926
+  },
+  {
+   "kind": "pause",
+   "startMs": 118682,
+   "arriveMs": 118682,
+   "endMs": 120681
+  },
+  {
+   "kind": "click",
+   "startMs": 120934,
+   "arriveMs": 121630,
+   "box": {
+    "x": 2460.6,
+    "y": 523,
+    "width": 311.4,
+    "height": 76
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 523,
+    "width": 2176,
+    "height": 586
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2623.8,
+    "y": 564.7
+   },
+   "label": "open medication form",
+   "endMs": 121827
+  },
+  {
+   "kind": "pause",
+   "startMs": 122190,
+   "arriveMs": 122190,
+   "endMs": 123699
+  },
+  {
+   "kind": "type",
+   "startMs": 123945,
+   "arriveMs": 124580,
+   "box": {
+    "x": 656,
+    "y": 783,
+    "width": 2056,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 523,
+    "width": 2176,
+    "height": 1918
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 1695.8,
+    "y": 827.3
+   },
+   "label": "medication name",
+   "text": "Salbutamol 100 mcg Inhaler",
+   "endMs": 126131
+  },
+  {
+   "kind": "click",
+   "startMs": 126677,
+   "arriveMs": 127281,
+   "box": {
+    "x": 656,
+    "y": 1031,
+    "width": 1022,
+    "height": 64
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 523,
+    "width": 2176,
+    "height": 1918
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 1166.2,
+    "y": 1062.1
+   },
+   "label": "frequency twice a day",
+   "endMs": 127483
+  },
+  {
+   "kind": "click",
+   "startMs": 128069,
+   "arriveMs": 128798,
+   "box": {
+    "x": 1690,
+    "y": 1323,
+    "width": 1022,
+    "height": 64
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 523,
+    "width": 2176,
+    "height": 1918
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2200.2,
+    "y": 1355.2
+   },
+   "label": "meal tag",
+   "endMs": 129016
+  },
+  {
+   "kind": "type",
+   "startMs": 129618,
+   "arriveMs": 130182,
+   "box": {
+    "x": 656,
+    "y": 1611,
+    "width": 2056,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 523,
+    "width": 2176,
+    "height": 1918
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 1673.8,
+    "y": 1660.2
+   },
+   "label": "medication instruction",
+   "text": "Inhale 1-2 puffs as needed for wheezing or before exertion",
+   "endMs": 133147
+  },
+  {
+   "kind": "scroll",
+   "startMs": 133710,
+   "arriveMs": 133710,
+   "endMs": 134795
+  },
+  {
+   "kind": "click",
+   "startMs": 134806,
+   "arriveMs": 135513,
+   "box": {
+    "x": 656,
+    "y": 762,
+    "width": 384,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": -614,
+    "width": 2176,
+    "height": 1918
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 839.6,
+    "y": 808.6
+   },
+   "label": "save medication",
+   "endMs": 135734
+  },
+  {
+   "kind": "pause",
+   "startMs": 136596,
+   "arriveMs": 136596,
+   "endMs": 138597
+  },
+  {
+   "kind": "scroll",
+   "startMs": 138836,
+   "arriveMs": 138836,
+   "endMs": 139607
+  },
+  {
+   "kind": "pause",
+   "startMs": 139960,
+   "arriveMs": 139960,
+   "endMs": 140763
+  },
+  {
+   "kind": "click",
+   "startMs": 141010,
+   "arriveMs": 141781,
+   "box": {
+    "x": 2447.7,
+    "y": 670,
+    "width": 324.3,
+    "height": 76
+   },
+   "zoomBox": {
+    "x": 1700,
+    "y": 670,
+    "width": 1072,
+    "height": 280
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2598.4,
+    "y": 709.2
+   },
+   "label": "open diagnostic form",
+   "endMs": 141973
+  },
+  {
+   "kind": "pause",
+   "startMs": 142331,
+   "arriveMs": 142331,
+   "endMs": 143546
+  },
+  {
+   "kind": "type",
+   "startMs": 143788,
+   "arriveMs": 144296,
+   "box": {
+    "x": 1734,
+    "y": 980,
+    "width": 1004,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 1700,
+    "y": 670,
+    "width": 1072,
+    "height": 720
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2247.1,
+    "y": 1025.8
+   },
+   "label": "diagnostic test name",
+   "text": "Fasting Lipid Panel & HbA1c",
+   "endMs": 145859
+  },
+  {
+   "kind": "scroll",
+   "startMs": 146402,
+   "arriveMs": 146402,
+   "endMs": 147029
+  },
+  {
+   "kind": "click",
+   "startMs": 147653,
+   "arriveMs": 148112,
+   "box": {
+    "x": 1734,
+    "y": 762,
+    "width": 1004,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 1700,
+    "y": 288,
+    "width": 1072,
+    "height": 720
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2233.2,
+    "y": 808.6
+   },
+   "label": "open priority menu",
+   "endMs": 148316
+  },
+  {
+   "kind": "click",
+   "startMs": 148922,
+   "arriveMs": 149348,
+   "box": {
+    "x": 1736,
+    "y": 956,
+    "width": 1000,
+    "height": 80
+   },
+   "zoomBox": {
+    "x": 1700,
+    "y": 288,
+    "width": 1072,
+    "height": 720
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2230.7,
+    "y": 992.3
+   },
+   "label": "select medium priority",
+   "endMs": 149548
+  },
+  {
+   "kind": "click",
+   "startMs": 150163,
+   "arriveMs": 150613,
+   "box": {
+    "x": 1734,
+    "y": 878,
+    "width": 384,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 1700,
+    "y": 288,
+    "width": 1072,
+    "height": 720
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 1931,
+    "y": 923.7
+   },
+   "label": "save diagnostic",
+   "endMs": 150807
+  },
+  {
+   "kind": "pause",
+   "startMs": 151678,
+   "arriveMs": 151678,
+   "endMs": 153679
+  },
+  {
+   "kind": "scroll",
+   "startMs": 153916,
+   "arriveMs": 153916,
+   "endMs": 154647
+  },
+  {
+   "kind": "pause",
+   "startMs": 154999,
+   "arriveMs": 154999,
+   "endMs": 157004
+  },
+  {
+   "kind": "scroll",
+   "startMs": 157244,
+   "arriveMs": 157244,
+   "endMs": 157957
+  },
+  {
+   "kind": "pause",
+   "startMs": 158308,
+   "arriveMs": 158308,
+   "endMs": 159110
+  },
+  {
+   "kind": "type",
+   "startMs": 159352,
+   "arriveMs": 159797,
+   "box": {
+    "x": 630,
+    "y": 784.4,
+    "width": 2108,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 510.4,
+    "width": 2176,
+    "height": 600
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 1680.4,
+    "y": 833.3
+   },
+   "label": "consultation fee",
+   "text": "1500",
+   "endMs": 160343
+  },
+  {
+   "kind": "pause",
+   "startMs": 160644,
+   "arriveMs": 160644,
+   "endMs": 162660
+  },
+  {
+   "kind": "scroll",
+   "startMs": 162911,
+   "arriveMs": 162911,
+   "endMs": 163679
+  },
+  {
+   "kind": "pause",
+   "startMs": 164043,
+   "arriveMs": 164043,
+   "endMs": 164855
+  },
+  {
+   "kind": "type",
+   "startMs": 165099,
+   "arriveMs": 165612,
+   "box": {
+    "x": 630,
+    "y": 1254.4,
+    "width": 2108,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 1116.4,
+    "width": 2176,
+    "height": 556
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 1694.9,
+    "y": 1302.1
+   },
+   "label": "consultation title",
+   "text": "Cardiovascular & Respiratory Follow-up",
+   "endMs": 167642
+  },
+  {
+   "kind": "click",
+   "startMs": 168176,
+   "arriveMs": 168613,
+   "box": {
+    "x": 630,
+    "y": 1430.4,
+    "width": 2108,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 1116.4,
+    "width": 2176,
+    "height": 556
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 1685.7,
+    "y": 1477.7
+   },
+   "label": "finalize consultation",
+   "endMs": 169902
+  },
+  {
+   "kind": "pause",
+   "startMs": 170676,
+   "arriveMs": 170676,
+   "endMs": 172691
+  },
+  {
+   "kind": "click",
+   "startMs": 172954,
+   "arriveMs": 173280,
+   "box": {
+    "x": 596,
+    "y": 1094,
+    "width": 1536,
+    "height": 449.6
+   },
+   "zoom": false,
+   "point": {
+    "x": 1353,
+    "y": 1316
+   },
+   "label": "open signed consultation",
+   "endMs": 173491
+  },
+  {
+   "kind": "pause",
+   "startMs": 174243,
+   "arriveMs": 174243,
+   "endMs": 176249
+  },
+  {
+   "kind": "scroll",
+   "startMs": 176475,
+   "arriveMs": 176475,
+   "endMs": 177117
+  },
+  {
+   "kind": "pause",
+   "startMs": 177475,
+   "arriveMs": 177475,
+   "endMs": 179501
+  },
+  {
+   "kind": "click",
+   "startMs": 179743,
+   "arriveMs": 180537,
+   "box": {
+    "x": 20,
+    "y": 309.6,
+    "width": 446,
+    "height": 88
+   },
+   "zoom": false,
+   "point": {
+    "x": 249.4,
+    "y": 353.8
+   },
+   "label": "doctor history",
+   "endMs": 180801
+  },
+  {
+   "kind": "pause",
+   "startMs": 181567,
+   "arriveMs": 181567,
+   "endMs": 183567
+  },
+  {
+   "kind": "click",
+   "startMs": 183823,
+   "arriveMs": 184283,
+   "box": {
+    "x": 20,
+    "y": 493.6,
+    "width": 446,
+    "height": 88
+   },
+   "zoom": false,
+   "point": {
+    "x": 248.4,
+    "y": 537.1
+   },
+   "label": "practice analytics",
+   "endMs": 184495
+  },
+  {
+   "kind": "pause",
+   "startMs": 185268,
+   "arriveMs": 185268,
+   "endMs": 187283
+  },
+  {
+   "kind": "click",
+   "startMs": 187549,
+   "arriveMs": 188256,
+   "box": {
+    "x": 1473.2,
+    "y": 642,
+    "width": 421.6,
+    "height": 88
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 457.6,
+    "width": 2176,
+    "height": 306.4
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 1686,
+    "y": 684.1
+   },
+   "label": "analytics 3 months",
+   "endMs": 188456
+  },
+  {
+   "kind": "pause",
+   "startMs": 188812,
+   "arriveMs": 188812,
+   "endMs": 190817
+  },
+  {
+   "kind": "click",
+   "startMs": 191078,
+   "arriveMs": 191688,
+   "box": {
+    "x": 2316.4,
+    "y": 642,
+    "width": 421.6,
+    "height": 88
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 457.6,
+    "width": 2176,
+    "height": 306.4
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2518,
+    "y": 689.6
+   },
+   "label": "analytics 1 year",
+   "endMs": 191904
+  },
+  {
+   "kind": "pause",
+   "startMs": 192256,
+   "arriveMs": 192256,
+   "endMs": 194266
+  },
+  {
+   "kind": "scroll",
+   "startMs": 194500,
+   "arriveMs": 194500,
+   "endMs": 195136
+  },
+  {
+   "kind": "pause",
+   "startMs": 195499,
+   "arriveMs": 195499,
+   "endMs": 197523
+  },
+  {
+   "kind": "scroll",
+   "startMs": 197764,
+   "arriveMs": 197764,
+   "endMs": 198604
+  },
+  {
+   "kind": "pause",
+   "startMs": 198966,
+   "arriveMs": 198966,
+   "endMs": 199566
+  },
+  {
+   "kind": "click",
+   "startMs": 199828,
+   "arriveMs": 200554,
+   "box": {
+    "x": 596,
+    "y": 361.6,
+    "width": 664,
+    "height": 96
+   },
+   "zoom": false,
+   "point": {
+    "x": 917.6,
+    "y": 410.6
+   },
+   "label": "my patients directory",
+   "endMs": 200807
+  },
+  {
+   "kind": "pause",
+   "startMs": 201564,
+   "arriveMs": 201564,
+   "endMs": 203565
+  },
+  {
+   "kind": "click",
+   "startMs": 203821,
+   "arriveMs": 204437,
+   "box": {
+    "x": 20,
+    "y": 585.6,
+    "width": 446,
+    "height": 88
+   },
+   "zoom": false,
+   "point": {
+    "x": 236.3,
+    "y": 633.4
+   },
+   "label": "doctor profile",
+   "endMs": 204658
+  },
+  {
+   "kind": "pause",
+   "startMs": 205414,
+   "arriveMs": 205414,
+   "endMs": 207414
+  },
+  {
+   "kind": "click",
+   "startMs": 207657,
+   "arriveMs": 208255,
+   "box": {
+    "x": 598,
+    "y": 1293.4,
+    "width": 1068,
+    "height": 184.6
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 457.6,
+    "width": 2176,
+    "height": 1054.4
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 1129.5,
+    "y": 1382.2
+   },
+   "label": "expand clinic hours",
+   "endMs": 208475
+  },
+  {
+   "kind": "pause",
+   "startMs": 208836,
+   "arriveMs": 208836,
+   "endMs": 210847
+  },
+  {
+   "kind": "click",
+   "startMs": 211094,
+   "arriveMs": 211944,
+   "box": {
+    "x": 2555.5,
+    "y": 192,
+    "width": 216.5,
+    "height": 76
+   },
+   "zoom": false,
+   "point": {
+    "x": 2652.2,
+    "y": 233.7
+   },
+   "label": "doctor sign out",
+   "endMs": 212822
+  },
+  {
+   "kind": "pause",
+   "startMs": 213781,
+   "arriveMs": 213781,
+   "endMs": 215797
+  },
+  {
+   "kind": "goto",
+   "startMs": 215797,
+   "arriveMs": 215797,
+   "label": "https://careos.dot42.dev/login",
+   "endMs": 216134
+  },
+  {
+   "kind": "pause",
+   "startMs": 216134,
+   "arriveMs": 216134,
+   "endMs": 216645
+  },
+  {
+   "kind": "pause",
+   "startMs": 217096,
+   "arriveMs": 217096,
+   "endMs": 218596
+  },
+  {
+   "kind": "type",
+   "startMs": 218895,
+   "arriveMs": 219586,
+   "box": {
+    "x": 1678.5,
+    "y": 1606.5,
+    "width": 832,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 1678.5,
+    "y": 1550.5,
+    "width": 832,
+    "height": 560
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2087.1,
+    "y": 1656
+   },
+   "label": "patient email",
+   "text": "elena.vance.demo@example.com",
+   "endMs": 221126
+  },
+  {
+   "kind": "scroll",
+   "startMs": 221671,
+   "arriveMs": 221671,
+   "endMs": 222690
+  },
+  {
+   "kind": "type",
+   "startMs": 222697,
+   "arriveMs": 223330,
+   "box": {
+    "x": 1678.5,
+    "y": 761.5,
+    "width": 832,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 1678.5,
+    "y": 521.5,
+    "width": 832,
+    "height": 560
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2106.3,
+    "y": 810
+   },
+   "label": "patient password",
+   "text": "demopatient1",
+   "endMs": 224212
+  },
+  {
+   "kind": "click",
+   "startMs": 224760,
+   "arriveMs": 225202,
+   "box": {
+    "x": 1678.5,
+    "y": 985.5,
+    "width": 832,
+    "height": 96
+   },
+   "zoomBox": {
+    "x": 1678.5,
+    "y": 521.5,
+    "width": 832,
+    "height": 560
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 2096.9,
+    "y": 1034.8
+   },
+   "label": "patient sign in",
+   "endMs": 226397
+  },
+  {
+   "kind": "pause",
+   "startMs": 227163,
+   "arriveMs": 227163,
+   "endMs": 229178
+  },
+  {
+   "kind": "click",
+   "startMs": 229428,
+   "arriveMs": 230070,
+   "box": {
+    "x": 2476.9,
+    "y": 609.9,
+    "width": 81.5,
+    "height": 64
+   },
+   "zoom": false,
+   "point": {
+    "x": 2522,
+    "y": 642.9
+   },
+   "label": "medicines list tab",
+   "endMs": 230279
+  },
+  {
+   "kind": "pause",
+   "startMs": 230630,
+   "arriveMs": 230630,
+   "endMs": 232644
+  },
+  {
+   "kind": "click",
+   "startMs": 232892,
+   "arriveMs": 233286,
+   "box": {
+    "x": 2562.3,
+    "y": 609.9,
+    "width": 145,
+    "height": 64
+   },
+   "zoom": false,
+   "point": {
+    "x": 2633,
+    "y": 638.7
+   },
+   "label": "medicines calendar tab",
+   "endMs": 233487
+  },
+  {
+   "kind": "pause",
+   "startMs": 233844,
+   "arriveMs": 233844,
+   "endMs": 235844
+  },
+  {
+   "kind": "click",
+   "startMs": 236103,
+   "arriveMs": 236901,
+   "box": {
+    "x": 20,
+    "y": 309.6,
+    "width": 446,
+    "height": 88
+   },
+   "zoom": false,
+   "point": {
+    "x": 245.6,
+    "y": 354.5
+   },
+   "label": "open booking",
+   "endMs": 237132
+  },
+  {
+   "kind": "pause",
+   "startMs": 237896,
+   "arriveMs": 237896,
+   "endMs": 239897
+  },
+  {
+   "kind": "click",
+   "startMs": 240148,
+   "arriveMs": 240853,
+   "box": {
+    "x": 630,
+    "y": 1296.1,
+    "width": 384,
+    "height": 88
+   },
+   "zoom": false,
+   "point": {
+    "x": 818.4,
+    "y": 1339.5
+   },
+   "label": "view open booking slots",
+   "endMs": 241078
+  },
+  {
+   "kind": "pause",
+   "startMs": 241436,
+   "arriveMs": 241436,
+   "endMs": 243445
+  },
+  {
+   "kind": "scroll",
+   "startMs": 243595,
+   "arriveMs": 243595,
+   "endMs": 244122
+  },
+  {
+   "kind": "zoom",
+   "startMs": 244129,
+   "arriveMs": 244129,
+   "endMs": 246529,
+   "box": {
+    "x": 1284,
+    "y": -191.9,
+    "width": 1488,
+    "height": 2002.9
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "label": "css aside article"
+  },
+  {
+   "kind": "pause",
+   "startMs": 244129,
+   "arriveMs": 244129,
+   "endMs": 246130
+  },
+  {
+   "kind": "scroll",
+   "startMs": 246380,
+   "arriveMs": 246380,
+   "endMs": 247719
+  },
+  {
+   "kind": "click",
+   "startMs": 247728,
+   "arriveMs": 248516,
+   "box": {
+    "x": 20,
+    "y": 401.6,
+    "width": 446,
+    "height": 88
+   },
+   "zoom": false,
+   "point": {
+    "x": 246.6,
+    "y": 446.8
+   },
+   "label": "open to do list",
+   "endMs": 248826
+  },
+  {
+   "kind": "pause",
+   "startMs": 249578,
+   "arriveMs": 249578,
+   "endMs": 251588
+  },
+  {
+   "kind": "click",
+   "startMs": 251829,
+   "arriveMs": 252635,
+   "box": {
+    "x": 2536,
+    "y": 293.6,
+    "width": 236,
+    "height": 76
+   },
+   "zoom": false,
+   "point": {
+    "x": 2660.7,
+    "y": 328.8
+   },
+   "label": "open patient tracking",
+   "endMs": 252871
+  },
+  {
+   "kind": "pause",
+   "startMs": 253641,
+   "arriveMs": 253641,
+   "endMs": 255657
+  },
+  {
+   "kind": "click",
+   "startMs": 255912,
+   "arriveMs": 256486,
+   "box": {
+    "x": 2050.2,
+    "y": 283.6,
+    "width": 238.8,
+    "height": 64
+   },
+   "zoom": false,
+   "point": {
+    "x": 2162.2,
+    "y": 319.4
+   },
+   "label": "med graphs tab",
+   "endMs": 256716
+  },
+  {
+   "kind": "pause",
+   "startMs": 257070,
+   "arriveMs": 257070,
+   "endMs": 259084
+  },
+  {
+   "kind": "goto",
+   "startMs": 259084,
+   "arriveMs": 259084,
+   "label": "https://careos.dot42.dev/patient/vitals",
+   "endMs": 259535
+  },
+  {
+   "kind": "pause",
+   "startMs": 259535,
+   "arriveMs": 259535,
+   "endMs": 260047
+  },
+  {
+   "kind": "pause",
+   "startMs": 260484,
+   "arriveMs": 260484,
+   "endMs": 262491
+  },
+  {
+   "kind": "goto",
+   "startMs": 262491,
+   "arriveMs": 262491,
+   "label": "https://careos.dot42.dev/patient/report",
+   "endMs": 262857
+  },
+  {
+   "kind": "pause",
+   "startMs": 262857,
+   "arriveMs": 262857,
+   "endMs": 263362
+  },
+  {
+   "kind": "pause",
+   "startMs": 263796,
+   "arriveMs": 263796,
+   "endMs": 265799
+  },
+  {
+   "kind": "click",
+   "startMs": 266096,
+   "arriveMs": 266867,
+   "box": {
+    "x": 20,
+    "y": 493.6,
+    "width": 446,
+    "height": 88
+   },
+   "zoom": false,
+   "point": {
+    "x": 252.7,
+    "y": 534.4
+   },
+   "label": "patient medical history",
+   "endMs": 267083
+  },
+  {
+   "kind": "pause",
+   "startMs": 267848,
+   "arriveMs": 267848,
+   "endMs": 269860
+  },
+  {
+   "kind": "click",
+   "startMs": 270110,
+   "arriveMs": 270735,
+   "box": {
+    "x": 984,
+    "y": 384,
+    "width": 372,
+    "height": 88
+   },
+   "zoom": false,
+   "point": {
+    "x": 1169.8,
+    "y": 430.4
+   },
+   "label": "history consultations filter",
+   "endMs": 270938
+  },
+  {
+   "kind": "pause",
+   "startMs": 271290,
+   "arriveMs": 271290,
+   "endMs": 273292
+  },
+  {
+   "kind": "click",
+   "startMs": 273541,
+   "arriveMs": 274185,
+   "box": {
+    "x": 20,
+    "y": 585.6,
+    "width": 446,
+    "height": 88
+   },
+   "zoom": false,
+   "point": {
+    "x": 254,
+    "y": 626.1
+   },
+   "label": "open sharing & privacy",
+   "endMs": 274427
+  },
+  {
+   "kind": "pause",
+   "startMs": 275194,
+   "arriveMs": 275194,
+   "endMs": 277197
+  },
+  {
+   "kind": "click",
+   "startMs": 277453,
+   "arriveMs": 278267,
+   "box": {
+    "x": 2522.5,
+    "y": 234,
+    "width": 249.5,
+    "height": 76
+   },
+   "zoom": false,
+   "point": {
+    "x": 2642.4,
+    "y": 270.1
+   },
+   "label": "toggle screen privacy on",
+   "endMs": 278461
+  },
+  {
+   "kind": "pause",
+   "startMs": 278818,
+   "arriveMs": 278818,
+   "endMs": 280832
+  },
+  {
+   "kind": "click",
+   "startMs": 281098,
+   "arriveMs": 281369,
+   "box": {
+    "x": 2513.8,
+    "y": 234,
+    "width": 258.2,
+    "height": 76
+   },
+   "zoom": false,
+   "point": {
+    "x": 2631.6,
+    "y": 273.7
+   },
+   "label": "toggle screen privacy off",
+   "endMs": 281549
+  },
+  {
+   "kind": "pause",
+   "startMs": 281908,
+   "arriveMs": 281908,
+   "endMs": 283911
+  },
+  {
+   "kind": "goto",
+   "startMs": 283912,
+   "arriveMs": 283912,
+   "label": "https://careos.dot42.dev/patient/circle",
+   "endMs": 284440
+  },
+  {
+   "kind": "pause",
+   "startMs": 284440,
+   "arriveMs": 284440,
+   "endMs": 284940
+  },
+  {
+   "kind": "pause",
+   "startMs": 285375,
+   "arriveMs": 285375,
+   "endMs": 287390
+  },
+  {
+   "kind": "goto",
+   "startMs": 287390,
+   "arriveMs": 287390,
+   "label": "https://careos.dot42.dev/patient/prescriptions",
+   "endMs": 287898
+  },
+  {
+   "kind": "pause",
+   "startMs": 287898,
+   "arriveMs": 287898,
+   "endMs": 288401
+  },
+  {
+   "kind": "pause",
+   "startMs": 288896,
+   "arriveMs": 288896,
+   "endMs": 290897
+  },
+  {
+   "kind": "goto",
+   "startMs": 290897,
+   "arriveMs": 290897,
+   "label": "https://careos.dot42.dev/patient/billing",
+   "endMs": 291382
+  },
+  {
+   "kind": "pause",
+   "startMs": 291382,
+   "arriveMs": 291382,
+   "endMs": 291893
+  },
+  {
+   "kind": "pause",
+   "startMs": 292376,
+   "arriveMs": 292376,
+   "endMs": 294390
+  },
+  {
+   "kind": "click",
+   "startMs": 294658,
+   "arriveMs": 295467,
+   "box": {
+    "x": 630,
+    "y": 881.6,
+    "width": 494,
+    "height": 76
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 577.6,
+    "width": 1072,
+    "height": 414
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 884.1,
+    "y": 916.3
+   },
+   "label": "open billing breakdown",
+   "endMs": 295667
+  },
+  {
+   "kind": "pause",
+   "startMs": 296028,
+   "arriveMs": 296028,
+   "endMs": 298031
+  },
+  {
+   "kind": "press",
+   "startMs": 298032,
+   "arriveMs": 298032,
+   "label": "Escape",
+   "text": "Escape",
+   "endMs": 298049
+  },
+  {
+   "kind": "pause",
+   "startMs": 298312,
+   "arriveMs": 298312,
+   "endMs": 299822
+  },
+  {
+   "kind": "click",
+   "startMs": 300071,
+   "arriveMs": 300683,
+   "box": {
+    "x": 20,
+    "y": 677.6,
+    "width": 446,
+    "height": 88
+   },
+   "zoom": false,
+   "point": {
+    "x": 239,
+    "y": 722.8
+   },
+   "label": "patient profile",
+   "endMs": 300914
+  },
+  {
+   "kind": "pause",
+   "startMs": 301675,
+   "arriveMs": 301675,
+   "endMs": 303677
+  },
+  {
+   "kind": "click",
+   "startMs": 303940,
+   "arriveMs": 304516,
+   "box": {
+    "x": 598,
+    "y": 756,
+    "width": 1068,
+    "height": 147
+   },
+   "zoomBox": {
+    "x": 596,
+    "y": 320,
+    "width": 2176,
+    "height": 976
+   },
+   "zoom": {
+    "depth": 2
+   },
+   "point": {
+    "x": 1140.9,
+    "y": 831.4
+   },
+   "label": "expand records and care",
+   "endMs": 304719
+  },
+  {
+   "kind": "pause",
+   "startMs": 305075,
+   "arriveMs": 305075,
+   "endMs": 307089
+  },
+  {
+   "kind": "pause",
+   "startMs": 307089,
+   "arriveMs": 307089,
+   "endMs": 307992
+  }
+ ],
+ "zoomRegions": [
+  {
+   "id": "zoom-1",
+   "startMs": 2458,
+   "endMs": 8507,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.5947
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-2",
+   "startMs": 9909,
+   "endMs": 14989,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.4532
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-3",
+   "startMs": 19310,
+   "endMs": 21910,
+   "depth": 2,
+   "focus": {
+    "cx": 0.4775,
+    "cy": 0.4573
+   },
+   "focusMode": "manual",
+   "source": "manual"
+  },
+  {
+   "id": "zoom-4",
+   "startMs": 25816,
+   "endMs": 34584,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.4053
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-5",
+   "startMs": 57540,
+   "endMs": 59374,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.5947
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-6",
+   "startMs": 62040,
+   "endMs": 63865,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.4053
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-7",
+   "startMs": 73223,
+   "endMs": 100749,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.4999
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-8",
+   "startMs": 103470,
+   "endMs": 113808,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.4544
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-9",
+   "startMs": 121210,
+   "endMs": 133560,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.5947
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-10",
+   "startMs": 135093,
+   "endMs": 136934,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.4053
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-11",
+   "startMs": 141361,
+   "endMs": 146252,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.5618
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-12",
+   "startMs": 147692,
+   "endMs": 152007,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.4053
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-13",
+   "startMs": 159377,
+   "endMs": 161543,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.4574
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-14",
+   "startMs": 165192,
+   "endMs": 171102,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.5947
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-15",
+   "startMs": 187836,
+   "endMs": 193104,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.4053
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-16",
+   "startMs": 207835,
+   "endMs": 209675,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.5403
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-17",
+   "startMs": 219166,
+   "endMs": 221521,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.5947
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-18",
+   "startMs": 222910,
+   "endMs": 227597,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.4532
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-19",
+   "startMs": 244129,
+   "endMs": 246529,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.457
+   },
+   "focusMode": "manual",
+   "source": "manual"
+  },
+  {
+   "id": "zoom-20",
+   "startMs": 295047,
+   "endMs": 296867,
+   "depth": 2,
+   "focus": {
+    "cx": 0.4481,
+    "cy": 0.4451
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  },
+  {
+   "id": "zoom-21",
+   "startMs": 304096,
+   "endMs": 305919,
+   "depth": 2,
+   "focus": {
+    "cx": 0.5519,
+    "cy": 0.4562
+   },
+   "focusMode": "manual",
+   "source": "auto"
+  }
+ ],
+ "trimRegions": [],
+ "speedRegions": [],
+ "captions": [
+  {
+   "text": "careOS — Dual-portal private practice & patient records",
+   "startMs": 67,
+   "endMs": 3067,
+   "position": "bottom"
+  },
+  {
+   "text": "Doctor portal — sign in to the clinic",
+   "startMs": 5888,
+   "endMs": 8688,
+   "position": "top"
+  },
+  {
+   "text": "Clinic home — today's schedule, live requests & upcoming visits",
+   "startMs": 16570,
+   "endMs": 19770,
+   "position": "bottom"
+  },
+  {
+   "text": "Consent-gated access — QR check-in or 24-hour code",
+   "startMs": 26220,
+   "endMs": 29220,
+   "position": "bottom"
+  },
+  {
+   "text": "Patient directory & walk-in onboarding",
+   "startMs": 32136,
+   "endMs": 34936,
+   "position": "bottom"
+  },
+  {
+   "text": "Complete medical timeline & medication calendar",
+   "startMs": 39919,
+   "endMs": 42919,
+   "position": "bottom"
+  },
+  {
+   "text": "Filter consultations, prescriptions, labs & tasks",
+   "startMs": 46751,
+   "endMs": 49751,
+   "position": "bottom"
+  },
+  {
+   "text": "Interactive patient monitoring graphs & logbooks",
+   "startMs": 53256,
+   "endMs": 56256,
+   "position": "bottom"
+  },
+  {
+   "text": "Full live consultation — Elena Vance (PID-1008)",
+   "startMs": 68599,
+   "endMs": 71799,
+   "position": "bottom"
+  },
+  {
+   "text": "Structured vitals, symptoms & clinical findings",
+   "startMs": 79515,
+   "endMs": 82715,
+   "position": "bottom"
+  },
+  {
+   "text": "Clinical impressions & auto-saved local draft",
+   "startMs": 102276,
+   "endMs": 105276,
+   "position": "bottom"
+  },
+  {
+   "text": "e-Prescription — smart autocomplete, frequency & meal tags",
+   "startMs": 120681,
+   "endMs": 124081,
+   "position": "bottom"
+  },
+  {
+   "text": "Order diagnostics linked directly to patient checklist",
+   "startMs": 138597,
+   "endMs": 141597,
+   "position": "bottom"
+  },
+  {
+   "text": "Vaccinations, structured monitoring plans & referrals",
+   "startMs": 153683,
+   "endMs": 156483,
+   "position": "bottom"
+  },
+  {
+   "text": "Consultation billing, medical certificates & cryptographic sign-off",
+   "startMs": 157004,
+   "endMs": 160204,
+   "position": "bottom"
+  },
+  {
+   "text": "Signed consultation summary — prescriptions, orders & PDF report",
+   "startMs": 172696,
+   "endMs": 175896,
+   "position": "bottom"
+  },
+  {
+   "text": "Clinic history — searchable archive with PDF export",
+   "startMs": 179506,
+   "endMs": 182306,
+   "position": "bottom"
+  },
+  {
+   "text": "Practice analytics — consultation volume & top prescribed medicines",
+   "startMs": 183567,
+   "endMs": 186767,
+   "position": "bottom"
+  },
+  {
+   "text": "Clinic hours, home visits & colleague invites",
+   "startMs": 203565,
+   "endMs": 206365,
+   "position": "bottom"
+  },
+  {
+   "text": "Patient portal — Elena sees her new prescription & orders instantly",
+   "startMs": 218597,
+   "endMs": 221797,
+   "position": "top"
+  },
+  {
+   "text": "Patient home — approved visit, daily doses & pending tasks",
+   "startMs": 229179,
+   "endMs": 232179,
+   "position": "bottom"
+  },
+  {
+   "text": "Book same-day or upcoming clinic & home visits",
+   "startMs": 235844,
+   "endMs": 238844,
+   "position": "bottom"
+  },
+  {
+   "text": "Patient to-do checklist & stackable medication graphs",
+   "startMs": 246134,
+   "endMs": 249134,
+   "position": "bottom"
+  },
+  {
+   "text": "At-home blood pressure & heart rate tracking",
+   "startMs": 260484,
+   "endMs": 263284,
+   "position": "bottom"
+  },
+  {
+   "text": "Self-report symptoms, treatments & outside scans",
+   "startMs": 263796,
+   "endMs": 266596,
+   "position": "bottom"
+  },
+  {
+   "text": "Longitudinal medical history with instant filters",
+   "startMs": 267848,
+   "endMs": 270648,
+   "position": "bottom"
+  },
+  {
+   "text": "QR check-in, screen privacy mode & clinician access",
+   "startMs": 273292,
+   "endMs": 276292,
+   "position": "bottom"
+  },
+  {
+   "text": "My Circle — delegated family chart permissions",
+   "startMs": 283912,
+   "endMs": 286712,
+   "position": "bottom"
+  },
+  {
+   "text": "Active prescriptions, statements & vaccination records",
+   "startMs": 287390,
+   "endMs": 290390,
+   "position": "bottom"
+  }
+ ],
+ "timings": {
+  "scenarioMs": 311662,
+  "encodeMs": 1429082,
+  "recordTotalMs": 1742885
+ },
+ "files": {
+  "recording": "recording.mp4",
+  "cursor": "recording.mp4.cursor.json",
+  "project": "careos-demo-final.openscreen",
+  "marks": "marks.json",
+  "video": "careos-demo-final.mp4"
+ },
+ "frameTimes": [
+  0,
+  2577.2,
+  2610.5,
+  2627.2,
+  2660.5,
+  2693.8,
+  2727.2,
+  3010.5,
+  3027.2,
+  3060.5,
+  3093.8,
+  3110.5,
+  3143.8,
+  3177.2,
+  3210.5,
+  3227.2,
+  3260.5,
+  3293.8,
+  6427,
+  6443.7,
+  6477,
+  6493.7,
+  6527,
+  6777,
+  6793.7,
+  6827,
+  6843.7,
+  6877,
+  6893.7,
+  6927,
+  6943.7,
+  6977,
+  7010.3,
+  7027,
+  7060.3,
+  7077,
+  7110.3,
+  7193.7,
+  7243.7,
+  7260.3,
+  7293.7,
+  7310.3,
+  7377,
+  7427,
+  7443.7,
+  7477,
+  7527,
+  7560.3,
+  7627,
+  7643.6,
+  7677,
+  7710.3,
+  7727,
+  7777,
+  7810.3,
+  7843.6,
+  7877,
+  7927,
+  7977,
+  8043.6,
+  8060.3,
+  8093.6,
+  8643.6,
+  8743.6,
+  8760.3,
+  8793.6,
+  8826.9,
+  8860.3,
+  8893.6,
+  8926.9,
+  8960.3,
+  8993.6,
+  9026.9,
+  9060.3,
+  9093.6,
+  9126.9,
+  9160.3,
+  9193.6,
+  9226.9,
+  9260.2,
+  9310.2,
+  9343.6,
+  9376.9,
+  9410.2,
+  9426.9,
+  9460.2,
+  9493.6,
+  9526.9,
+  9560.2,
+  9593.6,
+  9626.9,
+  9643.6,
+  9676.9,
+  9726.9,
+  9793.6,
+  10060.2,
+  10076.9,
+  10110.2,
+  10193.5,
+  10226.9,
+  10243.5,
+  10276.9,
+  10310.2,
+  10460.2,
+  10493.5,
+  10526.9,
+  10543.5,
+  10576.9,
+  10610.2,
+  10626.9,
+  10660.2,
+  10693.5,
+  10710.2,
+  10743.5,
+  10776.9,
+  10826.9,
+  10860.2,
+  10876.8,
+  10943.5,
+  10960.2,
+  10993.5,
+  11026.8,
+  11076.8,
+  11093.5,
+  11626.8,
+  11893.5,
+  11926.8,
+  11943.5,
+  11976.8,
+  12010.1,
+  12060.1,
+  12160.1,
+  12226.8,
+  12260.1,
+  12293.5,
+  12326.8,
+  12360.1,
+  12376.8,
+  12443.5,
+  12493.5,
+  12526.8,
+  12560.1,
+  13276.8,
+  13493.4,
+  13693.4,
+  13893.4,
+  14093.4,
+  14143.4,
+  18659.9,
+  18693.2,
+  18743.2,
+  18776.5,
+  18826.5,
+  18876.5,
+  18909.9,
+  18959.9,
+  19009.9,
+  19043.2,
+  19059.9,
+  19093.2,
+  19143.2,
+  19176.5,
+  19226.5,
+  19259.8,
+  21659.8,
+  21693.1,
+  21726.4,
+  21776.4,
+  21826.4,
+  21859.7,
+  21909.7,
+  21943.1,
+  21993.1,
+  22043.1,
+  22076.4,
+  22126.4,
+  22159.7,
+  22209.7,
+  22243.1,
+  22293.1,
+  22343.1,
+  22376.4,
+  22426.4,
+  22459.7,
+  22859.7,
+  22893,
+  22943,
+  22976.4,
+  23026.4,
+  23076.4,
+  23109.7,
+  23159.7,
+  23359.7,
+  23409.7,
+  23443,
+  23493,
+  23526.3,
+  23559.7,
+  23609.7,
+  23643,
+  26259.6,
+  28242.8,
+  28276.2,
+  28309.5,
+  28342.8,
+  28376.1,
+  28409.5,
+  28459.5,
+  28876.1,
+  28909.5,
+  28942.8,
+  28992.8,
+  29259.4,
+  29309.4,
+  29342.8,
+  29376.1,
+  29409.4,
+  29459.4,
+  29492.8,
+  29542.8,
+  29576.1,
+  29609.4,
+  29659.4,
+  32559.3,
+  32592.6,
+  32626,
+  32676,
+  32759.3,
+  32792.6,
+  32826,
+  32876,
+  32909.3,
+  32959.3,
+  32992.6,
+  33042.6,
+  33076,
+  33292.6,
+  33342.6,
+  33375.9,
+  33425.9,
+  33475.9,
+  33509.3,
+  33559.3,
+  33592.6,
+  36925.8,
+  36975.8,
+  40609,
+  40642.3,
+  40692.3,
+  40725.7,
+  40942.3,
+  40975.6,
+  41025.6,
+  41059,
+  41109,
+  41142.3,
+  41192.3,
+  41225.6,
+  41259,
+  41292.3,
+  43875.5,
+  43908.9,
+  43942.2,
+  43992.2,
+  44292.2,
+  44342.2,
+  44358.8,
+  44392.2,
+  44425.5,
+  44508.8,
+  44542.2,
+  44575.5,
+  44625.5,
+  47158.7,
+  47192.1,
+  47225.4,
+  47258.7,
+  47308.7,
+  47492.1,
+  47525.4,
+  47558.7,
+  47592,
+  47642,
+  47675.4,
+  47708.7,
+  47725.4,
+  47758.7,
+  47792,
+  47825.4,
+  47875.4,
+  50391.9,
+  50425.3,
+  50475.3,
+  50508.6,
+  50541.9,
+  50791.9,
+  50841.9,
+  50875.2,
+  50925.2,
+  50975.2,
+  51008.6,
+  51041.9,
+  51091.9,
+  53591.8,
+  53625.1,
+  53658.5,
+  53708.5,
+  54075.1,
+  54125.1,
+  54175.1,
+  54208.4,
+  54241.8,
+  54291.8,
+  54341.8,
+  54375.1,
+  57708.3,
+  57758.3,
+  57808.3,
+  57858.3,
+  58091.6,
+  58158.3,
+  58191.6,
+  58241.6,
+  58275,
+  58325,
+  58358.3,
+  58408.3,
+  60874.8,
+  60908.2,
+  60958.2,
+  60991.5,
+  61041.5,
+  61091.5,
+  61124.8,
+  61174.8,
+  61208.2,
+  61258.2,
+  61308.2,
+  61341.5,
+  61358.2,
+  61391.5,
+  61441.5,
+  61474.8,
+  61524.8,
+  61558.2,
+  61641.5,
+  61674.8,
+  61724.8,
+  61758.1,
+  61808.1,
+  61841.5,
+  61891.5,
+  61924.8,
+  61958.1,
+  62008.1,
+  62041.5,
+  62308.1,
+  62341.5,
+  62574.8,
+  62624.8,
+  62674.8,
+  62708.1,
+  62758.1,
+  62791.4,
+  62824.8,
+  62874.8,
+  65674.7,
+  69024.5,
+  69057.9,
+  69107.9,
+  69141.2,
+  69174.5,
+  69207.8,
+  69224.5,
+  69257.8,
+  69291.2,
+  69407.8,
+  69441.2,
+  69474.5,
+  69724.5,
+  69774.5,
+  69824.5,
+  69874.5,
+  69924.5,
+  69957.8,
+  70007.8,
+  70841.1,
+  71841.1,
+  72857.7,
+  73357.7,
+  73407.7,
+  73441,
+  73474.3,
+  73524.3,
+  73757.7,
+  73807.7,
+  73841,
+  73891,
+  73941,
+  73974.3,
+  74024.3,
+  74057.7,
+  74841,
+  75840.9,
+  76474.2,
+  76624.2,
+  76690.9,
+  76724.2,
+  76774.2,
+  76874.2,
+  77057.5,
+  77107.5,
+  77140.9,
+  77190.9,
+  77224.2,
+  77274.2,
+  77307.5,
+  77340.9,
+  77390.9,
+  77857.5,
+  78840.8,
+  79774.1,
+  79840.8,
+  80157.4,
+  80190.7,
+  80240.7,
+  80274.1,
+  80307.4,
+  80357.4,
+  80390.7,
+  80424.1,
+  80657.4,
+  80707.4,
+  80740.7,
+  80790.7,
+  80824.1,
+  80857.4,
+  80907.4,
+  80940.7,
+  80974,
+  81557.4,
+  81590.7,
+  81624,
+  81674,
+  81857.3,
+  82007.3,
+  82057.3,
+  82107.3,
+  82140.7,
+  82190.7,
+  82224,
+  82274,
+  82324,
+  82357.3,
+  82407.3,
+  82440.7,
+  82490.7,
+  82524,
+  82574,
+  82607.3,
+  82674,
+  82707.3,
+  82757.3,
+  82790.6,
+  82840.6,
+  82874,
+  82907.3,
+  82957.3,
+  82990.6,
+  83040.6,
+  83074,
+  83140.6,
+  83174,
+  83224,
+  83290.6,
+  83324,
+  83373.9,
+  83857.3,
+  83923.9,
+  84090.6,
+  84123.9,
+  84173.9,
+  84207.2,
+  84440.6,
+  84507.2,
+  84540.6,
+  84590.6,
+  84623.9,
+  84673.9,
+  84707.2,
+  84757.2,
+  84790.6,
+  84840.6,
+  84873.9,
+  84923.9,
+  84973.9,
+  85040.5,
+  85073.9,
+  85123.9,
+  85173.9,
+  85207.2,
+  85257.2,
+  85307.2,
+  85340.5,
+  85390.5,
+  85423.9,
+  85473.9,
+  85540.5,
+  85607.2,
+  85640.5,
+  85673.9,
+  85723.9,
+  85790.5,
+  85823.9,
+  85857.2,
+  85907.2,
+  85940.5,
+  86007.2,
+  86040.5,
+  86073.8,
+  86157.2,
+  86190.5,
+  86223.8,
+  86273.8,
+  86307.2,
+  86357.2,
+  86390.5,
+  86440.5,
+  86507.2,
+  86540.5,
+  86607.2,
+  86640.5,
+  86690.5,
+  86723.8,
+  86840.5,
+  87273.8,
+  87457.1,
+  87507.1,
+  87540.4,
+  87790.4,
+  87857.1,
+  87907.1,
+  87940.4,
+  87990.4,
+  88040.4,
+  88090.4,
+  88123.8,
+  88173.8,
+  88223.8,
+  88257.1,
+  88407.1,
+  88440.4,
+  88490.4,
+  88540.4,
+  88573.7,
+  88607.1,
+  88823.7,
+  88873.7,
+  89840.4,
+  90840.3,
+  91007,
+  91040.3,
+  91090.3,
+  91140.3,
+  91207,
+  91240.3,
+  91290.3,
+  91323.6,
+  91357,
+  91407,
+  91457,
+  91490.3,
+  91523.6,
+  91573.6,
+  91607,
+  91773.6,
+  91823.6,
+  91856.9,
+  91890.3,
+  91940.3,
+  91973.6,
+  92006.9,
+  92056.9,
+  92090.3,
+  92140.3,
+  92640.2,
+  92706.9,
+  92740.2,
+  92773.6,
+  92856.9,
+  93140.2,
+  93156.9,
+  93190.2,
+  93240.2,
+  93273.6,
+  93323.6,
+  93356.9,
+  93406.9,
+  93440.2,
+  93490.2,
+  93523.5,
+  93606.9,
+  93640.2,
+  93690.2,
+  93723.5,
+  93756.9,
+  93806.9,
+  93840.2,
+  93890.2,
+  93923.5,
+  93956.9,
+  94006.9,
+  94040.2,
+  94090.2,
+  94123.5,
+  94173.5,
+  94223.5,
+  94273.5,
+  94306.8,
+  94356.8,
+  94390.2,
+  94440.2,
+  94473.5,
+  94523.5,
+  94556.8,
+  94606.8,
+  94640.2,
+  94690.2,
+  94723.5,
+  94773.5,
+  94806.8,
+  94890.2,
+  94923.5,
+  94973.5,
+  95006.8,
+  95040.1,
+  95540.1,
+  95706.8,
+  95756.8,
+  95806.8,
+  95890.1,
+  96073.4,
+  96140.1,
+  96190.1,
+  96223.4,
+  96273.4,
+  96306.8,
+  96356.8,
+  96390.1,
+  96440.1,
+  96473.4,
+  96556.8,
+  96606.8,
+  96640.1,
+  96690.1,
+  96740.1,
+  96790.1,
+  96823.4,
+  96856.7,
+  96906.7,
+  96940.1,
+  96990.1,
+  97023.4,
+  97056.7,
+  97106.7,
+  97190.1,
+  97223.4,
+  97273.4,
+  97323.4,
+  97373.4,
+  97406.7,
+  97456.7,
+  97506.7,
+  97556.7,
+  97640,
+  97673.4,
+  97723.4,
+  97756.7,
+  97823.4,
+  97856.7,
+  97890,
+  97940,
+  97973.4,
+  98023.4,
+  98056.7,
+  98106.7,
+  98140,
+  98173.4,
+  98223.4,
+  98756.7,
+  98856.7,
+  99073.3,
+  99106.7,
+  99290,
+  99456.6,
+  99506.6,
+  99556.6,
+  99590,
+  99640,
+  99673.3,
+  99706.6,
+  99756.6,
+  99790,
+  99823.3,
+  99873.3,
+  99973.3,
+  100006.6,
+  100039.9,
+  100089.9,
+  100123.3,
+  100406.6,
+  100856.6,
+  101839.9,
+  102606.5,
+  102639.8,
+  102689.8,
+  102723.2,
+  102773.2,
+  102806.5,
+  102856.5,
+  102906.5,
+  102939.8,
+  102989.8,
+  103023.2,
+  103073.2,
+  103106.5,
+  103123.2,
+  103156.5,
+  103239.8,
+  103289.8,
+  103339.8,
+  103389.8,
+  103439.8,
+  103489.8,
+  103539.8,
+  103639.8,
+  103673.1,
+  103706.5,
+  103756.5,
+  103856.5,
+  104006.5,
+  104056.5,
+  104106.5,
+  104139.8,
+  104189.8,
+  104223.1,
+  104273.1,
+  104306.4,
+  104389.8,
+  104423.1,
+  104473.1,
+  104506.4,
+  104589.8,
+  104623.1,
+  104673.1,
+  104706.4,
+  104756.4,
+  104789.8,
+  104839.8,
+  104873.1,
+  104923.1,
+  104956.4,
+  105006.4,
+  105039.7,
+  105089.7,
+  105123.1,
+  105189.7,
+  105223.1,
+  105273.1,
+  105306.4,
+  105356.4,
+  105389.7,
+  105439.7,
+  105473.1,
+  105523.1,
+  105556.4,
+  105606.4,
+  105656.4,
+  105689.7,
+  105739.7,
+  105773.1,
+  105823.1,
+  105856.4,
+  105939.7,
+  105973,
+  106023,
+  106056.4,
+  106106.4,
+  106139.7,
+  106173,
+  106239.7,
+  106306.4,
+  106373,
+  106439.7,
+  106473,
+  106523,
+  106573,
+  106606.4,
+  106656.4,
+  106706.3,
+  106739.7,
+  106789.7,
+  106839.7,
+  106889.7,
+  106923,
+  106973,
+  107006.3,
+  107056.3,
+  107089.7,
+  107139.7,
+  107173,
+  107223,
+  107256.3,
+  107339.7,
+  107373,
+  107439.7,
+  107473,
+  107523,
+  107556.3,
+  107606.3,
+  107639.6,
+  107689.6,
+  107723,
+  107773,
+  107806.3,
+  107856.3,
+  107939.6,
+  107973,
+  108006.3,
+  108056.3,
+  108123,
+  108156.3,
+  108206.3,
+  108239.6,
+  108306.3,
+  108339.6,
+  108372.9,
+  108422.9,
+  108456.3,
+  108506.3,
+  108539.6,
+  108589.6,
+  108622.9,
+  108656.3,
+  108722.9,
+  108756.3,
+  108806.3,
+  108839.6,
+  108939.6,
+  108972.9,
+  109006.3,
+  109056.3,
+  109089.6,
+  109139.6,
+  109172.9,
+  109239.6,
+  109272.9,
+  109322.9,
+  109356.2,
+  109406.2,
+  109456.2,
+  109506.2,
+  109539.6,
+  109589.6,
+  109639.6,
+  109706.2,
+  109739.6,
+  109772.9,
+  109822.9,
+  109872.9,
+  109906.2,
+  109956.2,
+  110022.9,
+  110056.2,
+  110106.2,
+  110139.5,
+  110189.5,
+  110222.9,
+  110289.5,
+  110322.9,
+  110372.9,
+  110406.2,
+  110439.5,
+  110489.5,
+  110522.9,
+  110572.9,
+  110606.2,
+  110656.2,
+  110689.5,
+  110756.2,
+  110789.5,
+  110839.5,
+  110889.5,
+  110922.8,
+  110972.8,
+  111006.2,
+  111056.2,
+  111089.5,
+  111122.8,
+  111172.8,
+  111206.2,
+  111256.2,
+  111289.5,
+  111339.5,
+  111372.8,
+  111422.8,
+  111456.2,
+  111506.2,
+  111539.5,
+  111589.5,
+  111622.8,
+  111656.2,
+  111706.1,
+  111739.5,
+  111789.5,
+  111822.8,
+  111889.5,
+  111939.5,
+  111972.8,
+  112056.1,
+  112089.5,
+  112156.1,
+  112222.8,
+  112256.1,
+  112306.1,
+  112372.8,
+  112406.1,
+  112456.1,
+  112506.1,
+  112556.1,
+  112589.4,
+  112856.1,
+  113139.4,
+  113672.7,
+  113856.1,
+  114189.4,
+  114722.7,
+  114856,
+  115256,
+  115522.7,
+  115572.7,
+  115789.3,
+  115856,
+  115889.3,
+  115939.3,
+  115972.6,
+  116022.6,
+  116072.6,
+  116106,
+  116156,
+  116189.3,
+  116372.6,
+  116422.6,
+  116456,
+  116489.3,
+  116539.3,
+  116572.6,
+  116622.6,
+  116839.3,
+  117039.3,
+  117239.3,
+  117439.3,
+  117655.9,
+  117855.9,
+  118055.9,
+  118272.6,
+  118955.9,
+  119955.8,
+  120955.8,
+  121022.4,
+  121055.8,
+  121089.1,
+  121139.1,
+  121172.4,
+  121205.8,
+  121422.4,
+  121455.8,
+  121505.8,
+  121755.7,
+  121789.1,
+  121839.1,
+  121872.4,
+  121922.4,
+  121955.7,
+  122005.7,
+  122039.1,
+  122955.7,
+  123955.7,
+  124072.3,
+  124105.7,
+  124139,
+  124305.6,
+  124339,
+  124372.3,
+  124422.3,
+  124705.6,
+  124739,
+  124789,
+  124839,
+  124889,
+  124922.3,
+  124972.3,
+  125022.3,
+  125055.6,
+  125105.6,
+  125155.6,
+  125205.6,
+  125255.6,
+  125305.6,
+  125338.9,
+  125388.9,
+  125438.9,
+  125488.9,
+  125522.3,
+  125572.3,
+  125605.6,
+  125672.3,
+  125705.6,
+  125772.3,
+  125805.6,
+  125855.6,
+  125905.6,
+  125955.6,
+  125988.9,
+  126038.9,
+  126072.2,
+  126105.6,
+  126638.9,
+  126855.5,
+  126955.5,
+  127022.2,
+  127072.2,
+  127188.9,
+  127405.5,
+  127438.9,
+  127488.9,
+  127522.2,
+  127555.5,
+  127605.5,
+  127638.8,
+  127688.8,
+  127972.2,
+  128238.8,
+  128272.2,
+  128305.5,
+  128372.1,
+  128438.8,
+  128522.1,
+  128605.5,
+  128922.1,
+  128972.1,
+  129005.5,
+  129038.8,
+  129088.8,
+  129122.1,
+  129155.5,
+  129205.4,
+  129688.8,
+  129722.1,
+  129855.4,
+  129922.1,
+  129955.4,
+  130305.4,
+  130372.1,
+  130422.1,
+  130455.4,
+  130505.4,
+  130538.7,
+  130572.1,
+  130622.1,
+  130655.4,
+  130705.4,
+  130738.7,
+  130788.7,
+  130838.7,
+  130888.7,
+  130922,
+  130972,
+  131022,
+  131055.4,
+  131105.4,
+  131138.7,
+  131222,
+  131255.4,
+  131305.4,
+  131372,
+  131405.4,
+  131438.7,
+  131505.4,
+  131538.7,
+  131605.4,
+  131638.7,
+  131672,
+  131722,
+  131755.3,
+  131805.3,
+  131838.7,
+  131888.7,
+  131922,
+  131972,
+  132005.3,
+  132038.7,
+  132088.7,
+  132122,
+  132172,
+  132205.3,
+  132255.3,
+  132288.7,
+  132338.7,
+  132372,
+  132422,
+  132488.7,
+  132522,
+  132572,
+  132605.3,
+  132655.3,
+  132688.6,
+  132738.6,
+  132788.6,
+  132855.3,
+  132922,
+  132955.3,
+  133005.3,
+  133038.6,
+  133088.6,
+  133155.3,
+  133688.6,
+  133805.3,
+  133838.6,
+  133888.6,
+  133955.3,
+  133988.6,
+  134005.3,
+  134038.6,
+  134088.6,
+  134138.6,
+  134188.6,
+  134238.6,
+  134271.9,
+  134321.9,
+  134371.9,
+  134405.2,
+  134455.2,
+  134505.2,
+  134538.6,
+  134588.6,
+  134638.6,
+  134671.9,
+  134721.9,
+  134771.9,
+  134955.2,
+  135005.2,
+  135038.5,
+  135088.5,
+  135138.5,
+  135171.9,
+  135221.9,
+  135305.2,
+  135355.2,
+  135638.5,
+  135688.5,
+  135738.5,
+  135788.5,
+  135838.5,
+  135888.5,
+  135921.8,
+  136005.2,
+  136255.2,
+  136955.1,
+  137521.8,
+  137955.1,
+  138921.7,
+  138988.4,
+  139021.7,
+  139071.7,
+  139105.1,
+  139155.1,
+  139205,
+  139238.4,
+  139288.4,
+  139321.7,
+  139371.7,
+  139405,
+  139455,
+  139488.4,
+  139538.4,
+  139571.7,
+  139621.7,
+  139971.7,
+  140971.6,
+  141555,
+  141588.3,
+  141621.6,
+  141904.9,
+  141954.9,
+  141971.6,
+  142004.9,
+  142088.3,
+  142121.6,
+  142171.6,
+  142204.9,
+  142971.6,
+  143871.5,
+  143921.5,
+  143954.9,
+  144038.2,
+  144071.5,
+  144121.5,
+  144154.9,
+  144421.5,
+  144454.8,
+  144504.8,
+  144538.2,
+  144588.2,
+  144621.5,
+  144671.5,
+  144704.8,
+  144788.2,
+  144821.5,
+  144871.5,
+  144921.5,
+  144954.8,
+  144988.2,
+  145038.1,
+  145071.5,
+  145121.5,
+  145154.8,
+  145188.1,
+  145238.1,
+  145271.5,
+  145304.8,
+  145354.8,
+  145388.1,
+  145438.1,
+  145471.5,
+  145521.5,
+  145588.1,
+  145621.5,
+  145688.1,
+  145721.5,
+  145771.5,
+  145804.8,
+  145854.8,
+  145971.4,
+  146404.8,
+  146488.1,
+  146554.8,
+  146588.1,
+  146638.1,
+  146688.1,
+  146721.4,
+  146771.4,
+  146821.4,
+  146854.7,
+  146904.7,
+  146954.7,
+  147004.7,
+  147454.7,
+  147888,
+  147954.7,
+  148004.7,
+  148238,
+  148271.4,
+  148321.4,
+  148354.7,
+  148404.7,
+  148438,
+  148488,
+  148521.3,
+  148571.3,
+  148604.7,
+  148971.3,
+  149038,
+  149071.3,
+  149121.3,
+  149171.3,
+  149471.3,
+  149538,
+  149588,
+  149621.3,
+  149654.6,
+  149704.6,
+  149738,
+  149788,
+  149954.6,
+  150287.9,
+  150337.9,
+  150371.3,
+  150404.6,
+  150487.9,
+  150737.9,
+  150787.9,
+  150837.9,
+  150887.9,
+  150921.2,
+  150971.2,
+  151004.6,
+  151037.9,
+  151087.9,
+  151271.2,
+  151954.5,
+  152954.5,
+  153387.8,
+  153421.1,
+  153471.1,
+  153504.5,
+  153537.8,
+  153587.8,
+  153971.1,
+  154037.8,
+  154087.8,
+  154137.8,
+  154171.1,
+  154221.1,
+  154254.4,
+  154304.4,
+  154354.4,
+  154404.4,
+  154437.8,
+  154487.8,
+  154537.8,
+  154571.1,
+  154621.1,
+  154971.1,
+  155971,
+  156971,
+  157321,
+  157354.3,
+  157404.3,
+  157437.7,
+  157487.7,
+  157537.6,
+  157571,
+  157621,
+  157654.3,
+  157704.3,
+  157754.3,
+  157787.6,
+  157837.6,
+  157887.6,
+  157937.6,
+  157971,
+  158954.3,
+  159454.2,
+  159487.6,
+  159537.6,
+  159570.9,
+  159620.9,
+  159920.9,
+  159987.6,
+  160037.5,
+  160087.5,
+  160120.9,
+  160170.9,
+  160204.2,
+  160220.9,
+  160254.2,
+  160304.2,
+  160337.5,
+  160887.5,
+  160970.8,
+  161420.8,
+  161954.1,
+  161987.5,
+  162470.8,
+  162970.8,
+  163037.4,
+  163070.8,
+  163120.8,
+  163170.8,
+  163220.8,
+  163254.1,
+  163304.1,
+  163354.1,
+  163404.1,
+  163454.1,
+  163504.1,
+  163554.1,
+  163587.4,
+  163970.7,
+  164070.7,
+  164604,
+  164970.7,
+  165120.7,
+  165404,
+  165470.7,
+  165504,
+  165654,
+  165737.3,
+  165770.7,
+  165820.7,
+  165870.6,
+  165904,
+  165954,
+  165987.3,
+  166037.3,
+  166070.6,
+  166120.6,
+  166170.6,
+  166204,
+  166237.3,
+  166287.3,
+  166320.6,
+  166370.6,
+  166420.6,
+  166454,
+  166504,
+  166537.3,
+  166587.3,
+  166620.6,
+  166670.6,
+  166703.9,
+  166753.9,
+  166787.3,
+  166837.3,
+  166870.6,
+  166937.3,
+  166970.6,
+  167020.6,
+  167053.9,
+  167103.9,
+  167137.3,
+  167187.3,
+  167220.6,
+  167270.6,
+  167303.9,
+  167353.9,
+  167420.6,
+  167453.9,
+  167503.9,
+  167553.9,
+  167603.9,
+  167637.2,
+  167953.9,
+  168187.2,
+  168387.2,
+  168420.5,
+  168470.5,
+  168503.9,
+  168587.2,
+  168720.5,
+  168787.2,
+  168820.5,
+  168870.5,
+  168903.9,
+  168953.9,
+  168987.2,
+  169037.2,
+  169070.5,
+  169120.5,
+  169420.5,
+  169470.5,
+  169503.8,
+  169553.8,
+  169587.2,
+  169637.2,
+  169670.5,
+  169737.2,
+  169953.8,
+  170153.8,
+  173403.7,
+  173420.3,
+  173470.3,
+  173503.7,
+  173553.7,
+  173603.7,
+  173653.7,
+  173687,
+  176553.6,
+  176586.9,
+  176636.9,
+  176686.9,
+  176736.9,
+  176786.9,
+  176836.9,
+  176870.2,
+  176920.2,
+  176953.5,
+  176970.2,
+  177003.5,
+  177053.5,
+  177086.9,
+  180186.7,
+  180220.1,
+  180253.4,
+  180303.4,
+  180336.7,
+  180386.7,
+  180420.1,
+  180453.4,
+  180503.4,
+  180653.4,
+  180720.1,
+  180770.1,
+  180803.4,
+  180836.7,
+  180886.7,
+  180936.7,
+  180970,
+  181003.4,
+  183936.6,
+  183969.9,
+  184003.3,
+  184036.6,
+  184086.6,
+  184136.6,
+  184169.9,
+  184203.2,
+  184253.2,
+  184286.6,
+  184403.2,
+  184453.2,
+  184503.2,
+  184536.6,
+  184586.6,
+  184619.9,
+  184669.9,
+  184703.2,
+  184736.6,
+  184753.2,
+  187636.4,
+  187669.8,
+  188369.7,
+  188403.1,
+  188453.1,
+  188486.4,
+  188536.4,
+  188569.7,
+  188619.7,
+  188653.1,
+  188703.1,
+  191802.9,
+  191836.3,
+  191886.3,
+  191919.6,
+  191969.6,
+  192019.6,
+  192052.9,
+  192102.9,
+  194569.5,
+  194602.8,
+  194636.2,
+  194686.2,
+  194719.5,
+  194769.5,
+  194802.8,
+  194852.8,
+  194886.2,
+  194952.8,
+  195002.8,
+  195052.8,
+  195102.8,
+  197852.7,
+  197886,
+  197936,
+  197969.4,
+  198019.4,
+  198069.4,
+  198119.4,
+  198169.4,
+  198219.4,
+  198269.4,
+  198302.7,
+  198352.7,
+  198386,
+  198436,
+  198469.3,
+  198519.3,
+  198552.7,
+  200335.9,
+  200369.3,
+  200419.3,
+  200685.9,
+  200719.3,
+  200769.3,
+  200802.6,
+  200852.6,
+  200902.6,
+  200935.9,
+  200969.2,
+  201019.2,
+  203935.8,
+  203985.8,
+  204019.1,
+  204052.5,
+  204102.5,
+  204135.8,
+  204185.8,
+  204269.1,
+  204302.4,
+  204352.4,
+  204385.8,
+  204569.1,
+  204619.1,
+  204669.1,
+  204702.4,
+  204752.4,
+  204802.4,
+  204835.8,
+  204869.1,
+  207819,
+  207869,
+  207902.3,
+  207935.6,
+  207985.6,
+  208019,
+  208052.3,
+  208102.3,
+  208135.6,
+  208185.6,
+  208219,
+  208252.3,
+  208302.3,
+  208368.9,
+  208402.3,
+  208435.6,
+  208485.6,
+  208518.9,
+  208568.9,
+  208602.3,
+  208635.6,
+  208685.6,
+  211135.5,
+  211185.5,
+  211218.8,
+  211252.2,
+  211302.2,
+  211385.5,
+  211418.8,
+  211468.8,
+  211502.2,
+  211552.2,
+  211585.5,
+  211668.8,
+  211802.1,
+  211835.5,
+  211868.8,
+  212068.8,
+  212118.8,
+  212152.1,
+  212185.5,
+  212235.5,
+  212268.8,
+  212318.8,
+  212352.1,
+  212835.4,
+  216152,
+  219218.5,
+  219251.8,
+  219285.2,
+  219301.8,
+  219318.5,
+  219351.8,
+  219385.2,
+  219418.5,
+  219435.2,
+  219468.5,
+  219501.8,
+  219535.2,
+  219718.5,
+  219768.5,
+  219785.2,
+  219818.5,
+  219851.8,
+  219868.5,
+  219901.8,
+  219918.5,
+  219951.8,
+  219985.2,
+  220001.8,
+  220035.1,
+  220085.1,
+  220118.5,
+  220168.5,
+  220218.5,
+  220251.8,
+  220268.5,
+  220301.8,
+  220351.8,
+  220401.8,
+  220451.8,
+  220501.8,
+  220518.5,
+  220551.8,
+  220601.8,
+  220651.8,
+  220701.8,
+  220718.5,
+  220785.1,
+  220801.8,
+  220868.4,
+  220885.1,
+  220918.4,
+  220968.4,
+  220985.1,
+  221018.4,
+  221051.8,
+  221085.1,
+  221618.4,
+  221751.7,
+  221801.7,
+  221835.1,
+  221868.4,
+  221885.1,
+  221918.4,
+  221951.7,
+  221985.1,
+  222018.4,
+  222051.7,
+  222085.1,
+  222118.4,
+  222151.7,
+  222185.1,
+  222218.4,
+  222251.7,
+  222285.1,
+  222318.4,
+  222351.7,
+  222385.1,
+  222418.4,
+  222451.7,
+  222485.1,
+  222518.4,
+  222551.7,
+  222585,
+  222635,
+  222668.4,
+  222701.7,
+  222835,
+  223101.7,
+  223118.4,
+  223151.7,
+  223201.7,
+  223235,
+  223251.7,
+  223285,
+  223318.4,
+  223451.7,
+  223501.7,
+  223518.3,
+  223551.7,
+  223585,
+  223601.7,
+  223635,
+  223668.3,
+  223685,
+  223718.3,
+  223735,
+  223768.3,
+  223818.3,
+  223851.7,
+  223901.7,
+  223951.7,
+  223968.3,
+  224001.7,
+  224035,
+  224085,
+  224101.7,
+  224135,
+  224201.6,
+  224735,
+  224985,
+  225034.9,
+  225068.3,
+  225084.9,
+  225118.3,
+  225168.3,
+  225268.3,
+  225334.9,
+  225368.3,
+  225401.6,
+  225418.3,
+  225451.6,
+  225484.9,
+  225518.3,
+  225551.6,
+  225584.9,
+  225618.3,
+  226118.2,
+  226318.2,
+  226501.6,
+  226701.5,
+  229884.8,
+  229918.1,
+  229951.4,
+  229984.8,
+  230034.7,
+  230201.4,
+  230251.4,
+  230301.4,
+  230334.7,
+  230384.7,
+  230418.1,
+  230451.4,
+  230501.4,
+  233018,
+  233068,
+  233101.3,
+  233134.6,
+  233401.3,
+  233434.6,
+  233467.9,
+  233517.9,
+  233567.9,
+  233601.3,
+  233634.6,
+  233684.6,
+  233717.9,
+  236184.5,
+  236217.8,
+  236251.2,
+  236667.8,
+  236717.8,
+  236751.1,
+  236784.5,
+  236817.8,
+  236834.5,
+  237017.8,
+  237051.1,
+  237101.1,
+  237134.5,
+  237184.5,
+  237217.8,
+  237251.1,
+  237301.1,
+  237334.5,
+  237384.5,
+  237417.8,
+  237451.1,
+  237501.1,
+  237534.4,
+  237567.8,
+  237617.8,
+  237651.1,
+  237684.4,
+  237734.4,
+  240234.3,
+  240267.7,
+  240317.7,
+  240701,
+  240734.3,
+  240767.7,
+  240817.7,
+  240967.6,
+  241017.6,
+  241051,
+  241101,
+  241151,
+  241201,
+  241234.3,
+  241284.3,
+  241334.3,
+  241367.6,
+  241417.6,
+  241467.6,
+  241501,
+  241551,
+  241584.3,
+  241601,
+  241634.3,
+  243667.5,
+  243700.9,
+  243750.9,
+  243800.9,
+  243834.2,
+  243884.2,
+  243934.2,
+  243984.2,
+  244034.2,
+  244084.2,
+  244134.2,
+  244167.5,
+  246467.4,
+  246500.8,
+  246550.8,
+  246584.1,
+  246617.4,
+  246667.4,
+  246700.7,
+  246750.7,
+  246800.7,
+  246834.1,
+  246884.1,
+  246917.4,
+  246934.1,
+  246967.4,
+  247017.4,
+  247067.4,
+  247117.4,
+  247167.4,
+  247217.4,
+  247267.4,
+  247300.7,
+  247350.7,
+  247384.1,
+  247434.1,
+  247467.4,
+  247517.4,
+  247550.7,
+  247600.7,
+  247634,
+  248034,
+  248084,
+  248134,
+  248167.4,
+  248217.4,
+  248250.7,
+  248300.7,
+  248350.7,
+  248417.3,
+  248717.3,
+  248767.3,
+  248834,
+  248884,
+  248950.7,
+  249017.3,
+  249067.3,
+  249117.3,
+  249150.7,
+  252367.2,
+  252400.5,
+  252433.9,
+  252483.9,
+  252517.2,
+  252750.5,
+  252767.2,
+  252800.5,
+  252833.8,
+  252867.2,
+  252900.5,
+  252950.5,
+  252983.8,
+  253017.2,
+  253067.2,
+  253100.5,
+  253150.5,
+  256250.4,
+  256283.7,
+  256317,
+  256350.4,
+  256400.4,
+  256600.4,
+  256667,
+  256700.3,
+  256733.7,
+  256783.7,
+  256817,
+  256850.3,
+  256883.7,
+  259566.9,
+  262883.4,
+  266583.3,
+  266616.6,
+  266666.6,
+  266699.9,
+  266733.3,
+  266766.6,
+  266816.6,
+  266999.9,
+  267049.9,
+  267083.3,
+  267116.6,
+  267166.6,
+  267199.9,
+  267249.9,
+  267283.3,
+  267333.3,
+  267366.6,
+  270299.8,
+  270333.1,
+  270366.5,
+  270399.8,
+  270433.1,
+  270466.5,
+  270483.1,
+  270516.5,
+  270549.8,
+  270583.1,
+  270616.5,
+  270849.8,
+  270883.1,
+  270916.4,
+  270949.8,
+  270999.8,
+  271033.1,
+  271066.4,
+  271099.8,
+  271133.1,
+  271166.4,
+  271216.4,
+  273616.3,
+  273649.7,
+  273683,
+  273716.3,
+  273749.7,
+  273799.7,
+  273833,
+  273866.3,
+  273899.7,
+  273933,
+  273966.3,
+  274016.3,
+  274049.7,
+  274083,
+  274116.3,
+  274299.6,
+  274349.6,
+  274399.6,
+  274433,
+  274466.3,
+  274516.3,
+  274566.3,
+  274616.3,
+  274649.6,
+  274699.6,
+  277532.8,
+  277566.2,
+  277616.2,
+  278016.2,
+  278066.2,
+  278099.5,
+  278132.8,
+  278166.2,
+  278216.2,
+  278382.8,
+  278416.1,
+  278449.5,
+  278482.8,
+  278532.8,
+  278566.1,
+  278599.5,
+  278649.5,
+  278682.8,
+  281482.7,
+  281516,
+  281532.7,
+  281566,
+  281599.4,
+  281632.7,
+  281682.7,
+  281716,
+  281749.3,
+  281782.7,
+  284465.9,
+  287915.8,
+  291399,
+  295282.1,
+  295315.5,
+  295432.1,
+  295582.1,
+  295615.5,
+  295648.8,
+  295682.1,
+  295732.1,
+  295765.5,
+  295815.5,
+  295865.4,
+  295915.4,
+  295965.4,
+  298065.4,
+  298132,
+  298165.4,
+  298282,
+  300298.6,
+  300331.9,
+  300448.6,
+  300498.6,
+  300531.9,
+  300565.3,
+  300598.6,
+  300648.6,
+  300798.6,
+  300848.6,
+  300881.9,
+  300915.2,
+  300965.2,
+  301015.2,
+  301048.6,
+  301081.9,
+  301098.6,
+  301131.9,
+  304131.8,
+  304165.1,
+  304198.4,
+  304298.4,
+  304331.8,
+  304365.1,
+  304415.1,
+  304448.4,
+  304648.4,
+  304698.4,
+  304731.8,
+  304781.8,
+  304815.1,
+  304865.1,
+  304898.4,
+  304948.4
+ ]
+}

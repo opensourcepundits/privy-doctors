@@ -28,3 +28,17 @@ Thumbs.db
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .cert
+
+# Video files
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+*.m4v
+*.wmv
+*.flv
+*.mpeg
+*.mpg
+*.ogv
+*.3gp

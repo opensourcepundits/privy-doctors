@@ -155,19 +155,6 @@
 		</p>
 	{/if}
 
-	<div class="rounded-lg border border-line bg-surface-subtle px-3.5 py-3 text-xs leading-relaxed text-ink-secondary">
-		{#if bareMode}
-			<p class="font-semibold text-ink">Bare private EHR mode active</p>
-			<p class="mt-0.5 text-muted">
-				Nothing you record is accessible to other practitioners or patients. Your workspace behaves like a standalone private EHR—enable individual modules below whenever you want to share them.
-			</p>
-		{:else}
-			<p>
-				You always see 100% of your own records. Use the toggles below to control whether patients can view your records and which modules other practitioners can access on shared charts.
-			</p>
-		{/if}
-	</div>
-
 	<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Visibility presets">
 		<span class="text-xs font-semibold text-muted">Quick presets</span>
 		<button

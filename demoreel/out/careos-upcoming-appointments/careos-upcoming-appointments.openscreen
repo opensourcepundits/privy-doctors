@@ -1,0 +1,284 @@
+{
+  "version": 2,
+  "videoPath": "C:\\Users\\noor_\\Documents\\42\\privy_doctors\\demoreel\\out\\careos-upcoming-appointments\\recording.mp4",
+  "media": {
+    "screenVideoPath": "C:\\Users\\noor_\\Documents\\42\\privy_doctors\\demoreel\\out\\careos-upcoming-appointments\\recording.mp4",
+    "cursorCaptureMode": "editable-overlay"
+  },
+  "editor": {
+    "wallpaper": "linear-gradient(135deg, #0f172a 0%, #164e63 52%, #0e7490 100%)",
+    "shadowIntensity": 0.45,
+    "showBlur": false,
+    "showTrimWaveform": true,
+    "motionBlurAmount": 0.2,
+    "borderRadius": 16,
+    "padding": 36,
+    "cropRegion": {
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 1
+    },
+    "zoomRegions": [
+      {
+        "id": "zoom-1",
+        "startMs": 1945,
+        "endMs": 4218,
+        "depth": 2,
+        "focus": {
+          "cx": 0.5519,
+          "cy": 0.5947
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      },
+      {
+        "id": "zoom-2",
+        "startMs": 5611,
+        "endMs": 32265,
+        "depth": 2,
+        "focus": {
+          "cx": 0.5519,
+          "cy": 0.5947
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      },
+      {
+        "id": "zoom-3",
+        "startMs": 34877,
+        "endMs": 36711,
+        "depth": 2,
+        "focus": {
+          "cx": 0.5519,
+          "cy": 0.5947
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      },
+      {
+        "id": "zoom-4",
+        "startMs": 39560,
+        "endMs": 41403,
+        "depth": 2,
+        "focus": {
+          "cx": 0.5519,
+          "cy": 0.4053
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      },
+      {
+        "id": "zoom-5",
+        "startMs": 44092,
+        "endMs": 63232,
+        "depth": 2,
+        "focus": {
+          "cx": 0.5519,
+          "cy": 0.5947
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      },
+      {
+        "id": "zoom-6",
+        "startMs": 65377,
+        "endMs": 68106,
+        "depth": 2,
+        "focus": {
+          "cx": 0.5519,
+          "cy": 0.4053
+        },
+        "focusMode": "manual",
+        "source": "auto"
+      }
+    ],
+    "autoZoomEnabled": false,
+    "autoFocusAll": false,
+    "trimRegions": [],
+    "speedRegions": [],
+    "annotationRegions": [
+      {
+        "id": "annotation-1",
+        "startMs": 54,
+        "endMs": 2854,
+        "type": "text",
+        "content": "careOS — Sign in to the Doctor Portal",
+        "textContent": "careOS — Sign in to the Doctor Portal",
+        "position": {
+          "x": 15,
+          "y": 3.5
+        },
+        "size": {
+          "width": 70,
+          "height": 8
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 1
+      },
+      {
+        "id": "annotation-2",
+        "startMs": 11721,
+        "endMs": 14921,
+        "type": "text",
+        "content": "Clinic Home — Today's schedule & Upcoming appointment requests",
+        "textContent": "Clinic Home — Today's schedule & Upcoming appointment requests",
+        "position": {
+          "x": 15,
+          "y": 3.5
+        },
+        "size": {
+          "width": 70,
+          "height": 8
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 2
+      },
+      {
+        "id": "annotation-3",
+        "startMs": 15771,
+        "endMs": 18771,
+        "type": "text",
+        "content": "Approve an upcoming appointment request",
+        "textContent": "Approve an upcoming appointment request",
+        "position": {
+          "x": 15,
+          "y": 3.5
+        },
+        "size": {
+          "width": 70,
+          "height": 8
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 3
+      },
+      {
+        "id": "annotation-4",
+        "startMs": 23736,
+        "endMs": 27136,
+        "type": "text",
+        "content": "Reschedule an upcoming appointment to a new day & time",
+        "textContent": "Reschedule an upcoming appointment to a new day & time",
+        "position": {
+          "x": 15,
+          "y": 88.5
+        },
+        "size": {
+          "width": 70,
+          "height": 8
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 4
+      },
+      {
+        "id": "annotation-5",
+        "startMs": 52267,
+        "endMs": 55667,
+        "type": "text",
+        "content": "Decline an upcoming appointment with a note for the patient",
+        "textContent": "Decline an upcoming appointment with a note for the patient",
+        "position": {
+          "x": 15,
+          "y": 88.5
+        },
+        "size": {
+          "width": 70,
+          "height": 8
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 5
+      },
+      {
+        "id": "annotation-6",
+        "startMs": 69620,
+        "endMs": 72620,
+        "type": "text",
+        "content": "Updated schedule — Approved, Rescheduled & Declined synced live",
+        "textContent": "Updated schedule — Approved, Rescheduled & Declined synced live",
+        "position": {
+          "x": 15,
+          "y": 88.5
+        },
+        "size": {
+          "width": 70,
+          "height": 8
+        },
+        "style": {
+          "color": "#ffffff",
+          "backgroundColor": "rgba(12, 14, 28, 0.72)",
+          "fontSize": 24,
+          "fontFamily": "Inter, 'DejaVu Sans', system-ui, sans-serif",
+          "fontWeight": "bold",
+          "fontStyle": "normal",
+          "textDecoration": "none",
+          "textAlign": "center",
+          "textAnimation": "fade"
+        },
+        "zIndex": 6
+      }
+    ],
+    "aspectRatio": "16:9",
+    "webcamLayoutPreset": "picture-in-picture",
+    "webcamMaskShape": "rectangle",
+    "webcamMirrored": true,
+    "webcamReactiveZoom": false,
+    "webcamSizePreset": 25,
+    "webcamPosition": null,
+    "exportQuality": "good",
+    "exportFormat": "mp4",
+    "gifFrameRate": 15,
+    "gifLoop": true,
+    "gifSizePreset": "medium",
+    "cursorTheme": "default"
+  }
+}
