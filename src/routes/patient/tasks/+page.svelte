@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { invalidateAll } from '$app/navigation';
+	import Badge from '#lib/components/Badge.svelte';
 	import BookingActions from '#lib/components/BookingActions.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Mention from '#lib/components/Mention.svelte';
 	import TaskChecklist from '#lib/components/TaskChecklist.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
-	import { dayRelation, formatLongDate, formatTime, liveDay } from '#lib/format';
+	import { appointmentStatus, dayRelation, formatLongDate, formatTime, liveDay } from '#lib/format';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -50,8 +51,12 @@
 		{/if}
 		<div class="mt-3 grid gap-3 lg:grid-cols-2">
 			{#each visits as visit (visit.id)}
-				<article class="card">
-					<p class="kicker">{dayRelation(visit.starts_at)} · {visit.title}</p>
+				{@const marker = appointmentStatus(visit.status)}
+				<article class={['card', visit.status === 'cancelled' && 'bg-surface-subtle/60']}>
+					<div class="flex items-start justify-between gap-2">
+						<p class="kicker">{dayRelation(visit.starts_at)} · {visit.title}</p>
+						<Badge tone={marker.tone}>{marker.label}</Badge>
+					</div>
 					<p class="mt-1 font-semibold text-ink">{formatLongDate(visit.starts_at)} · {formatTime(visit.starts_at)}</p>
 					<p class="text-sm text-ink-secondary">{visit.duration_min} min · <Mention text={visit.doctor_name} />{#if visit.credentials}, {visit.credentials}{/if}</p>
 					{#if visit.location}<p class="text-sm text-muted">{visit.location}</p>{/if}

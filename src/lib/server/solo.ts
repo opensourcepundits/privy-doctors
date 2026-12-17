@@ -596,7 +596,7 @@ export async function soloUpcomingAppointments(doctorId: number) {
 		JOIN dr_only_patients p ON p.id = a.patient_id
 		WHERE a.doctor_id = ${doctorId}
 		  AND a.starts_at::date > ${CLINIC_DAY}
-		  AND a.status NOT IN ('cancelled', 'declined')
+		  AND a.status <> 'declined'
 		ORDER BY a.starts_at
 	`;
 }

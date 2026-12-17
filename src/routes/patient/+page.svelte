@@ -79,7 +79,8 @@
 	{@const listMeds = [...prescribedMeds, ...home.reported, ...home.trackedMedsAll]}
 	{@const checked = home.vital ? `${clock(home.vital.recorded_at)} · ${formatDate(home.vital.recorded_at)}` : 'No reading filed'}
 	{@const visits = [...home.today, ...home.upcoming]}
-	{@const next = visits[0]}
+	{@const next = visits.find((visit) => visit.status !== 'cancelled') ?? visits[0]}
+	{@const otherVisits = next ? visits.filter((visit) => visit.id !== next.id) : []}
 
 	{#if home.requests.length}
 		<section class="grid gap-3 px-4 pt-5 lg:px-0">
@@ -159,9 +160,9 @@
 							{#if next.response_note}<p class="mt-1 text-sm text-muted">{next.response_note}</p>{/if}
 						</div>
 					</article>
-					{#if visits.length > 1}
+					{#if otherVisits.length}
 						<ol class="mt-3 overflow-hidden rounded-lg border border-line bg-surface">
-							{#each visits.slice(1) as visit (visit.id)}
+							{#each otherVisits as visit (visit.id)}
 								{@const marker = appointmentStatus(visit.status)}
 								<li class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-b border-line px-4 py-3 last:border-b-0">
 									<div class="min-w-0">
