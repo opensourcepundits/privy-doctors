@@ -2,7 +2,6 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import Badge from '#lib/components/Badge.svelte';
-	import DoseMarks from '#lib/components/DoseMarks.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
@@ -28,6 +27,11 @@
 		if (value === 'finalized') return 'Finalized';
 		return value;
 	}
+
+	function labStatusLabel(value: string) {
+		if (!value) return '';
+		return value.charAt(0).toUpperCase() + value.slice(1).replaceAll('_', ' ');
+	}
 </script>
 
 <header class="px-4 pt-6 lg:px-0">
@@ -36,7 +40,7 @@
 		<div>
 			<h1 class="display text-2xl font-bold text-ink lg:text-3xl">My patients</h1>
 			<p class="mt-1 max-w-2xl text-sm text-muted">
-				Your private patient records sorted alphabetically by surname. Expand any row to review your charts and prescriptions for them.
+				Your private patient records sorted alphabetically by surname. Tap any row to open the full chart, or expand the arrow for your last 3 visits and prescribed lab tests.
 			</p>
 		</div>
 		<button
@@ -259,22 +263,21 @@
 							<th scope="col" class="hidden px-4 py-3 sm:table-cell">Age / Sex</th>
 							<th scope="col" class="hidden px-4 py-3 md:table-cell">Contact</th>
 							<th scope="col" class="px-4 py-3 text-right">Visits</th>
-							<th scope="col" class="w-12 px-3 py-3 text-right">
-								<span class="sr-only">Expand</span>
+							<th scope="col" class="w-32 px-3 py-3 text-right">
+								<span class="sr-only">Actions</span>
 							</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y divide-line">
 						{#each patients as patient (patient.pid)}
 							{@const isOpen = Boolean(expanded[patient.pid])}
+							{@const chartHref = `/doctors/app/patients/${patient.pid}`}
+							{@const recentVisits = patient.charts.slice(0, 3)}
 							<tr class={['transition-colors hover:bg-surface-subtle/80 motion-reduce:transition-none', isOpen && 'bg-surface-subtle/60']}>
-								<td class="px-4 py-3">
-									<button
-										type="button"
-										class="flex w-full cursor-pointer items-center gap-3 text-left"
-										aria-expanded={isOpen}
-										aria-controls="patient-panel-{patient.pid}"
-										onclick={() => togglePatient(patient.pid)}
+								<td class="p-0">
+									<a
+										href={chartHref}
+										class="flex w-full items-center gap-3 px-4 py-3 text-left"
 									>
 										<div class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-bold text-brand">
 											{initials(patient.first_name, patient.last_name)}
@@ -290,33 +293,61 @@
 												<p class="truncate text-xs text-ink-secondary">{patient.conditions.join(' · ')}</p>
 											{/if}
 										</div>
-									</button>
+									</a>
 								</td>
-								<td class="nums hidden whitespace-nowrap px-4 py-3 text-muted sm:table-cell">
-									{[ageLabel(patient.dob), patient.sex].filter(Boolean).join(' · ') || '—'}
+								<td class="nums hidden whitespace-nowrap p-0 text-muted sm:table-cell">
+									<a href={chartHref} tabindex="-1" class="block px-4 py-3">
+										{[ageLabel(patient.dob), patient.sex].filter(Boolean).join(' · ') || '—'}
+									</a>
 								</td>
-								<td class="nums hidden whitespace-nowrap px-4 py-3 text-muted md:table-cell">
-									{patient.phone || '—'}
+								<td class="nums hidden whitespace-nowrap p-0 text-muted md:table-cell">
+									<a href={chartHref} tabindex="-1" class="block px-4 py-3">
+										{patient.phone || '—'}
+									</a>
 								</td>
-								<td class="whitespace-nowrap px-4 py-3 text-right">
-									<Badge tone="brand">
-										<span class="nums">{patient.charts.length}</span> {patient.charts.length === 1 ? 'visit' : 'visits'}
-									</Badge>
+								<td class="whitespace-nowrap p-0 text-right">
+									<a href={chartHref} tabindex="-1" class="block px-4 py-3">
+										<Badge tone="brand">
+											<span class="nums">{patient.charts.length}</span> {patient.charts.length === 1 ? 'visit' : 'visits'}
+										</Badge>
+									</a>
 								</td>
-								<td class="px-3 py-3 text-right">
-									<button
-										type="button"
-										class="inline-grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-muted hover:bg-surface-muted hover:text-ink pointer-coarse:h-10 pointer-coarse:w-10"
-										aria-expanded={isOpen}
-										aria-controls="patient-panel-{patient.pid}"
-										aria-label="{isOpen ? 'Collapse' : 'Expand'} records for {patient.last_name}, {patient.first_name}"
-										onclick={() => togglePatient(patient.pid)}
-									>
-										<Icon
-											name="expand_more"
-											class="text-[20px] transition-transform duration-150 motion-reduce:transition-none {isOpen ? 'rotate-180' : ''}"
-										/>
-									</button>
+								<td class="whitespace-nowrap px-3 py-2 text-right">
+									<div class="inline-flex items-center justify-end gap-1">
+										<form method="POST" action="?/startConsult" class="inline-flex">
+											<input type="hidden" name="pid" value={patient.pid} />
+											<button
+												type="submit"
+												class="inline-grid h-8 w-8 cursor-pointer place-items-center rounded-lg bg-brand-soft text-brand transition-colors hover:bg-brand hover:text-white motion-reduce:transition-none pointer-coarse:h-10 pointer-coarse:w-10"
+												title="Start consultation now"
+												aria-label="Start consultation now with {patient.last_name}, {patient.first_name}"
+											>
+												<Icon name="play_arrow" class="text-[20px]" />
+											</button>
+										</form>
+										<a
+											href={chartHref}
+											class="inline-grid h-8 w-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-ink motion-reduce:transition-none pointer-coarse:h-10 pointer-coarse:w-10"
+											title="Open full chart"
+											aria-label="Open full chart for {patient.last_name}, {patient.first_name}"
+										>
+											<Icon name="folder_open" class="text-[19px]" />
+										</a>
+										<button
+											type="button"
+											class="inline-grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-ink motion-reduce:transition-none pointer-coarse:h-10 pointer-coarse:w-10"
+											aria-expanded={isOpen}
+											aria-controls="patient-panel-{patient.pid}"
+											title={isOpen ? 'Hide recent visits and lab tests' : 'View last 3 visits and lab tests'}
+											aria-label="{isOpen ? 'Hide' : 'View'} last 3 visits and lab tests for {patient.last_name}, {patient.first_name}"
+											onclick={() => togglePatient(patient.pid)}
+										>
+											<Icon
+												name="expand_more"
+												class="text-[20px] transition-transform duration-150 motion-reduce:transition-none {isOpen ? 'rotate-180' : ''}"
+											/>
+										</button>
+									</div>
 								</td>
 							</tr>
 
@@ -324,33 +355,13 @@
 								<tr id="patient-panel-{patient.pid}" class="bg-surface-subtle/50">
 									<td colspan="5" class="p-4">
 										<div class="space-y-4">
-											<div class="flex flex-wrap items-center justify-between gap-2">
-												<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-													{#if patient.dob}<span>DOB {formatDate(patient.dob)}</span>{/if}
-													{#if patient.blood_type}<span>Blood {patient.blood_type}</span>{/if}
-													{#if patient.phone}<span>{patient.phone}</span>{/if}
-													{#if patient.labCount > 0}
-														<a class="font-semibold text-brand hover:underline" href="/doctors/app/patients/{patient.pid}?tab=labs">
-															{patient.labCount} {patient.labCount === 1 ? 'lab' : 'labs'}
-														</a>
-													{/if}
-													{#if patient.certificateCount > 0}
-														<span>{patient.certificateCount} {patient.certificateCount === 1 ? 'certificate' : 'certificates'}</span>
-													{/if}
-												</div>
-												<div class="flex flex-wrap items-center gap-2">
-													<a class="btn-sm-line" href="/doctors/app/patients/{patient.pid}">
-														<Icon name="folder_open" class="text-[16px]" />
-														Open full chart
-													</a>
-													<form method="POST" action="?/startConsult">
-														<input type="hidden" name="pid" value={patient.pid} />
-														<button class="btn-sm" type="submit">
-															<Icon name="play_arrow" class="text-[16px]" />
-															Start consultation
-														</button>
-													</form>
-												</div>
+											<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+												{#if patient.dob}<span>DOB {formatDate(patient.dob)}</span>{/if}
+												{#if patient.blood_type}<span>Blood {patient.blood_type}</span>{/if}
+												{#if patient.phone}<span class="nums">{patient.phone}</span>{/if}
+												{#if patient.certificateCount > 0}
+													<span>{patient.certificateCount} {patient.certificateCount === 1 ? 'certificate' : 'certificates'}</span>
+												{/if}
 											</div>
 
 											{#if patient.allergies.length}
@@ -361,19 +372,19 @@
 											{/if}
 
 											<div class="grid gap-4 lg:grid-cols-2">
-												<section class="space-y-2" aria-label="Charts and visits for {patient.last_name}, {patient.first_name}">
+												<section class="space-y-2" aria-label="Last visits with you for {patient.last_name}, {patient.first_name}">
 													<div class="flex items-center justify-between gap-2">
 														<h3 class="kicker flex items-center gap-1.5 text-brand">
 															<Icon name="stethoscope" class="text-[15px]" />
-															Charts &amp; visits ({patient.charts.length})
+															Last visits ({recentVisits.length}{#if patient.charts.length > 3} of {patient.charts.length}{/if})
 														</h3>
-														<a class="text-xs font-semibold text-brand hover:underline" href="/doctors/app/patients/{patient.pid}?tab=consults">
+														<a class="text-xs font-semibold text-brand hover:underline" href="{chartHref}?tab=consults">
 															View all
 														</a>
 													</div>
-													{#if patient.charts.length}
+													{#if recentVisits.length}
 														<ul class="space-y-2">
-															{#each patient.charts as visit (`${visit.kind}-${visit.id}`)}
+															{#each recentVisits as visit (`${visit.kind}-${visit.id}`)}
 																<li>
 																	<a
 																		class="block rounded-lg border border-line bg-surface p-3 transition-colors hover:border-brand"
@@ -395,69 +406,45 @@
 														</ul>
 													{:else}
 														<p class="rounded-lg border border-dashed border-line bg-surface px-3 py-3 text-xs text-muted">
-															No consultations recorded by you for this patient yet.
+															No visits recorded by you for this patient yet.
 														</p>
 													{/if}
 												</section>
 
-												<section class="space-y-2" aria-label="Prescriptions for {patient.last_name}, {patient.first_name}">
+												<section class="space-y-2" aria-label="Lab tests prescribed by you for {patient.last_name}, {patient.first_name}">
 													<div class="flex items-center justify-between gap-2">
 														<h3 class="kicker flex items-center gap-1.5 text-brand">
-															<Icon name="medication" class="text-[15px]" />
-															Prescriptions
+															<Icon name="biotech" class="text-[15px]" />
+															Lab tests prescribed ({patient.labs.length})
 														</h3>
-														<a class="text-xs font-semibold text-brand hover:underline" href="/doctors/app/patients/{patient.pid}?tab=prescriptions">
+														<a class="text-xs font-semibold text-brand hover:underline" href="{chartHref}?tab=labs">
 															View all
 														</a>
 													</div>
-													{#if patient.prescriptions.length}
+													{#if patient.labs.length}
 														<ul class="space-y-2">
-															{#each patient.prescriptions as rx (rx.id)}
+															{#each patient.labs as lab (lab.id)}
 																<li>
 																	<a
 																		class="block rounded-lg border border-line bg-surface p-3 transition-colors hover:border-brand"
-																		href={rx.href}
+																		href={lab.href}
 																	>
 																		<div class="flex items-start justify-between gap-2">
-																			<p class="nums font-semibold text-ink">Order #{rx.code}</p>
-																			<span class="nums shrink-0 text-xs text-muted">{formatDate(rx.ordered_at)}</span>
+																			<p class="font-semibold text-ink">{lab.name}</p>
+																			<span class="nums shrink-0 text-xs text-muted">
+																				{lab.when ? formatDate(lab.when) : lab.due_label || 'Ordered'}
+																			</span>
 																		</div>
 																		<p class="mt-0.5 text-xs text-muted">
-																			{[rx.status, rx.completes_on ? `Completes ${formatDate(rx.completes_on)}` : '']
-																				.filter(Boolean)
-																				.join(' · ')}
+																			{[labStatusLabel(lab.status), lab.category, lab.facility].filter(Boolean).join(' · ')}
 																		</p>
-																		{#if rx.items.length}
-																			<ul class="mt-2 space-y-1.5 border-t border-line pt-2">
-																				{#each rx.items as item (item.id)}
-																					<li class="text-xs text-ink">
-																						<p class="font-semibold">
-																							{item.name}{item.strength ? ` ${item.strength}` : ''}
-																						</p>
-																						{#if item.frequency || item.schedule_detail}
-																							<div class="mt-0.5">
-																								<DoseMarks item={item} />
-																							</div>
-																						{:else if item.sig}
-																							<p class="text-muted">{item.sig}</p>
-																						{/if}
-																					</li>
-																				{/each}
-																			</ul>
-																		{:else if rx.photoCount > 0}
-																			<p class="mt-1.5 text-xs text-ink-secondary">
-																				Written prescription photo
-																			</p>
-																		{:else if rx.course_label}
-																			<p class="mt-1.5 text-xs text-muted">{rx.course_label}</p>
-																		{/if}
 																	</a>
 																</li>
 															{/each}
 														</ul>
 													{:else}
 														<p class="rounded-lg border border-dashed border-line bg-surface px-3 py-3 text-xs text-muted">
-															No prescriptions written by you for this patient yet.
+															No lab tests prescribed by you for this patient yet.
 														</p>
 													{/if}
 												</section>

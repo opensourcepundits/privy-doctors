@@ -1754,6 +1754,17 @@ export type DoctorPatientPrescription = {
 	href: string;
 };
 
+export type DoctorPatientLabItem = {
+	id: number;
+	name: string;
+	category: string;
+	when: Date | string | null;
+	due_label: string | null;
+	status: string;
+	facility: string | null;
+	href: string;
+};
+
 export type DoctorPatientWithRecords = {
 	id: number;
 	pid: string;
@@ -1768,6 +1779,7 @@ export type DoctorPatientWithRecords = {
 	conditions: string[];
 	charts: DoctorPatientChartItem[];
 	prescriptions: DoctorPatientPrescription[];
+	labs: DoctorPatientLabItem[];
 	labCount: number;
 	certificateCount: number;
 };
@@ -1780,8 +1792,9 @@ export async function patientsForDoctorWithRecords(
 	if (!patients.length) return [];
 	const patientIds = patients.map((p) => p.id);
 	const rxPrefix = `RX-${doctor.id}-%`;
+	const labPrefix = `LAB-${doctor.id}-%`;
 
-	const [rawConsults, rawEncounters, rawPrescriptions, rawRxItems, photoCounts, labCounts, certCounts] = await Promise.all([
+	const [rawConsults, rawEncounters, rawPrescriptions, rawRxItems, photoCounts, rawLabs, certCounts] = await Promise.all([
 		client<
 			{
 				id: number;
@@ -1872,13 +1885,26 @@ export async function patientsForDoctorWithRecords(
 			  AND NOT COALESCE(c.eyes_only, false)
 			GROUP BY c.patient_id, c.doctor_id, p.pid, c.id
 		`,
-		client<{ patient_id: number; count: number }[]>`
-			SELECT patient_id, COUNT(*)::int AS count
-			FROM labs
-			WHERE patient_id = ANY(${patientIds})
-			  AND NOT COALESCE(eyes_only, false)
-			  AND ordering_md ILIKE ${doctor.name} || '%'
-			GROUP BY patient_id
+		client<
+			{
+				id: number;
+				patient_id: number;
+				name: string;
+				category: string | null;
+				collected_on: Date | string | null;
+				due_label: string | null;
+				status: string;
+				facility: string | null;
+			}[]
+		>`
+			SELECT DISTINCT ON (l.id)
+				l.id, l.patient_id, l.name, l.category, l.collected_on, l.due_label, l.status, l.facility
+			FROM labs l
+			LEFT JOIN consultations c ON c.uid = l.consultation_uid AND c.patient_id = l.patient_id
+			WHERE l.patient_id = ANY(${patientIds})
+			  AND NOT COALESCE(l.eyes_only, false)
+			  AND (c.doctor_id = ${doctor.id} OR l.uid LIKE ${labPrefix} OR l.ordering_md ILIKE ${doctor.name} || '%')
+			ORDER BY l.id, l.collected_on DESC NULLS LAST
 		`,
 		client<{ patient_id: number; count: number }[]>`
 			SELECT patient_id, COUNT(*)::int AS count
@@ -1890,11 +1916,12 @@ export async function patientsForDoctorWithRecords(
 		`
 	]);
 
-	const [consults, encounters, prescriptions, rxItems] = await Promise.all([
+	const [consults, encounters, prescriptions, rxItems, labs] = await Promise.all([
 		presentEach(rawConsults),
 		presentEach(rawEncounters),
 		presentEach(rawPrescriptions),
-		presentEach(rawRxItems)
+		presentEach(rawRxItems),
+		presentEach(rawLabs)
 	]);
 
 	const consultById = new Map(consults.map((c) => [c.id, c]));
@@ -1917,9 +1944,26 @@ export async function patientsForDoctorWithRecords(
 		photosByCode.set(`${row.patient_id}:${row.code}`, row.count);
 		photosByCode.set(`${row.patient_id}:${row.legacy_code}`, row.count);
 	}
-	const labCountByPatient = new Map(labCounts.map((row) => [row.patient_id, row.count]));
 	const certCountByPatient = new Map(certCounts.map((row) => [row.patient_id, row.count]));
 	const pidById = new Map(patients.map((p) => [p.id, p.pid]));
+
+	const labsByPatient = new Map<number, DoctorPatientLabItem[]>();
+	for (const lab of labs) {
+		const pid = pidById.get(lab.patient_id);
+		if (!pid) continue;
+		const list = labsByPatient.get(lab.patient_id) ?? [];
+		list.push({
+			id: lab.id,
+			name: (lab.name ?? '').trim() || 'Lab test',
+			category: (lab.category ?? '').trim() || 'Laboratory',
+			when: lab.collected_on,
+			due_label: lab.due_label,
+			status: lab.status,
+			facility: lab.facility,
+			href: `/doctor/patients/${pid}/labs/${lab.id}`
+		});
+		labsByPatient.set(lab.patient_id, list);
+	}
 
 	const chartsByPatient = new Map<number, DoctorPatientChartItem[]>();
 	const coveredConsultIds = new Set<number>();
@@ -1989,6 +2033,11 @@ export async function patientsForDoctorWithRecords(
 		const patientRx = (rxByPatient.get(patient.id) ?? []).sort(
 			(a, b) => asDate(b.ordered_at).getTime() - asDate(a.ordered_at).getTime() || b.id - a.id
 		);
+		const patientLabs = (labsByPatient.get(patient.id) ?? []).sort((a, b) => {
+			const aTime = a.when ? asDate(a.when).getTime() : -Infinity;
+			const bTime = b.when ? asDate(b.when).getTime() : -Infinity;
+			return bTime - aTime || b.id - a.id;
+		});
 		return {
 			id: patient.id,
 			pid: patient.pid,
@@ -2003,7 +2052,8 @@ export async function patientsForDoctorWithRecords(
 			conditions: Array.isArray(patient.conditions) ? patient.conditions : [],
 			charts,
 			prescriptions: patientRx,
-			labCount: labCountByPatient.get(patient.id) ?? 0,
+			labs: patientLabs,
+			labCount: patientLabs.length,
 			certificateCount: certCountByPatient.get(patient.id) ?? 0
 		};
 	});

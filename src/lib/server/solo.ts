@@ -295,6 +295,17 @@ export type SoloPatientPrescription = {
 	href: string;
 };
 
+export type SoloPatientLabItem = {
+	id: number;
+	name: string;
+	category: string;
+	when: Date | string | null;
+	due_label: string | null;
+	status: string;
+	facility: string | null;
+	href: string;
+};
+
 export type SoloPatientWithRecords = {
 	id: number;
 	pid: string;
@@ -309,6 +320,7 @@ export type SoloPatientWithRecords = {
 	conditions: string[];
 	charts: SoloPatientChartItem[];
 	prescriptions: SoloPatientPrescription[];
+	labs: SoloPatientLabItem[];
 	labCount: number;
 	certificateCount: number;
 };
@@ -321,7 +333,7 @@ export async function soloPatientsWithRecords(
 	if (!patients.length) return [];
 	const patientIds = patients.map((p) => p.id);
 
-	const [consults, encounters, prescriptions, rxItems, photoCounts, labCounts, certCounts] = await Promise.all([
+	const [consults, encounters, prescriptions, rxItems, photoCounts, labs, certCounts] = await Promise.all([
 		client<
 			{
 				id: number;
@@ -402,12 +414,23 @@ export async function soloPatientsWithRecords(
 			  AND patient_id = ANY(${patientIds})
 			GROUP BY consultation_id
 		`,
-		client<{ patient_id: number; count: number }[]>`
-			SELECT patient_id, COUNT(*)::int AS count
+		client<
+			{
+				id: number;
+				patient_id: number;
+				name: string;
+				category: string | null;
+				collected_on: Date | string | null;
+				due_label: string | null;
+				status: string;
+				facility: string | null;
+			}[]
+		>`
+			SELECT id, patient_id, name, category, collected_on, due_label, status, facility
 			FROM dr_only_labs
 			WHERE doctor_id = ${doctor.id}
 			  AND patient_id = ANY(${patientIds})
-			GROUP BY patient_id
+			ORDER BY collected_on DESC NULLS LAST, id DESC
 		`,
 		client<{ patient_id: number; count: number }[]>`
 			SELECT patient_id, COUNT(*)::int AS count
@@ -435,9 +458,26 @@ export async function soloPatientsWithRecords(
 		itemsByRx.set(item.prescription_id, list);
 	}
 	const photosByConsult = new Map(photoCounts.map((row) => [row.consultation_id, row.count]));
-	const labCountByPatient = new Map(labCounts.map((row) => [row.patient_id, row.count]));
 	const certCountByPatient = new Map(certCounts.map((row) => [row.patient_id, row.count]));
 	const pidById = new Map(patients.map((p) => [p.id, p.pid]));
+
+	const labsByPatient = new Map<number, SoloPatientLabItem[]>();
+	for (const lab of labs) {
+		const pid = pidById.get(lab.patient_id);
+		if (!pid) continue;
+		const list = labsByPatient.get(lab.patient_id) ?? [];
+		list.push({
+			id: lab.id,
+			name: (lab.name ?? '').trim() || 'Lab test',
+			category: (lab.category ?? '').trim() || 'Laboratory',
+			when: lab.collected_on,
+			due_label: lab.due_label,
+			status: lab.status,
+			facility: lab.facility,
+			href: `/doctors/app/patients/${pid}/labs/${lab.id}`
+		});
+		labsByPatient.set(lab.patient_id, list);
+	}
 
 	const chartsByPatient = new Map<number, SoloPatientChartItem[]>();
 	const coveredConsultIds = new Set<number>();
@@ -507,6 +547,11 @@ export async function soloPatientsWithRecords(
 		const patientRx = (rxByPatient.get(patient.id) ?? []).sort(
 			(a, b) => asDate(b.ordered_at).getTime() - asDate(a.ordered_at).getTime() || b.id - a.id
 		);
+		const patientLabs = (labsByPatient.get(patient.id) ?? []).sort((a, b) => {
+			const aTime = a.when ? asDate(a.when).getTime() : -Infinity;
+			const bTime = b.when ? asDate(b.when).getTime() : -Infinity;
+			return bTime - aTime || b.id - a.id;
+		});
 		return {
 			id: patient.id,
 			pid: patient.pid,
@@ -521,7 +566,8 @@ export async function soloPatientsWithRecords(
 			conditions: patient.conditions,
 			charts,
 			prescriptions: patientRx,
-			labCount: labCountByPatient.get(patient.id) ?? 0,
+			labs: patientLabs,
+			labCount: patientLabs.length,
 			certificateCount: certCountByPatient.get(patient.id) ?? 0
 		};
 	});
