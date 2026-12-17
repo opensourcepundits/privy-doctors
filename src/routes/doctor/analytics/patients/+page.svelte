@@ -83,8 +83,8 @@
 							<th scope="col" class="px-4 py-3">Patient</th>
 							<th scope="col" class="hidden px-4 py-3 sm:table-cell">Age / Sex</th>
 							<th scope="col" class="hidden px-4 py-3 md:table-cell">Contact</th>
-							<th scope="col" class="px-4 py-3 text-right">Visits</th>
-							<th scope="col" class="w-32 px-3 py-3 text-right">
+							<th scope="col" class="py-3 pr-6 pl-4 text-right sm:pr-8">Visits</th>
+							<th scope="col" class="w-36 py-3 pr-4 pl-4 text-right">
 								<span class="sr-only">Actions</span>
 							</th>
 						</tr>
@@ -127,13 +127,13 @@
 									</a>
 								</td>
 								<td class="whitespace-nowrap p-0 text-right">
-									<a href={chartHref} tabindex="-1" class="block px-4 py-3">
+									<a href={chartHref} tabindex="-1" class="block py-3 pr-6 pl-4 sm:pr-8">
 										<Badge tone="brand">
-											<span class="nums">{patient.charts.length}</span> {patient.charts.length === 1 ? 'visit' : 'visits'}
+											<span class="nums">{patient.charts.length} {patient.charts.length === 1 ? 'visit' : 'visits'}</span>
 										</Badge>
 									</a>
 								</td>
-								<td class="whitespace-nowrap px-3 py-2 text-right">
+								<td class="whitespace-nowrap py-2 pr-4 pl-4 text-right">
 									<div class="inline-flex items-center justify-end gap-1">
 										<form method="POST" action="?/startConsult" class="inline-flex">
 											<input type="hidden" name="pid" value={patient.pid} />
