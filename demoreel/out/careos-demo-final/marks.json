@@ -1,0 +1,1597 @@
+{
+ "points": [
+  {
+   "t": 3.109,
+   "x": 0.7692,
+   "y": 0.6098,
+   "label": "click switch to doctor portal",
+   "kind": "click"
+  },
+  {
+   "t": 6.661,
+   "x": 0.685,
+   "y": 0.8806,
+   "label": "type doctor email",
+   "kind": "type",
+   "duration": 1.448
+  },
+  {
+   "t": 10.329,
+   "x": 0.6804,
+   "y": 0.5056,
+   "label": "type doctor password",
+   "kind": "type",
+   "duration": 0.788
+  },
+  {
+   "t": 13.789,
+   "x": 0.6865,
+   "y": 0.6665,
+   "label": "click doctor sign in",
+   "kind": "click"
+  },
+  {
+   "t": 23.44,
+   "x": 0.4486,
+   "y": 0.2773,
+   "label": "click open QR scanner",
+   "kind": "click"
+  },
+  {
+   "t": 33.384,
+   "x": 0.8153,
+   "y": 0.3347,
+   "label": "click open walk-in onboarding",
+   "kind": "click"
+  },
+  {
+   "t": 41.07,
+   "x": 0.6562,
+   "y": 0.4375,
+   "label": "click chart calendar view",
+   "kind": "click"
+  },
+  {
+   "t": 44.388,
+   "x": 0.6035,
+   "y": 0.436,
+   "label": "click chart timeline view",
+   "kind": "click"
+  },
+  {
+   "t": 47.594,
+   "x": 0.5823,
+   "y": 0.4857,
+   "label": "click filter labs",
+   "kind": "click"
+  },
+  {
+   "t": 50.894,
+   "x": 0.6539,
+   "y": 0.4867,
+   "label": "click filter tasks",
+   "kind": "click"
+  },
+  {
+   "t": 54.204,
+   "x": 0.4784,
+   "y": 0.6853,
+   "label": "click open monitoring graph",
+   "kind": "click"
+  },
+  {
+   "t": 58.174,
+   "x": 0.905,
+   "y": 0.401,
+   "label": "click graph by time",
+   "kind": "click"
+  },
+  {
+   "t": 62.665,
+   "x": 0.9014,
+   "y": 0.5757,
+   "label": "click show logbook",
+   "kind": "click"
+  },
+  {
+   "t": 69.822,
+   "x": 0.3286,
+   "y": 0.3599,
+   "label": "click start consultation",
+   "kind": "click"
+  },
+  {
+   "t": 73.853,
+   "x": 0.8978,
+   "y": 0.207,
+   "label": "click toggle telehealth",
+   "kind": "click"
+  },
+  {
+   "t": 77.151,
+   "x": 0.8051,
+   "y": 0.2069,
+   "label": "click toggle in-person",
+   "kind": "click"
+  },
+  {
+   "t": 80.743,
+   "x": 0.2306,
+   "y": 0.4153,
+   "label": "click select vital sign",
+   "kind": "click"
+  },
+  {
+   "t": 81.891,
+   "x": 0.3632,
+   "y": 0.5751,
+   "label": "type enter vital finding",
+   "kind": "type",
+   "duration": 1.497
+  },
+  {
+   "t": 84.36,
+   "x": 0.2969,
+   "y": 0.687,
+   "label": "type enter vital context",
+   "kind": "type",
+   "duration": 2.386
+  },
+  {
+   "t": 87.97,
+   "x": 0.4162,
+   "y": 0.772,
+   "label": "click save vital entry",
+   "kind": "click"
+  },
+  {
+   "t": 91.852,
+   "x": 0.1376,
+   "y": 0.4151,
+   "label": "click select symptom",
+   "kind": "click"
+  },
+  {
+   "t": 93.026,
+   "x": 0.3593,
+   "y": 0.5778,
+   "label": "type enter symptom",
+   "kind": "type",
+   "duration": 1.984
+  },
+  {
+   "t": 95.974,
+   "x": 0.2943,
+   "y": 0.6875,
+   "label": "type enter symptom context",
+   "kind": "type",
+   "duration": 2.264
+  },
+  {
+   "t": 99.549,
+   "x": 0.417,
+   "y": 0.7737,
+   "label": "click save symptom entry",
+   "kind": "click"
+  },
+  {
+   "t": 103.89,
+   "x": 0.522,
+   "y": 0.5056,
+   "label": "type clinical narrative",
+   "kind": "type",
+   "duration": 8.718
+  },
+  {
+   "t": 117.926,
+   "x": 0.5675,
+   "y": 0.6445,
+   "label": "click proceed to orders",
+   "kind": "click"
+  },
+  {
+   "t": 121.827,
+   "x": 0.8971,
+   "y": 0.1187,
+   "label": "click open medication form",
+   "kind": "click"
+  },
+  {
+   "t": 124.58,
+   "x": 0.5248,
+   "y": 0.3061,
+   "label": "type medication name",
+   "kind": "type",
+   "duration": 1.551
+  },
+  {
+   "t": 127.483,
+   "x": 0.3123,
+   "y": 0.4735,
+   "label": "click frequency twice a day",
+   "kind": "click"
+  },
+  {
+   "t": 129.016,
+   "x": 0.7272,
+   "y": 0.6827,
+   "label": "click meal tag",
+   "kind": "click"
+  },
+  {
+   "t": 130.182,
+   "x": 0.516,
+   "y": 0.9002,
+   "label": "type medication instruction",
+   "kind": "type",
+   "duration": 2.965
+  },
+  {
+   "t": 135.734,
+   "x": 0.1812,
+   "y": 0.5768,
+   "label": "click save medication",
+   "kind": "click"
+  },
+  {
+   "t": 141.973,
+   "x": 0.8869,
+   "y": 0.2712,
+   "label": "click open diagnostic form",
+   "kind": "click"
+  },
+  {
+   "t": 144.296,
+   "x": 0.746,
+   "y": 0.497,
+   "label": "type diagnostic test name",
+   "kind": "type",
+   "duration": 1.563
+  },
+  {
+   "t": 148.316,
+   "x": 0.7404,
+   "y": 0.5769,
+   "label": "click open priority menu",
+   "kind": "click"
+  },
+  {
+   "t": 149.548,
+   "x": 0.7394,
+   "y": 0.7079,
+   "label": "click select medium priority",
+   "kind": "click"
+  },
+  {
+   "t": 150.807,
+   "x": 0.6192,
+   "y": 0.659,
+   "label": "click save diagnostic",
+   "kind": "click"
+  },
+  {
+   "t": 159.797,
+   "x": 0.519,
+   "y": 0.516,
+   "label": "type consultation fee",
+   "kind": "type",
+   "duration": 0.546
+  },
+  {
+   "t": 165.612,
+   "x": 0.5248,
+   "y": 0.6452,
+   "label": "type consultation title",
+   "kind": "type",
+   "duration": 2.03
+  },
+  {
+   "t": 169.902,
+   "x": 0.5207,
+   "y": 0.77,
+   "label": "click finalize consultation",
+   "kind": "click"
+  },
+  {
+   "t": 173.491,
+   "x": 0.4767,
+   "y": 0.6979,
+   "label": "click open signed consultation",
+   "kind": "click"
+  },
+  {
+   "t": 180.801,
+   "x": 0.1815,
+   "y": 0.2403,
+   "label": "click doctor history",
+   "kind": "click"
+  },
+  {
+   "t": 184.495,
+   "x": 0.1813,
+   "y": 0.3274,
+   "label": "click practice analytics",
+   "kind": "click"
+  },
+  {
+   "t": 188.456,
+   "x": 0.5209,
+   "y": 0.4881,
+   "label": "click analytics 3 months",
+   "kind": "click"
+  },
+  {
+   "t": 191.904,
+   "x": 0.8547,
+   "y": 0.492,
+   "label": "click analytics 1 year",
+   "kind": "click"
+  },
+  {
+   "t": 200.807,
+   "x": 0.3603,
+   "y": 0.2672,
+   "label": "click my patients directory",
+   "kind": "click"
+  },
+  {
+   "t": 204.658,
+   "x": 0.178,
+   "y": 0.3732,
+   "label": "click doctor profile",
+   "kind": "click"
+  },
+  {
+   "t": 208.475,
+   "x": 0.2976,
+   "y": 0.7835,
+   "label": "click expand clinic hours",
+   "kind": "click"
+  },
+  {
+   "t": 212.822,
+   "x": 0.8243,
+   "y": 0.1831,
+   "label": "click doctor sign out",
+   "kind": "click"
+  },
+  {
+   "t": 219.586,
+   "x": 0.6817,
+   "y": 0.8969,
+   "label": "type patient email",
+   "kind": "type",
+   "duration": 1.54
+  },
+  {
+   "t": 223.33,
+   "x": 0.6894,
+   "y": 0.5056,
+   "label": "type patient password",
+   "kind": "type",
+   "duration": 0.882
+  },
+  {
+   "t": 226.397,
+   "x": 0.6857,
+   "y": 0.6663,
+   "label": "click patient sign in",
+   "kind": "click"
+  },
+  {
+   "t": 230.279,
+   "x": 0.7894,
+   "y": 0.3777,
+   "label": "click medicines list tab",
+   "kind": "click"
+  },
+  {
+   "t": 233.487,
+   "x": 0.8191,
+   "y": 0.3757,
+   "label": "click medicines calendar tab",
+   "kind": "click"
+  },
+  {
+   "t": 237.132,
+   "x": 0.1805,
+   "y": 0.2406,
+   "label": "click open booking",
+   "kind": "click"
+  },
+  {
+   "t": 241.078,
+   "x": 0.3337,
+   "y": 0.709,
+   "label": "click view open booking slots",
+   "kind": "click"
+  },
+  {
+   "t": 248.826,
+   "x": 0.1808,
+   "y": 0.2845,
+   "label": "click open to do list",
+   "kind": "click"
+  },
+  {
+   "t": 252.871,
+   "x": 0.8265,
+   "y": 0.2284,
+   "label": "click open patient tracking",
+   "kind": "click"
+  },
+  {
+   "t": 256.716,
+   "x": 0.6932,
+   "y": 0.2239,
+   "label": "click med graphs tab",
+   "kind": "click"
+  },
+  {
+   "t": 267.083,
+   "x": 0.1824,
+   "y": 0.3261,
+   "label": "click patient medical history",
+   "kind": "click"
+  },
+  {
+   "t": 270.938,
+   "x": 0.4277,
+   "y": 0.2767,
+   "label": "click history consultations filter",
+   "kind": "click"
+  },
+  {
+   "t": 274.427,
+   "x": 0.1827,
+   "y": 0.3697,
+   "label": "click open sharing & privacy",
+   "kind": "click"
+  },
+  {
+   "t": 278.461,
+   "x": 0.8216,
+   "y": 0.2005,
+   "label": "click toggle screen privacy on",
+   "kind": "click"
+  },
+  {
+   "t": 281.549,
+   "x": 0.8188,
+   "y": 0.2021,
+   "label": "click toggle screen privacy off",
+   "kind": "click"
+  },
+  {
+   "t": 295.667,
+   "x": 0.3548,
+   "y": 0.594,
+   "label": "click open billing breakdown",
+   "kind": "click"
+  },
+  {
+   "t": 300.914,
+   "x": 0.1787,
+   "y": 0.4157,
+   "label": "click patient profile",
+   "kind": "click"
+  },
+  {
+   "t": 304.719,
+   "x": 0.3022,
+   "y": 0.5168,
+   "label": "click expand records and care",
+   "kind": "click"
+  }
+ ],
+ "regions": [
+  {
+   "start": 2.458,
+   "end": 8.507,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 2.878,
+   "end": 3.109,
+   "x": 0.6848,
+   "y": 0.5759,
+   "w": 0.1669,
+   "h": 0.0685,
+   "label": "click switch to doctor portal",
+   "kind": "target"
+  },
+  {
+   "start": 6.661,
+   "end": 8.109,
+   "x": 0.5179,
+   "y": 0.8477,
+   "w": 0.3338,
+   "h": 0.0685,
+   "label": "type doctor email",
+   "kind": "target"
+  },
+  {
+   "start": 9.909,
+   "end": 14.989,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 10.329,
+   "end": 11.117,
+   "x": 0.5179,
+   "y": 0.4714,
+   "w": 0.3338,
+   "h": 0.0685,
+   "label": "type doctor password",
+   "kind": "target"
+  },
+  {
+   "start": 12.095,
+   "end": 13.789,
+   "x": 0.5179,
+   "y": 0.6312,
+   "w": 0.3338,
+   "h": 0.0685,
+   "label": "click doctor sign in",
+   "kind": "target"
+  },
+  {
+   "start": 19.31,
+   "end": 21.91,
+   "label": "zoom 1.5x (manual)",
+   "kind": "zoom"
+  },
+  {
+   "start": 23.23,
+   "end": 23.44,
+   "x": 0.4155,
+   "y": 0.2528,
+   "w": 0.0671,
+   "h": 0.0457,
+   "label": "click open QR scanner",
+   "kind": "target"
+  },
+  {
+   "start": 25.816,
+   "end": 34.584,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 26.236,
+   "end": 28.436,
+   "x": 0.0971,
+   "y": 0.5105,
+   "w": 0.435,
+   "h": 0.0685,
+   "label": "highlight css input[name=\"code\"], input[placeholder*=\"code\" i], input[type=\"text\"]",
+   "kind": "highlight"
+  },
+  {
+   "start": 29.144,
+   "end": 29.367,
+   "x": 0,
+   "y": 0.2865,
+   "w": 0.0313,
+   "h": 0.0628,
+   "label": "click open consult directory",
+   "kind": "target"
+  },
+  {
+   "start": 33.176,
+   "end": 33.384,
+   "x": 0.6699,
+   "y": 0.2979,
+   "w": 0.2868,
+   "h": 0.0685,
+   "label": "click open walk-in onboarding",
+   "kind": "target"
+  },
+  {
+   "start": 40.81,
+   "end": 41.07,
+   "x": 0.6287,
+   "y": 0.4211,
+   "w": 0.0548,
+   "h": 0.0304,
+   "label": "click chart calendar view",
+   "kind": "target"
+  },
+  {
+   "start": 44.161,
+   "end": 44.388,
+   "x": 0.574,
+   "y": 0.4211,
+   "w": 0.0536,
+   "h": 0.0304,
+   "label": "click chart timeline view",
+   "kind": "target"
+  },
+  {
+   "start": 47.359,
+   "end": 47.594,
+   "x": 0.551,
+   "y": 0.4639,
+   "w": 0.0649,
+   "h": 0.0418,
+   "label": "click filter labs",
+   "kind": "target"
+  },
+  {
+   "start": 50.677,
+   "end": 50.894,
+   "x": 0.6202,
+   "y": 0.4639,
+   "w": 0.0649,
+   "h": 0.0418,
+   "label": "click filter tasks",
+   "kind": "target"
+  },
+  {
+   "start": 53.944,
+   "end": 54.204,
+   "x": 0.2742,
+   "y": 0.6103,
+   "w": 0.4109,
+   "h": 0.1529,
+   "label": "click open monitoring graph",
+   "kind": "target"
+  },
+  {
+   "start": 57.54,
+   "end": 59.374,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 57.96,
+   "end": 58.174,
+   "x": 0.8616,
+   "y": 0.3776,
+   "w": 0.079,
+   "h": 0.0514,
+   "label": "click graph by time",
+   "kind": "target"
+  },
+  {
+   "start": 62.04,
+   "end": 63.865,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 62.46,
+   "end": 62.665,
+   "x": 0.8507,
+   "y": 0.5519,
+   "w": 0.0923,
+   "h": 0.0514,
+   "label": "click show logbook",
+   "kind": "target"
+  },
+  {
+   "start": 69.609,
+   "end": 69.822,
+   "x": 0.2742,
+   "y": 0.3383,
+   "w": 0.1098,
+   "h": 0.0457,
+   "label": "click start consultation",
+   "kind": "target"
+  },
+  {
+   "start": 73.223,
+   "end": 100.749,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 73.643,
+   "end": 73.853,
+   "x": 0.8526,
+   "y": 0.1806,
+   "w": 0.0879,
+   "h": 0.0485,
+   "label": "click toggle telehealth",
+   "kind": "target"
+  },
+  {
+   "start": 76.925,
+   "end": 77.151,
+   "x": 0.7663,
+   "y": 0.1806,
+   "w": 0.0847,
+   "h": 0.0485,
+   "label": "click toggle in-person",
+   "kind": "target"
+  },
+  {
+   "start": 80.526,
+   "end": 80.743,
+   "x": 0.1879,
+   "y": 0.3889,
+   "w": 0.0829,
+   "h": 0.0485,
+   "label": "click select vital sign",
+   "kind": "target"
+  },
+  {
+   "start": 81.891,
+   "end": 83.388,
+   "x": 0.237,
+   "y": 0.5427,
+   "w": 0.2525,
+   "h": 0.0685,
+   "label": "type enter vital finding",
+   "kind": "target"
+  },
+  {
+   "start": 84.36,
+   "end": 86.746,
+   "x": 0.1076,
+   "y": 0.654,
+   "w": 0.382,
+   "h": 0.0685,
+   "label": "type enter vital context",
+   "kind": "target"
+  },
+  {
+   "start": 87.76,
+   "end": 87.97,
+   "x": 0.3355,
+   "y": 0.7367,
+   "w": 0.1541,
+   "h": 0.0685,
+   "label": "click save vital entry",
+   "kind": "target"
+  },
+  {
+   "start": 91.658,
+   "end": 91.852,
+   "x": 0.0971,
+   "y": 0.3889,
+   "w": 0.0843,
+   "h": 0.0485,
+   "label": "click select symptom",
+   "kind": "target"
+  },
+  {
+   "start": 93.026,
+   "end": 95.01,
+   "x": 0.237,
+   "y": 0.5427,
+   "w": 0.2525,
+   "h": 0.0685,
+   "label": "type enter symptom",
+   "kind": "target"
+  },
+  {
+   "start": 95.974,
+   "end": 98.238,
+   "x": 0.1076,
+   "y": 0.654,
+   "w": 0.382,
+   "h": 0.0685,
+   "label": "type enter symptom context",
+   "kind": "target"
+  },
+  {
+   "start": 99.324,
+   "end": 99.549,
+   "x": 0.3355,
+   "y": 0.7367,
+   "w": 0.1541,
+   "h": 0.0685,
+   "label": "click save symptom entry",
+   "kind": "target"
+  },
+  {
+   "start": 103.47,
+   "end": 113.808,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 103.89,
+   "end": 112.608,
+   "x": 0.0971,
+   "y": 0.3484,
+   "w": 0.8458,
+   "h": 0.311,
+   "label": "type clinical narrative",
+   "kind": "target"
+  },
+  {
+   "start": 115.725,
+   "end": 117.926,
+   "x": 0.2742,
+   "y": 0.6211,
+   "w": 0.5821,
+   "h": 0.0457,
+   "label": "click proceed to orders",
+   "kind": "target"
+  },
+  {
+   "start": 121.21,
+   "end": 133.56,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 121.63,
+   "end": 121.827,
+   "x": 0.8317,
+   "y": 0.089,
+   "w": 0.125,
+   "h": 0.0542,
+   "label": "click open medication form",
+   "kind": "target"
+  },
+  {
+   "start": 124.58,
+   "end": 126.131,
+   "x": 0.1076,
+   "y": 0.2745,
+   "w": 0.825,
+   "h": 0.0685,
+   "label": "type medication name",
+   "kind": "target"
+  },
+  {
+   "start": 127.281,
+   "end": 127.483,
+   "x": 0.1076,
+   "y": 0.4514,
+   "w": 0.4101,
+   "h": 0.0457,
+   "label": "click frequency twice a day",
+   "kind": "target"
+  },
+  {
+   "start": 128.798,
+   "end": 129.016,
+   "x": 0.5225,
+   "y": 0.6597,
+   "w": 0.4101,
+   "h": 0.0457,
+   "label": "click meal tag",
+   "kind": "target"
+  },
+  {
+   "start": 130.182,
+   "end": 133.147,
+   "x": 0.1076,
+   "y": 0.8651,
+   "w": 0.825,
+   "h": 0.0685,
+   "label": "type medication instruction",
+   "kind": "target"
+  },
+  {
+   "start": 135.093,
+   "end": 136.934,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 135.513,
+   "end": 135.734,
+   "x": 0.1076,
+   "y": 0.5436,
+   "w": 0.1541,
+   "h": 0.0685,
+   "label": "click save medication",
+   "kind": "target"
+  },
+  {
+   "start": 141.361,
+   "end": 146.252,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 141.781,
+   "end": 141.973,
+   "x": 0.8265,
+   "y": 0.2432,
+   "w": 0.1301,
+   "h": 0.0542,
+   "label": "click open diagnostic form",
+   "kind": "target"
+  },
+  {
+   "start": 144.296,
+   "end": 145.859,
+   "x": 0.5401,
+   "y": 0.4644,
+   "w": 0.4029,
+   "h": 0.0685,
+   "label": "type diagnostic test name",
+   "kind": "target"
+  },
+  {
+   "start": 147.692,
+   "end": 152.007,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 148.112,
+   "end": 148.316,
+   "x": 0.5401,
+   "y": 0.5436,
+   "w": 0.4029,
+   "h": 0.0685,
+   "label": "click open priority menu",
+   "kind": "target"
+  },
+  {
+   "start": 149.348,
+   "end": 149.548,
+   "x": 0.5409,
+   "y": 0.682,
+   "w": 0.4012,
+   "h": 0.0571,
+   "label": "click select medium priority",
+   "kind": "target"
+  },
+  {
+   "start": 150.613,
+   "end": 150.807,
+   "x": 0.5401,
+   "y": 0.6264,
+   "w": 0.1541,
+   "h": 0.0685,
+   "label": "click save diagnostic",
+   "kind": "target"
+  },
+  {
+   "start": 159.377,
+   "end": 161.543,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 159.797,
+   "end": 160.343,
+   "x": 0.0971,
+   "y": 0.4815,
+   "w": 0.8458,
+   "h": 0.0685,
+   "label": "type consultation fee",
+   "kind": "target"
+  },
+  {
+   "start": 165.192,
+   "end": 171.102,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 165.612,
+   "end": 167.642,
+   "x": 0.0971,
+   "y": 0.6108,
+   "w": 0.8458,
+   "h": 0.0685,
+   "label": "type consultation title",
+   "kind": "target"
+  },
+  {
+   "start": 168.613,
+   "end": 169.902,
+   "x": 0.0971,
+   "y": 0.7363,
+   "w": 0.8458,
+   "h": 0.0685,
+   "label": "click finalize consultation",
+   "kind": "target"
+  },
+  {
+   "start": 173.28,
+   "end": 173.491,
+   "x": 0.2742,
+   "y": 0.5923,
+   "w": 0.4109,
+   "h": 0.2138,
+   "label": "click open signed consultation",
+   "kind": "target"
+  },
+  {
+   "start": 180.537,
+   "end": 180.801,
+   "x": 0.1202,
+   "y": 0.2192,
+   "w": 0.1193,
+   "h": 0.0418,
+   "label": "click doctor history",
+   "kind": "target"
+  },
+  {
+   "start": 184.283,
+   "end": 184.495,
+   "x": 0.1202,
+   "y": 0.3067,
+   "w": 0.1193,
+   "h": 0.0418,
+   "label": "click practice analytics",
+   "kind": "target"
+  },
+  {
+   "start": 187.836,
+   "end": 193.104,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 188.256,
+   "end": 188.456,
+   "x": 0.4355,
+   "y": 0.458,
+   "w": 0.1692,
+   "h": 0.0628,
+   "label": "click analytics 3 months",
+   "kind": "target"
+  },
+  {
+   "start": 191.688,
+   "end": 191.904,
+   "x": 0.7738,
+   "y": 0.458,
+   "w": 0.1692,
+   "h": 0.0628,
+   "label": "click analytics 1 year",
+   "kind": "target"
+  },
+  {
+   "start": 200.554,
+   "end": 200.807,
+   "x": 0.2742,
+   "y": 0.244,
+   "w": 0.1776,
+   "h": 0.0457,
+   "label": "click my patients directory",
+   "kind": "target"
+  },
+  {
+   "start": 204.437,
+   "end": 204.658,
+   "x": 0.1202,
+   "y": 0.3505,
+   "w": 0.1193,
+   "h": 0.0418,
+   "label": "click doctor profile",
+   "kind": "target"
+  },
+  {
+   "start": 207.835,
+   "end": 209.675,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 208.255,
+   "end": 208.475,
+   "x": 0.0843,
+   "y": 0.7202,
+   "w": 0.4285,
+   "h": 0.1317,
+   "label": "click expand clinic hours",
+   "kind": "target"
+  },
+  {
+   "start": 211.944,
+   "end": 212.822,
+   "x": 0.7984,
+   "y": 0.1633,
+   "w": 0.0579,
+   "h": 0.0361,
+   "label": "click doctor sign out",
+   "kind": "target"
+  },
+  {
+   "start": 219.166,
+   "end": 221.521,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 219.586,
+   "end": 221.126,
+   "x": 0.5179,
+   "y": 0.8619,
+   "w": 0.3338,
+   "h": 0.0685,
+   "label": "type patient email",
+   "kind": "target"
+  },
+  {
+   "start": 222.91,
+   "end": 227.597,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 223.33,
+   "end": 224.212,
+   "x": 0.5179,
+   "y": 0.4714,
+   "w": 0.3338,
+   "h": 0.0685,
+   "label": "type patient password",
+   "kind": "target"
+  },
+  {
+   "start": 225.202,
+   "end": 226.397,
+   "x": 0.5179,
+   "y": 0.6312,
+   "w": 0.3338,
+   "h": 0.0685,
+   "label": "click patient sign in",
+   "kind": "target"
+  },
+  {
+   "start": 230.07,
+   "end": 230.279,
+   "x": 0.7774,
+   "y": 0.362,
+   "w": 0.0218,
+   "h": 0.0304,
+   "label": "click medicines list tab",
+   "kind": "target"
+  },
+  {
+   "start": 233.286,
+   "end": 233.487,
+   "x": 0.8002,
+   "y": 0.362,
+   "w": 0.0388,
+   "h": 0.0304,
+   "label": "click medicines calendar tab",
+   "kind": "target"
+  },
+  {
+   "start": 236.901,
+   "end": 237.132,
+   "x": 0.1202,
+   "y": 0.2192,
+   "w": 0.1193,
+   "h": 0.0418,
+   "label": "click open booking",
+   "kind": "target"
+  },
+  {
+   "start": 240.853,
+   "end": 241.078,
+   "x": 0.2833,
+   "y": 0.6884,
+   "w": 0.1027,
+   "h": 0.0418,
+   "label": "click view open booking slots",
+   "kind": "target"
+  },
+  {
+   "start": 244.129,
+   "end": 246.529,
+   "label": "zoom 1.5x (manual)",
+   "kind": "zoom"
+  },
+  {
+   "start": 248.516,
+   "end": 248.826,
+   "x": 0.1202,
+   "y": 0.263,
+   "w": 0.1193,
+   "h": 0.0418,
+   "label": "click open to do list",
+   "kind": "target"
+  },
+  {
+   "start": 252.635,
+   "end": 252.871,
+   "x": 0.7932,
+   "y": 0.2116,
+   "w": 0.0631,
+   "h": 0.0361,
+   "label": "click open patient tracking",
+   "kind": "target"
+  },
+  {
+   "start": 256.486,
+   "end": 256.716,
+   "x": 0.6632,
+   "y": 0.2069,
+   "w": 0.0639,
+   "h": 0.0304,
+   "label": "click med graphs tab",
+   "kind": "target"
+  },
+  {
+   "start": 266.867,
+   "end": 267.083,
+   "x": 0.1202,
+   "y": 0.3067,
+   "w": 0.1193,
+   "h": 0.0418,
+   "label": "click patient medical history",
+   "kind": "target"
+  },
+  {
+   "start": 270.735,
+   "end": 270.938,
+   "x": 0.378,
+   "y": 0.2546,
+   "w": 0.0995,
+   "h": 0.0418,
+   "label": "click history consultations filter",
+   "kind": "target"
+  },
+  {
+   "start": 274.185,
+   "end": 274.427,
+   "x": 0.1202,
+   "y": 0.3505,
+   "w": 0.1193,
+   "h": 0.0418,
+   "label": "click open sharing & privacy",
+   "kind": "target"
+  },
+  {
+   "start": 278.267,
+   "end": 278.461,
+   "x": 0.7896,
+   "y": 0.1833,
+   "w": 0.0667,
+   "h": 0.0361,
+   "label": "click toggle screen privacy on",
+   "kind": "target"
+  },
+  {
+   "start": 281.369,
+   "end": 281.549,
+   "x": 0.7872,
+   "y": 0.1833,
+   "w": 0.0691,
+   "h": 0.0361,
+   "label": "click toggle screen privacy off",
+   "kind": "target"
+  },
+  {
+   "start": 295.047,
+   "end": 296.867,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 295.467,
+   "end": 295.667,
+   "x": 0.2528,
+   "y": 0.5692,
+   "w": 0.1982,
+   "h": 0.0542,
+   "label": "click open billing breakdown",
+   "kind": "target"
+  },
+  {
+   "start": 300.683,
+   "end": 300.914,
+   "x": 0.1202,
+   "y": 0.3942,
+   "w": 0.1193,
+   "h": 0.0418,
+   "label": "click patient profile",
+   "kind": "target"
+  },
+  {
+   "start": 304.096,
+   "end": 305.919,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 304.516,
+   "end": 304.719,
+   "x": 0.0843,
+   "y": 0.463,
+   "w": 0.4285,
+   "h": 0.1049,
+   "label": "click expand records and care",
+   "kind": "target"
+  }
+ ],
+ "spans": [
+  {
+   "start": 0.067,
+   "end": 3.067,
+   "label": "careOS — Dual-portal private practice & patient records",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 5.888,
+   "end": 8.688,
+   "label": "Doctor portal — sign in to the clinic",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.035,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 16.57,
+   "end": 19.77,
+   "label": "Clinic home — today's schedule, live requests & upcoming visits",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 26.22,
+   "end": 29.22,
+   "label": "Consent-gated access — QR check-in or 24-hour code",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 32.136,
+   "end": 34.936,
+   "label": "Patient directory & walk-in onboarding",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 39.919,
+   "end": 42.919,
+   "label": "Complete medical timeline & medication calendar",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 46.751,
+   "end": 49.751,
+   "label": "Filter consultations, prescriptions, labs & tasks",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 53.256,
+   "end": 56.256,
+   "label": "Interactive patient monitoring graphs & logbooks",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 68.599,
+   "end": 71.799,
+   "label": "Full live consultation — Elena Vance (PID-1008)",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 79.515,
+   "end": 82.715,
+   "label": "Structured vitals, symptoms & clinical findings",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 102.276,
+   "end": 105.276,
+   "label": "Clinical impressions & auto-saved local draft",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 120.681,
+   "end": 124.081,
+   "label": "e-Prescription — smart autocomplete, frequency & meal tags",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 138.597,
+   "end": 141.597,
+   "label": "Order diagnostics linked directly to patient checklist",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 153.683,
+   "end": 156.483,
+   "label": "Vaccinations, structured monitoring plans & referrals",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 157.004,
+   "end": 160.204,
+   "label": "Consultation billing, medical certificates & cryptographic sign-off",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 172.696,
+   "end": 175.896,
+   "label": "Signed consultation summary — prescriptions, orders & PDF report",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 179.506,
+   "end": 182.306,
+   "label": "Clinic history — searchable archive with PDF export",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 183.567,
+   "end": 186.767,
+   "label": "Practice analytics — consultation volume & top prescribed medicines",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 203.565,
+   "end": 206.365,
+   "label": "Clinic hours, home visits & colleague invites",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 218.597,
+   "end": 221.797,
+   "label": "Patient portal — Elena sees her new prescription & orders instantly",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.035,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 229.179,
+   "end": 232.179,
+   "label": "Patient home — approved visit, daily doses & pending tasks",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 235.844,
+   "end": 238.844,
+   "label": "Book same-day or upcoming clinic & home visits",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 246.134,
+   "end": 249.134,
+   "label": "Patient to-do checklist & stackable medication graphs",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 260.484,
+   "end": 263.284,
+   "label": "At-home blood pressure & heart rate tracking",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 263.796,
+   "end": 266.596,
+   "label": "Self-report symptoms, treatments & outside scans",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 267.848,
+   "end": 270.648,
+   "label": "Longitudinal medical history with instant filters",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 273.292,
+   "end": 276.292,
+   "label": "QR check-in, screen privacy mode & clinician access",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 283.912,
+   "end": 286.712,
+   "label": "My Circle — delegated family chart permissions",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 287.39,
+   "end": 290.39,
+   "label": "Active prescriptions, statements & vaccination records",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  }
+ ]
+}

@@ -1,0 +1,355 @@
+{
+ "points": [
+  {
+   "t": 2.365,
+   "x": 0.6857,
+   "y": 0.8813,
+   "label": "type doctor email",
+   "kind": "type",
+   "duration": 1.456
+  },
+  {
+   "t": 6.031,
+   "x": 0.6846,
+   "y": 0.2965,
+   "label": "type doctor password",
+   "kind": "type",
+   "duration": 0.805
+  },
+  {
+   "t": 9.003,
+   "x": 0.6819,
+   "y": 0.4519,
+   "label": "click doctor sign in",
+   "kind": "click"
+  },
+  {
+   "t": 16.777,
+   "x": 0.8091,
+   "y": 0.3778,
+   "label": "click open Elena Vance details",
+   "kind": "click"
+  },
+  {
+   "t": 21.003,
+   "x": 0.8103,
+   "y": 0.5361,
+   "label": "click approve Elena Vance visit",
+   "kind": "click"
+  },
+  {
+   "t": 24.458,
+   "x": 0.806,
+   "y": 0.5549,
+   "label": "click open Marcus Patel details",
+   "kind": "click"
+  },
+  {
+   "t": 27.815,
+   "x": 0.8215,
+   "y": 0.7772,
+   "label": "click open reschedule form",
+   "kind": "click"
+  },
+  {
+   "t": 31.065,
+   "x": 0.8621,
+   "y": 0.8878,
+   "label": "click open day picker",
+   "kind": "click"
+  },
+  {
+   "t": 40.203,
+   "x": 0.8602,
+   "y": 0.5793,
+   "label": "click open time picker",
+   "kind": "click"
+  },
+  {
+   "t": 49.534,
+   "x": 0.8118,
+   "y": 0.363,
+   "label": "click confirm move visit",
+   "kind": "click"
+  },
+  {
+   "t": 53.204,
+   "x": 0.8113,
+   "y": 0.5527,
+   "label": "click open Priya Nair details",
+   "kind": "click"
+  },
+  {
+   "t": 56.53,
+   "x": 0.8859,
+   "y": 0.7101,
+   "label": "click open decline form",
+   "kind": "click"
+  },
+  {
+   "t": 59.064,
+   "x": 0.8611,
+   "y": 0.8969,
+   "label": "type decline note",
+   "kind": "type",
+   "duration": 2.968
+  },
+  {
+   "t": 66.906,
+   "x": 0.8227,
+   "y": 0.5798,
+   "label": "click confirm decline visit",
+   "kind": "click"
+  }
+ ],
+ "regions": [
+  {
+   "start": 1.945,
+   "end": 4.218,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 2.365,
+   "end": 3.821,
+   "x": 0.5179,
+   "y": 0.8477,
+   "w": 0.3338,
+   "h": 0.0685,
+   "label": "type doctor email",
+   "kind": "target"
+  },
+  {
+   "start": 5.611,
+   "end": 32.265,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 6.031,
+   "end": 6.836,
+   "x": 0.5179,
+   "y": 0.2592,
+   "w": 0.3338,
+   "h": 0.0685,
+   "label": "type doctor password",
+   "kind": "target"
+  },
+  {
+   "start": 7.833,
+   "end": 9.003,
+   "x": 0.5179,
+   "y": 0.4189,
+   "w": 0.3338,
+   "h": 0.0685,
+   "label": "click doctor sign in",
+   "kind": "target"
+  },
+  {
+   "start": 13.757,
+   "end": 15.957,
+   "x": 0.7127,
+   "y": 0.1869,
+   "w": 0.244,
+   "h": 0.7661,
+   "label": "highlight css section[aria-labelledby=\"upcoming-heading\"]",
+   "kind": "highlight"
+  },
+  {
+   "start": 16.548,
+   "end": 16.777,
+   "x": 0.7777,
+   "y": 0.3539,
+   "w": 0.0594,
+   "h": 0.0457,
+   "label": "click open Elena Vance details",
+   "kind": "target"
+  },
+  {
+   "start": 19.897,
+   "end": 21.003,
+   "x": 0.7777,
+   "y": 0.5079,
+   "w": 0.0666,
+   "h": 0.0514,
+   "label": "click approve Elena Vance visit",
+   "kind": "target"
+  },
+  {
+   "start": 24.265,
+   "end": 24.458,
+   "x": 0.7777,
+   "y": 0.5322,
+   "w": 0.0594,
+   "h": 0.0457,
+   "label": "click open Marcus Patel details",
+   "kind": "target"
+  },
+  {
+   "start": 27.6,
+   "end": 27.815,
+   "x": 0.7777,
+   "y": 0.749,
+   "w": 0.0835,
+   "h": 0.0514,
+   "label": "click open reschedule form",
+   "kind": "target"
+  },
+  {
+   "start": 30.831,
+   "end": 31.065,
+   "x": 0.7777,
+   "y": 0.8518,
+   "w": 0.1685,
+   "h": 0.0685,
+   "label": "click open day picker",
+   "kind": "target"
+  },
+  {
+   "start": 34.877,
+   "end": 36.711,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 39.56,
+   "end": 41.403,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 39.98,
+   "end": 40.203,
+   "x": 0.7777,
+   "y": 0.5438,
+   "w": 0.1685,
+   "h": 0.0685,
+   "label": "click open time picker",
+   "kind": "target"
+  },
+  {
+   "start": 44.092,
+   "end": 63.232,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 48.246,
+   "end": 49.534,
+   "x": 0.7777,
+   "y": 0.3396,
+   "w": 0.0723,
+   "h": 0.0514,
+   "label": "click confirm move visit",
+   "kind": "target"
+  },
+  {
+   "start": 53.012,
+   "end": 53.204,
+   "x": 0.7777,
+   "y": 0.5322,
+   "w": 0.0594,
+   "h": 0.0457,
+   "label": "click open Priya Nair details",
+   "kind": "target"
+  },
+  {
+   "start": 56.331,
+   "end": 56.53,
+   "x": 0.8506,
+   "y": 0.6863,
+   "w": 0.0614,
+   "h": 0.0514,
+   "label": "click open decline form",
+   "kind": "target"
+  },
+  {
+   "start": 59.064,
+   "end": 62.032,
+   "x": 0.7777,
+   "y": 0.8518,
+   "w": 0.1685,
+   "h": 0.0942,
+   "label": "type decline note",
+   "kind": "target"
+  },
+  {
+   "start": 65.377,
+   "end": 68.106,
+   "label": "zoom 1.5x (auto)",
+   "kind": "zoom"
+  },
+  {
+   "start": 65.797,
+   "end": 66.906,
+   "x": 0.7777,
+   "y": 0.5524,
+   "w": 0.0822,
+   "h": 0.0514,
+   "label": "click confirm decline visit",
+   "kind": "target"
+  }
+ ],
+ "spans": [
+  {
+   "start": 0.054,
+   "end": 2.854,
+   "label": "careOS — Sign in to the Doctor Portal",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.035,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 11.721,
+   "end": 14.921,
+   "label": "Clinic Home — Today's schedule & Upcoming appointment requests",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.035,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 15.771,
+   "end": 18.771,
+   "label": "Approve an upcoming appointment request",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.035,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 23.736,
+   "end": 27.136,
+   "label": "Reschedule an upcoming appointment to a new day & time",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 52.267,
+   "end": 55.667,
+   "label": "Decline an upcoming appointment with a note for the patient",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  },
+  {
+   "start": 69.62,
+   "end": 72.62,
+   "label": "Updated schedule — Approved, Rescheduled & Declined synced live",
+   "kind": "caption",
+   "x": 0.15,
+   "y": 0.885,
+   "w": 0.7,
+   "h": 0.08
+  }
+ ]
+}
