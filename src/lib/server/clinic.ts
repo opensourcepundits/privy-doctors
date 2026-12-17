@@ -522,7 +522,7 @@ export async function patientAppointments(patientId: number) {
 			JOIN doctors d ON d.id = a.doctor_id
 			WHERE a.patient_id = ${patientId}
 			  AND a.starts_at::date >= ${CLINIC_DAY}::date
-			  AND a.status NOT IN ('cancelled', 'declined')
+			  AND a.status <> 'declined'
 			ORDER BY a.starts_at
 		`;
 	} catch (err) {
@@ -534,7 +534,7 @@ export async function patientAppointments(patientId: number) {
 			JOIN doctors d ON d.id = a.doctor_id
 			WHERE a.patient_id = ${patientId}
 			  AND a.starts_at::date >= ${CLINIC_DAY}::date
-			  AND a.status NOT IN ('cancelled', 'declined')
+			  AND a.status <> 'declined'
 			ORDER BY a.starts_at
 		`;
 	}
@@ -552,7 +552,7 @@ export async function upcomingForDoctor(doctorId: number) {
 		JOIN patients p ON p.id = a.patient_id
 		WHERE a.doctor_id = ${doctorId}
 		  AND a.starts_at::date > ${CLINIC_DAY}
-		  AND a.status NOT IN ('cancelled', 'declined')
+		  AND a.status <> 'declined'
 		ORDER BY a.starts_at
 	`;
 	return presentEach(rows);
@@ -920,7 +920,7 @@ export async function taskVisits(patientId: number) {
 			JOIN doctors d ON d.id = a.doctor_id
 			WHERE a.patient_id = ${patientId}
 			  AND a.starts_at::date >= ${CLINIC_DAY}::date
-			  AND a.status NOT IN ('cancelled', 'declined')
+			  AND a.status <> 'declined'
 			ORDER BY a.starts_at
 		`;
 	} catch (err) {
@@ -932,7 +932,7 @@ export async function taskVisits(patientId: number) {
 			JOIN doctors d ON d.id = a.doctor_id
 			WHERE a.patient_id = ${patientId}
 			  AND a.starts_at::date >= ${CLINIC_DAY}::date
-			  AND a.status NOT IN ('cancelled', 'declined')
+			  AND a.status <> 'declined'
 			ORDER BY a.starts_at
 		`;
 	}

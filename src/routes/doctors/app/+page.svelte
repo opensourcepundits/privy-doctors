@@ -267,7 +267,7 @@
 					{#each schedule.upcoming as visit (visit.id)}
 						{@const date = dayParts(visit.starts_at)}
 						{@const marker = appointmentStatus(visit.status)}
-						<li class="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3 border-b border-line px-3 py-3 last:border-b-0">
+						<li class={['grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3 border-b border-line px-3 py-3 last:border-b-0', visit.status === 'cancelled' && 'bg-surface-subtle/60']}>
 							<div class="rounded-md border border-line py-1 text-center">
 								<p class="kicker !text-[10px]">{date.weekday}</p>
 								<p class="nums text-lg leading-tight font-medium text-ink">{date.day}</p>

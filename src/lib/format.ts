@@ -344,7 +344,7 @@ export function appointmentStatus(status: string): { label: string; tone: 'brand
 		case 'rescheduled':
 			return { label: 'Rescheduled', tone: 'brand' };
 		case 'cancelled':
-			return { label: 'Cancelled', tone: 'muted' };
+			return { label: 'Cancelled', tone: 'urgent' };
 		default:
 			return { label: 'Scheduled', tone: 'brand' };
 	}
