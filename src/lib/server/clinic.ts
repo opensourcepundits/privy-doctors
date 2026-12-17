@@ -1671,7 +1671,17 @@ export async function claimColleagueInvite(
 }
 
 function patientHaystack(patient: PatientRow) {
-	return [patient.first_name, patient.last_name, patient.other_names, `${patient.first_name} ${patient.last_name}`, patient.pid, patient.nic, patient.passport]
+	return [
+		patient.last_name,
+		patient.first_name,
+		patient.other_names,
+		`${patient.first_name} ${patient.last_name}`,
+		`${patient.last_name}, ${patient.first_name}`,
+		patient.pid,
+		patient.nic,
+		patient.passport,
+		patient.phone
+	]
 		.filter(Boolean)
 		.join('\n')
 		.toLowerCase();
@@ -1682,7 +1692,12 @@ async function filterPatients<T extends PatientRow>(rows: T[], query: string) {
 	const needle = query.trim().toLowerCase();
 	const visible = opened.filter((row) => !row.shredded);
 	const matched = needle ? visible.filter((row) => patientHaystack(row).includes(needle)) : visible;
-	matched.sort((a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name) || a.id - b.id);
+	matched.sort(
+		(a, b) =>
+			a.last_name.trim().localeCompare(b.last_name.trim(), undefined, { sensitivity: 'base' }) ||
+			a.first_name.trim().localeCompare(b.first_name.trim(), undefined, { sensitivity: 'base' }) ||
+			a.id - b.id
+	);
 	return matched;
 }
 
@@ -1704,6 +1719,294 @@ export async function patientsForDoctor(doctorId: number, query: string) {
 		ORDER BY p.id
 	`;
 	return filterPatients(rows, query);
+}
+
+export type DoctorPatientChartItem = {
+	kind: 'consult' | 'encounter';
+	id: number;
+	code: string;
+	when: Date | string;
+	title: string;
+	status: string;
+	summary: string;
+	href: string;
+};
+
+export type DoctorPatientPrescriptionItem = {
+	id: number;
+	name: string;
+	strength: string | null;
+	frequency: string | null;
+	schedule_detail: string | null;
+	sig: string | null;
+	completes_on: Date | string | null;
+};
+
+export type DoctorPatientPrescription = {
+	id: number;
+	code: string;
+	ordered_at: Date | string;
+	status: string;
+	course_label: string | null;
+	completes_on: Date | string | null;
+	items: DoctorPatientPrescriptionItem[];
+	photoCount: number;
+	href: string;
+};
+
+export type DoctorPatientWithRecords = {
+	id: number;
+	pid: string;
+	first_name: string;
+	last_name: string;
+	other_names: string | null;
+	dob: Date | string | null;
+	sex: string;
+	blood_type: string | null;
+	phone: string | null;
+	allergies: string[];
+	conditions: string[];
+	charts: DoctorPatientChartItem[];
+	prescriptions: DoctorPatientPrescription[];
+	labCount: number;
+	certificateCount: number;
+};
+
+export async function patientsForDoctorWithRecords(
+	doctor: { id: number; name: string },
+	query = ''
+): Promise<DoctorPatientWithRecords[]> {
+	const patients = await patientsForDoctor(doctor.id, query);
+	if (!patients.length) return [];
+	const patientIds = patients.map((p) => p.id);
+	const rxPrefix = `RX-${doctor.id}-%`;
+
+	const [rawConsults, rawEncounters, rawPrescriptions, rawRxItems, photoCounts, labCounts, certCounts] = await Promise.all([
+		client<
+			{
+				id: number;
+				patient_id: number;
+				code: string;
+				status: string;
+				narrative: string | null;
+				started_at: Date | string;
+			}[]
+		>`
+			SELECT id, patient_id, code, status, narrative, started_at
+			FROM consultations
+			WHERE doctor_id = ${doctor.id}
+			  AND patient_id = ANY(${patientIds})
+			  AND edit_copy = false
+			  AND NOT COALESCE(eyes_only, false)
+			ORDER BY started_at DESC, id DESC
+		`,
+		client<
+			{
+				id: number;
+				patient_id: number;
+				consultation_id: number | null;
+				occurred_on: Date | string;
+				focus: string;
+				findings: string | null;
+				status: string;
+				started_at: Date | string | null;
+			}[]
+		>`
+			SELECT e.id, e.patient_id, e.consultation_id, e.occurred_on, e.focus, e.findings, e.status, c.started_at
+			FROM encounters e
+			LEFT JOIN consultations c ON c.id = e.consultation_id
+			WHERE e.patient_id = ANY(${patientIds})
+			  AND NOT COALESCE(e.eyes_only, false)
+			  AND (c.doctor_id = ${doctor.id} OR e.doctor_name ILIKE ${doctor.name} || '%')
+			ORDER BY COALESCE(c.started_at, e.occurred_on::timestamptz) DESC, e.id DESC
+		`,
+		client<
+			{
+				id: number;
+				patient_id: number;
+				code: string;
+				ordered_at: Date | string;
+				status: string;
+				course_label: string | null;
+				completes_on: Date | string | null;
+			}[]
+		>`
+			SELECT id, patient_id, code, ordered_at, status, course_label, completes_on
+			FROM prescriptions
+			WHERE patient_id = ANY(${patientIds})
+			  AND NOT COALESCE(eyes_only, false)
+			  AND (prescriber ILIKE ${doctor.name} || '%' OR code LIKE ${rxPrefix})
+			ORDER BY ordered_at DESC, id DESC
+		`,
+		client<
+			{
+				id: number;
+				prescription_id: number;
+				patient_id: number;
+				name: string;
+				strength: string | null;
+				frequency: string | null;
+				schedule_detail: string | null;
+				sig: string | null;
+				completes_on: Date | string | null;
+			}[]
+		>`
+			SELECT i.id, i.prescription_id, p.patient_id, i.name, i.strength, i.frequency, i.schedule_detail, i.sig, i.completes_on
+			FROM prescription_items i
+			JOIN prescriptions p ON p.id = i.prescription_id
+			WHERE p.patient_id = ANY(${patientIds})
+			  AND NOT COALESCE(p.eyes_only, false)
+			  AND (p.prescriber ILIKE ${doctor.name} || '%' OR p.code LIKE ${rxPrefix})
+			ORDER BY i.sort_order, i.id
+		`,
+		client<{ patient_id: number; code: string; legacy_code: string; count: number }[]>`
+			SELECT c.patient_id,
+				('RX-' || c.doctor_id::text || '-' || regexp_replace(p.pid, '^PID-', '') || '-' || c.id::text) AS code,
+				('RX-' || c.id::text) AS legacy_code,
+				COUNT(*)::int AS count
+			FROM prescription_photos ph
+			JOIN consultations c ON c.id = ph.consultation_id
+			JOIN patients p ON p.id = c.patient_id
+			WHERE c.doctor_id = ${doctor.id}
+			  AND c.patient_id = ANY(${patientIds})
+			  AND NOT COALESCE(c.eyes_only, false)
+			GROUP BY c.patient_id, c.doctor_id, p.pid, c.id
+		`,
+		client<{ patient_id: number; count: number }[]>`
+			SELECT patient_id, COUNT(*)::int AS count
+			FROM labs
+			WHERE patient_id = ANY(${patientIds})
+			  AND NOT COALESCE(eyes_only, false)
+			  AND ordering_md ILIKE ${doctor.name} || '%'
+			GROUP BY patient_id
+		`,
+		client<{ patient_id: number; count: number }[]>`
+			SELECT patient_id, COUNT(*)::int AS count
+			FROM medical_certificates
+			WHERE doctor_id = ${doctor.id}
+			  AND patient_id = ANY(${patientIds})
+			  AND status = 'issued'
+			GROUP BY patient_id
+		`
+	]);
+
+	const [consults, encounters, prescriptions, rxItems] = await Promise.all([
+		presentEach(rawConsults),
+		presentEach(rawEncounters),
+		presentEach(rawPrescriptions),
+		presentEach(rawRxItems)
+	]);
+
+	const consultById = new Map(consults.map((c) => [c.id, c]));
+	const itemsByRx = new Map<number, DoctorPatientPrescriptionItem[]>();
+	for (const item of rxItems) {
+		const list = itemsByRx.get(item.prescription_id) ?? [];
+		list.push({
+			id: item.id,
+			name: item.name,
+			strength: item.strength,
+			frequency: item.frequency,
+			schedule_detail: item.schedule_detail,
+			sig: item.sig,
+			completes_on: item.completes_on
+		});
+		itemsByRx.set(item.prescription_id, list);
+	}
+	const photosByCode = new Map<string, number>();
+	for (const row of photoCounts) {
+		photosByCode.set(`${row.patient_id}:${row.code}`, row.count);
+		photosByCode.set(`${row.patient_id}:${row.legacy_code}`, row.count);
+	}
+	const labCountByPatient = new Map(labCounts.map((row) => [row.patient_id, row.count]));
+	const certCountByPatient = new Map(certCounts.map((row) => [row.patient_id, row.count]));
+	const pidById = new Map(patients.map((p) => [p.id, p.pid]));
+
+	const chartsByPatient = new Map<number, DoctorPatientChartItem[]>();
+	const coveredConsultIds = new Set<number>();
+
+	for (const visit of encounters) {
+		const pid = pidById.get(visit.patient_id);
+		if (!pid) continue;
+		const linked = visit.consultation_id != null ? consultById.get(visit.consultation_id) : undefined;
+		if (linked) coveredConsultIds.add(linked.id);
+		const list = chartsByPatient.get(visit.patient_id) ?? [];
+		list.push({
+			kind: 'encounter',
+			id: visit.id,
+			code: linked?.code ?? '',
+			when: visit.started_at ?? visit.occurred_on,
+			title: (visit.focus ?? '').trim() || 'Consultation',
+			status: visit.status,
+			summary: (visit.findings ?? '').trim().slice(0, 140),
+			href: `/doctor/patients/${pid}/visits/${visit.id}`
+		});
+		chartsByPatient.set(visit.patient_id, list);
+	}
+
+	for (const consult of consults) {
+		if (coveredConsultIds.has(consult.id)) continue;
+		const pid = pidById.get(consult.patient_id);
+		if (!pid) continue;
+		const note = (consult.narrative ?? '').trim();
+		const live = consult.status === 'in_session';
+		const list = chartsByPatient.get(consult.patient_id) ?? [];
+		list.push({
+			kind: 'consult',
+			id: consult.id,
+			code: consult.code,
+			when: consult.started_at,
+			title: note.split('\n')[0]?.slice(0, 80) || (live ? 'Consultation in progress' : 'Signed consultation'),
+			status: consult.status,
+			summary: note.slice(0, 140),
+			href: live ? `/doctor/patients/${pid}/consult` : `/doctor/patients/${pid}/consults/${consult.id}`
+		});
+		chartsByPatient.set(consult.patient_id, list);
+	}
+
+	const rxByPatient = new Map<number, DoctorPatientPrescription[]>();
+	for (const rx of prescriptions) {
+		const pid = pidById.get(rx.patient_id);
+		if (!pid) continue;
+		const list = rxByPatient.get(rx.patient_id) ?? [];
+		list.push({
+			id: rx.id,
+			code: rx.code,
+			ordered_at: rx.ordered_at,
+			status: rx.status,
+			course_label: rx.course_label,
+			completes_on: rx.completes_on,
+			items: itemsByRx.get(rx.id) ?? [],
+			photoCount: photosByCode.get(`${rx.patient_id}:${rx.code}`) ?? 0,
+			href: `/doctor/patients/${pid}/prescriptions/${rx.id}`
+		});
+		rxByPatient.set(rx.patient_id, list);
+	}
+
+	return patients.map((patient) => {
+		const charts = (chartsByPatient.get(patient.id) ?? []).sort(
+			(a, b) => asDate(b.when).getTime() - asDate(a.when).getTime() || b.id - a.id
+		);
+		const patientRx = (rxByPatient.get(patient.id) ?? []).sort(
+			(a, b) => asDate(b.ordered_at).getTime() - asDate(a.ordered_at).getTime() || b.id - a.id
+		);
+		return {
+			id: patient.id,
+			pid: patient.pid,
+			first_name: patient.first_name,
+			last_name: patient.last_name,
+			other_names: patient.other_names,
+			dob: patient.dob,
+			sex: patient.sex,
+			blood_type: patient.blood_type,
+			phone: patient.phone,
+			allergies: Array.isArray(patient.allergies) ? patient.allergies : [],
+			conditions: Array.isArray(patient.conditions) ? patient.conditions : [],
+			charts,
+			prescriptions: patientRx,
+			labCount: labCountByPatient.get(patient.id) ?? 0,
+			certificateCount: certCountByPatient.get(patient.id) ?? 0
+		};
+	});
 }
 
 export async function encountersFor(patientId: number) {

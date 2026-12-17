@@ -9,11 +9,37 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	type ListedPatient = Awaited<typeof data.patients>[number];
+
 	let opened = $state(false);
 	let sex = $derived(form?.sex === 'Female' || form?.sex === 'Male' ? form.sex : '');
 	let registering = $state(false);
+	let searchQuery = $derived(data.q);
+
 	const showNew = $derived(opened || Boolean(form?.offerNew));
-	const searched = $derived(data.q.trim().length > 0);
+	const searched = $derived(searchQuery.trim().length > 0);
+
+	function filterPatients(rows: ListedPatient[], raw: string) {
+		const needle = raw.trim().toLowerCase();
+		if (!needle) return rows;
+		return rows.filter((patient) =>
+			[
+				patient.last_name,
+				patient.first_name,
+				patient.other_names,
+				`${patient.first_name} ${patient.last_name}`,
+				`${patient.last_name}, ${patient.first_name}`,
+				patient.pid,
+				patient.nic,
+				patient.passport,
+				patient.phone
+			]
+				.filter(Boolean)
+				.join('\n')
+				.toLowerCase()
+				.includes(needle)
+		);
+	}
 
 	function identity(patient: { nic: string | null; passport: string | null; phone: string | null }) {
 		const parts = [
@@ -133,7 +159,7 @@
 	</form>
 {/if}
 
-<form class="px-4 pt-4 lg:max-w-xl lg:px-0" method="GET" role="search">
+<form class="px-4 pt-4 lg:max-w-xl lg:px-0" method="GET" role="search" onsubmit={(event) => event.preventDefault()}>
 	{#if data.intent === 'consult'}
 		<input type="hidden" name="intent" value="consult" />
 	{/if}
@@ -144,7 +170,7 @@
 			class="field field-search"
 			id="solo-consult-patient-search"
 			name="q"
-			value={data.q}
+			bind:value={searchQuery}
 			autocomplete="off"
 			placeholder="Search by name, PID, NIC, passport, or phone"
 		/>
@@ -161,13 +187,21 @@
 {#await data.patients}
 	<div class="px-4 py-4 lg:px-0"><Skeleton count={4} /></div>
 {:then patients}
-	<p class="mx-4 mt-3 text-sm text-muted lg:mx-0">
-		{searched ? 'Matching patients' : 'Your patients'} · <span class="nums">{patients.length}</span> {patients.length === 1 ? 'patient' : 'patients'}
-	</p>
+	{@const filtered = filterPatients(patients, searchQuery)}
+	<div class="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted lg:mx-0">
+		<p>
+			{searched ? 'Matching patients' : 'Your patients'} · <span class="nums">{filtered.length}</span> {filtered.length === 1 ? 'patient' : 'patients'}
+		</p>
+		{#if searched}
+			<button class="font-semibold text-brand hover:underline" type="button" onclick={() => (searchQuery = '')}>
+				Clear search
+			</button>
+		{/if}
+	</div>
 
 	{#if data.intent === 'consult'}
 		<section class="cards-2 px-4 py-4 lg:px-0">
-			{#each patients as patient (patient.pid)}
+			{#each filtered as patient (patient.pid)}
 				<form class="card lg:flex lg:items-center lg:justify-between lg:gap-6" method="POST" action="?intent=consult&/start">
 					<input type="hidden" name="pid" value={patient.pid} />
 					<div class="flex min-w-0 items-center gap-3">
@@ -195,7 +229,7 @@
 		</section>
 	{:else}
 		<section class="cards-2 px-4 py-4 lg:px-0">
-			{#each patients as patient (patient.pid)}
+			{#each filtered as patient (patient.pid)}
 				<a class="card card-fill card-interactive" href="/doctors/app/patients/{patient.pid}">
 					<div class="flex items-center gap-3">
 						<div class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-soft font-bold text-brand">

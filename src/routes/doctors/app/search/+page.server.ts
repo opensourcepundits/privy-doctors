@@ -9,14 +9,14 @@ const sexes = ['Female', 'Male'] as const;
 export function load({ url, locals }: { url: URL; locals: App.Locals }) {
 	const q = url.searchParams.get('q') ?? '';
 	const intent = url.searchParams.get('intent');
-	return { q, intent, patients: roster(locals, q) };
+	return { q, intent, patients: roster(locals) };
 }
 
-async function roster(locals: App.Locals, q: string) {
+async function roster(locals: App.Locals) {
 	if (!locals.user || locals.user.role !== 'doctor') return [];
 	const doctor = await doctorForUser(locals.user.id);
 	if (!doctor) return [];
-	return soloPatientsForDoctor(doctor.id, q);
+	return soloPatientsForDoctor(doctor.id);
 }
 
 export const actions = {
