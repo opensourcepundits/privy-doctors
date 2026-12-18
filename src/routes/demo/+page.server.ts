@@ -40,10 +40,19 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		initialPortal = 'patient';
 	}
 
+	const videoCdnBase = (
+		process.env.DEMO_VIDEO_CDN_URL ??
+		process.env.PUBLIC_DEMO_VIDEO_CDN_URL ??
+		''
+	)
+		.trim()
+		.replace(/\/+$/, '');
+
 	return {
 		userRole: user?.role ?? null,
 		initialPortal,
 		backHref,
-		backLabel
+		backLabel,
+		videoCdnBase
 	};
 };

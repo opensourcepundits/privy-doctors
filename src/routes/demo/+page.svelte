@@ -4,6 +4,8 @@
 	import {
 		DOCTOR_DEMO_FEATURES,
 		PATIENT_DEMO_FEATURES,
+		resolveDemoMediaSrc,
+		type DemoMediaChapter,
 		type DemoPortal,
 		type DemoViewport
 	} from '#lib/demo-features';
@@ -19,6 +21,9 @@
 	let viewByFeature = $state<Record<string, DemoViewport>>(
 		Object.fromEntries(allFeatures.map((feature) => [feature.id, 'web']))
 	);
+
+	const videoRefs: Record<string, HTMLVideoElement | null> = {};
+	let currentTimeByKey = $state<Record<string, number>>({});
 
 	const activeFeatures = $derived(
 		activePortal === 'doctor' ? DOCTOR_DEMO_FEATURES : PATIENT_DEMO_FEATURES
@@ -43,9 +48,9 @@
 		activePortal === 'doctor'
 			? {
 					kicker: 'Doctor portal guide',
-					title: 'Every clinical feature, side by side on web and mobile.',
+					title: 'Every clinical workflow, step by step on web and mobile.',
 					summary:
-						'Explore how clinicians manage daily bookings, unlock consent-gated charts (including delegated approvals through My Circle), inspect the full medical timeline, run consultations, write e-prescriptions, and track patient follow-up tasks.',
+						'Walk through daily schedule & booking controls, practice analytics, patient directory and chart timelines, live clinical intake, structured e-prescriptions, diagnostic & vaccination orders, itemized billing, medical certificates, sign-off review, and clinic/at-home visitation hours.',
 					indexLabel: 'Doctor features index'
 				}
 			: {
@@ -69,6 +74,39 @@
 		for (const feature of activeFeatures) {
 			viewByFeature[feature.id] = next;
 		}
+	}
+
+	function mediaKey(featureId: string, view: DemoViewport): string {
+		return `${featureId}:${view}`;
+	}
+
+	function bindVideo(key: string) {
+		return (node: HTMLVideoElement) => {
+			videoRefs[key] = node;
+			return () => {
+				if (videoRefs[key] === node) {
+					delete videoRefs[key];
+				}
+			};
+		};
+	}
+
+	function seekToChapter(key: string, offsetSec: number) {
+		const video = videoRefs[key];
+		if (!video) return;
+		video.currentTime = offsetSec;
+		currentTimeByKey[key] = offsetSec;
+		void video.play().catch(() => {});
+	}
+
+	function getActiveChapterIndex(chapters: DemoMediaChapter[], currentTime: number): number {
+		let activeIndex = 0;
+		for (let i = 0; i < chapters.length; i += 1) {
+			if (currentTime + 0.15 >= chapters[i].offsetSec) {
+				activeIndex = i;
+			}
+		}
+		return activeIndex;
 	}
 
 	const allView = $derived<DemoViewport | ''>(
@@ -175,13 +213,23 @@
 				{#each activeFeatures as feature (feature.id)}
 					{@const activeView = getView(feature.id)}
 					{@const activeMedia = feature.media[activeView]}
+					{@const key = mediaKey(feature.id, activeView)}
+					{@const videoSrc = resolveDemoMediaSrc(activeMedia, data.videoCdnBase)}
+					{@const chapters = activeMedia.chapters ?? []}
+					{@const activeChapterIdx = chapters.length > 0 ? getActiveChapterIndex(chapters, currentTimeByKey[key] ?? 0) : -1}
 					<section
 						id={feature.id}
 						aria-labelledby="heading-{feature.id}"
 						class="scroll-mt-20 overflow-hidden rounded-lg border border-line bg-surface"
 					>
 						<div class="border-b border-line p-5 sm:p-6">
-							<h2 id="heading-{feature.id}" class="display text-xl font-bold text-ink">
+							<div class="flex flex-wrap items-center gap-2">
+								<span class="font-mono text-xs font-semibold text-brand">{feature.number}</span>
+								<span class="text-line-strong" aria-hidden="true">·</span>
+								<span class="kicker text-muted">{feature.category}</span>
+							</div>
+
+							<h2 id="heading-{feature.id}" class="display mt-1.5 text-xl font-bold text-ink">
 								{feature.title}
 							</h2>
 
@@ -216,7 +264,14 @@
 
 						<div class="bg-surface-subtle p-5 sm:p-6">
 							<div class="flex flex-wrap items-center justify-between gap-3">
-								<p class="min-w-0 text-sm font-semibold text-ink">{activeMedia.label}</p>
+								<div class="flex min-w-0 flex-wrap items-center gap-2">
+									<p class="min-w-0 text-sm font-semibold text-ink">{activeMedia.label}</p>
+									{#if activeMedia.duration}
+										<span class="nums inline-flex items-center rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted">
+											{activeMedia.duration}
+										</span>
+									{/if}
+								</div>
 
 								<SegmentedControl
 									mode="group"
@@ -230,7 +285,7 @@
 							</div>
 
 							<div class="mt-4">
-								{#if activeMedia.src}
+								{#if videoSrc}
 									{#if activeView === 'web'}
 										<div class="overflow-hidden rounded-lg border border-line-strong bg-surface shadow-sm">
 											<div class="flex items-center justify-between border-b border-line bg-surface-subtle px-3.5 py-2">
@@ -248,12 +303,16 @@
 											<div class="relative flex aspect-video w-full items-center justify-center bg-brand-wash">
 												<!-- svelte-ignore a11y_media_has_caption -->
 												<video
+													{@attach bindVideo(key)}
 													class="h-full w-full bg-ink object-contain"
 													controls
 													playsinline
 													preload="metadata"
-													src={activeMedia.src}
+													src={videoSrc}
 													poster={activeMedia.poster}
+													ontimeupdate={(e) => {
+														currentTimeByKey[key] = e.currentTarget.currentTime;
+													}}
 												></video>
 											</div>
 										</div>
@@ -269,12 +328,16 @@
 												<div class="relative flex aspect-[9/17] w-full items-center justify-center overflow-hidden rounded-[1.4rem] bg-brand-wash">
 													<!-- svelte-ignore a11y_media_has_caption -->
 													<video
+														{@attach bindVideo(key)}
 														class="h-full w-full rounded-[1.1rem] bg-ink object-cover"
 														controls
 														playsinline
 														preload="metadata"
-														src={activeMedia.src}
+														src={videoSrc}
 														poster={activeMedia.poster}
+														ontimeupdate={(e) => {
+															currentTimeByKey[key] = e.currentTarget.currentTime;
+														}}
 													></video>
 												</div>
 
@@ -295,12 +358,47 @@
 													{activeView === 'web' ? 'Desktop walkthrough video' : 'Mobile walkthrough video'}
 												</p>
 												<p class="mt-0.5 text-xs leading-relaxed text-muted">{activeMedia.caption}</p>
+												{#if activeMedia.filename}
+													<p class="mt-1.5 font-mono text-[11px] text-ink-secondary">
+														Clip: <span class="rounded bg-surface px-1.5 py-0.5">{activeMedia.filename}</span>
+													</p>
+												{/if}
 											</div>
 										</div>
 										<span class="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-line-strong bg-surface px-2.5 py-1 font-mono text-[11px] font-medium text-muted">
 											<span class="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true"></span>
-											Recording coming soon
+											{activeMedia.filename ? 'Ready for CDN upload' : 'Recording coming soon'}
 										</span>
+									</div>
+								{/if}
+
+								{#if chapters.length > 1}
+									<div class="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Video chapters for {feature.title}">
+										<span class="mr-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
+											In this clip
+										</span>
+										{#each chapters as chapter, idx (chapter.offsetSec)}
+											{#if videoSrc}
+												<button
+													type="button"
+													onclick={() => seekToChapter(key, chapter.offsetSec)}
+													class={[
+														'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+														idx === activeChapterIdx
+															? 'border-brand bg-brand-wash text-brand-strong'
+															: 'border-line bg-surface text-muted hover:border-brand hover:text-ink'
+													]}
+												>
+													<span class="nums font-mono text-[11px] text-brand">{chapter.timestamp}</span>
+													<span>{chapter.label}</span>
+												</button>
+											{:else}
+												<span class="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-muted">
+													<span class="nums font-mono text-[11px] text-brand">{chapter.timestamp}</span>
+													<span>{chapter.label}</span>
+												</span>
+											{/if}
+										{/each}
 									</div>
 								{/if}
 							</div>

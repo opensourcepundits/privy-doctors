@@ -1,11 +1,26 @@
 export type DemoPortal = 'doctor' | 'patient';
 export type DemoViewport = 'web' | 'mobile';
 
+export interface DemoMediaChapter {
+	/** Offset in seconds from the start of this clip. */
+	offsetSec: number;
+	/** Display timestamp relative to this clip (e.g. '0:08'). */
+	timestamp: string;
+	/** Exact phase title shown in the video clip. */
+	label: string;
+}
+
 export interface DemoMediaSlot {
 	label: string;
 	caption: string;
-	/** Populate with a video URL (e.g. '/videos/doctor-schedule-web.mp4') once recorded. */
+	/** Direct video URL override (e.g. a per-file CDN URL). Takes priority over `cdnBase + filename`. */
 	src?: string;
+	/** Expected filename when serving clips from a shared `DEMO_VIDEO_CDN_URL` base URL. */
+	filename?: string;
+	/** Formatted clip duration (e.g. '0:59'). */
+	duration?: string;
+	/** Chapters demonstrated inside this clip, with offsets relative to clip start. */
+	chapters?: DemoMediaChapter[];
 	poster?: string;
 }
 
@@ -33,6 +48,33 @@ export interface DemoFeature {
 	};
 }
 
+/**
+ * Optional per-clip CDN URL overrides for the Doctor portal web walkthrough clips.
+ * Either set `DEMO_VIDEO_CDN_URL` in your environment (when all uploaded clips share one base URL
+ * and keep their generated filenames), or paste each uploaded clip's full CDN URL here.
+ */
+export const DOCTOR_DEMO_VIDEO_URLS: Record<string, string | undefined> = {
+	schedule: undefined,
+	'practice-analytics': undefined,
+	'patient-directory-timeline': undefined,
+	'clinical-intake': undefined,
+	eprescriptions: undefined,
+	'diagnostics-vaccinations': undefined,
+	'billing-certificates-signoff': undefined,
+	'saved-consultation': undefined,
+	'clinic-visitation-hours': undefined
+};
+
+export function resolveDemoMediaSrc(slot: DemoMediaSlot, cdnBase: string): string | undefined {
+	const direct = slot.src?.trim();
+	if (direct) return direct;
+	const base = cdnBase.trim().replace(/\/+$/, '');
+	if (base && slot.filename) {
+		return `${base}/${slot.filename}`;
+	}
+	return undefined;
+}
+
 export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 	{
 		id: 'schedule',
@@ -41,353 +83,382 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 		title: 'Daily Schedule & Bookings',
 		icon: 'calendar_today',
 		summary:
-			'Start every clinic day from a single overview showing your next patient, remaining visits, and upcoming bookings across the next three weeks. Respond to booking requests without leaving the home screen.',
+			'Manage today’s visit queue and upcoming appointments from the clinic home screen. Reschedule same-day visits into open slots, cancel upcoming appointments with a note to the patient, or move future bookings directly onto today’s schedule.',
 		highlights: [
 			{
-				label: 'Today & upcoming queue',
+				label: 'Daily clinic schedule overview',
 				detail:
-					'The next scheduled appointment is highlighted at the top with visit reason, patient ID, and one-click chart access.'
+					'See today’s visits with the next patient highlighted, visit reasons, one-click Open chart links, quick actions (+ Start consultation, Scan QR, Invite a Colleague), and instant patient search.'
 			},
 			{
-				label: 'Booking approvals & rescheduling',
+				label: 'Same-day visit rescheduling',
 				detail:
-					'Approve, decline with an optional patient note, or reschedule visits directly into open consultation slots.'
+					'Open a visit’s booking controls, choose an open time slot from the dropdown, and click Move visit to update the queue immediately.'
 			},
 			{
-				label: 'Quick clinical actions',
+				label: 'Cancel visits with a patient note',
 				detail:
-					'Launch a new consultation, check incoming referrals, scan a patient QR code, or search the patient index immediately.',
-				wide: true
+					'Expand any upcoming appointment’s details, click Cancel visit, and include a note explaining why follow-up is no longer needed.'
+			},
+			{
+				label: 'Move upcoming appointments across days',
+				detail:
+					'Reschedule a future visit by picking a new day (including Today) and time slot so it shifts straight into your active clinic queue.'
 			}
 		],
 		media: {
 			web: {
-				label: 'Clinic home & schedule · Web view',
-				caption: 'Desktop dashboard showing today’s visit queue, upcoming bookings, and inline approval controls.'
+				label: 'Daily schedule & bookings · Web view',
+				caption:
+					'Reviewing today’s visits, rescheduling a same-day slot, canceling an upcoming appointment with a patient note, and moving a future visit to today.',
+				src: DOCTOR_DEMO_VIDEO_URLS.schedule,
+				filename: 'doctor-01-daily-schedule.mp4',
+				duration: '0:59',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Daily Clinic Schedule Overview' },
+					{ offsetSec: 7.75, timestamp: '0:08', label: 'Rescheduling a Same-Day Visit' },
+					{ offsetSec: 20, timestamp: '0:20', label: 'Canceling Visits with Patient Notes' },
+					{ offsetSec: 47.75, timestamp: '0:48', label: 'Moving an Upcoming Appointment' }
+				]
 			},
 			mobile: {
-				label: 'Clinic home & schedule · Mobile view',
+				label: 'Daily schedule & bookings · Mobile view',
 				caption: 'Mobile clinic home with quick actions, patient search bar, and collapsible booking cards.'
 			}
 		}
 	},
 	{
-		id: 'patient-management',
+		id: 'practice-analytics',
 		number: '02',
-		category: 'Patient index',
-		title: 'Patient Management & Onboarding',
-		icon: 'group',
-		summary:
-			'Find any patient by name, PID, NIC, or passport number, manage everyone who has granted you chart access in My Patients, and seamlessly onboard walk-in patients who do not yet have a careOS account.',
-		highlights: [
-			{
-				label: 'My Patients directory',
-				detail:
-					'Dedicated list of all patients who have shared their chart with you, searchable by name or identity document.'
-			},
-			{
-				label: 'Walk-in patients without an account',
-				detail:
-					'Create a clinic chart on the spot using NIC or passport details so consultations are recorded immediately.'
-			},
-			{
-				label: 'Unified Signup Link',
-				detail:
-					'Copy a one-click signup link from the chart to invite the patient later. All prior clinic visits attach automatically to their timeline.'
-			},
-			{
-				label: 'At-a-glance clinical safety',
-				detail:
-					'Demographics, blood type, critical allergy alerts, and record status remain visible at the top of every chart.'
-			}
-		],
-		media: {
-			web: {
-				label: 'Patient management · Web view',
-				caption: 'Searching the patient index, creating a walk-in patient chart, and sharing a signup link on desktop.'
-			},
-			mobile: {
-				label: 'Patient management · Mobile view',
-				caption: 'Looking up patients and registering a new walk-in patient from a phone.'
-			}
-		}
-	},
-	{
-		id: 'access-control',
-		number: '03',
-		category: 'Privacy & consent',
-		title: 'Access Control, QR Unlock & My Circle',
-		icon: 'verified_user',
-		summary:
-			'Every medical record is encrypted and locked by default. Searching a patient never exposes their clinical history until they, or a trusted person they appointed in My Circle, explicitly grant you access.',
-		highlights: [
-			{
-				label: 'Access granted to people',
-				detail:
-					'Patients see every clinician with access and can turn access on or off at any time. Charts clearly reflect granted, pending, or revoked status.'
-			},
-			{
-				label: 'Request, scan QR, or enter access code',
-				detail:
-					'Send an in-portal access request, scan the patient’s profile QR code with the built-in camera scanner, or type a one-time 24-hour access code.'
-			},
-			{
-				label: 'My Circle delegated approval',
-				detail:
-					'Through My Circle, patients can authorize trusted family members or caregivers with granular toggles, including approving doctor access requests on their behalf, viewing their chart, or adding outside treatments and scans.',
-				wide: true,
-				note: {
-					title: 'Why My Circle matters in clinic',
-					body: 'When a patient cannot answer an access request themselves, such as an elderly parent, dependent, or someone in an urgent visit, a trusted member of their My Circle with "Accept doctor requests" enabled can approve your access immediately, with full audit attribution.'
-				}
-			}
-		],
-		media: {
-			web: {
-				label: 'Access control & My Circle · Web view',
-				caption: 'Requesting access to a locked record, entering an access code, and seeing approval from the patient or their My Circle trustee.'
-			},
-			mobile: {
-				label: 'Access control & My Circle · Mobile view',
-				caption: 'Scanning a patient’s QR code with the mobile camera to unlock their chart instantaneously.'
-			}
-		}
-	},
-	{
-		id: 'medical-timeline',
-		number: '04',
-		category: 'Longitudinal record',
-		title: 'Complete Medical Timeline',
-		icon: 'timeline',
-		summary:
-			'Review a patient’s entire medical history in one chronological timeline. Every consultation, lab panel, imaging study, procedure, vaccination, prescription, monitoring log, and patient self-report appears in context.',
-		highlights: [
-			{
-				label: 'Unified chronological feed',
-				detail:
-					'See the full clinical story across clinics and specialties without hunting through disconnected folders.'
-			},
-			{
-				label: 'Focused chart tabs',
-				detail:
-					'Switch smoothly between Timeline, Consults, Prescriptions, Images, Labs, and Tasks without losing your place.'
-			},
-			{
-				label: 'Imaging & lab inspection',
-				detail:
-					'Open imaging studies with vessel notes, calcium scores, and report viewers, or inspect lab panels with reference-range gauges and one-click report acknowledgement.'
-			},
-			{
-				label: 'Direct lab ordering',
-				detail:
-					'Place laboratory panel orders straight from the patient’s Labs tab whenever follow-up work is needed.'
-			}
-		],
-		media: {
-			web: {
-				label: 'Complete medical timeline · Web view',
-				caption: 'Browsing the patient’s full timeline, switching chart tabs, and inspecting lab panels and imaging studies on desktop.'
-			},
-			mobile: {
-				label: 'Complete medical timeline · Mobile view',
-				caption: 'Scrolling the longitudinal medical timeline and opening visit or imaging records on mobile.'
-			}
-		}
-	},
-	{
-		id: 'consultations',
-		number: '05',
-		category: 'Clinical workflow',
-		title: 'Consultations, Notes & Disposition',
-		icon: 'stethoscope',
-		summary:
-			'Conduct structured In-Person or Telehealth consultations with a live session timer, rapid intake logging, clinical narrative notes, billing, and medical certificates, all finalized in a single sign-off flow.',
-		highlights: [
-			{
-				label: 'In-Person & Telehealth sessions',
-				detail:
-					'Switch consultation modality with one tap; an active session banner lets you resume or cancel from anywhere in the portal.'
-			},
-			{
-				label: 'Structured intake + narrative',
-				detail:
-					'Record tagged Vital Signs, Symptoms, and Observations with context alongside your free-text clinical impression.'
-			},
-			{
-				label: 'Medical certificates',
-				detail:
-					'Optionally issue a medical certificate with reason, rest dates (automatically counting certified days), and certificate date.'
-			},
-			{
-				label: 'Flexible billing & sign-off',
-				detail:
-					'Enter a single consultation total or an itemized breakdown of charges, give the visit a clear history title, print a summary, and authorize.'
-			}
-		],
-		media: {
-			web: {
-				label: 'Consultations & disposition · Web view',
-				caption: 'Two-column desktop intake workspace, live timer, medical certificate form, billing, and final authorization.'
-			},
-			mobile: {
-				label: 'Consultations & disposition · Mobile view',
-				caption: 'Logging vitals, symptoms, and finalizing a consultation step-by-step on mobile.'
-			}
-		}
-	},
-	{
-		id: 'prescriptions',
-		number: '06',
-		category: 'Medications',
-		title: 'e-Prescriptions & Written Script Photos',
-		icon: 'prescriptions',
-		summary:
-			'Create clear, structured e-Prescriptions with dosing schedules and meal tags, or upload a photograph of a handwritten prescription directly, keeping every medication order organized and renewable.',
-		highlights: [
-			{
-				label: 'Smart medication autocomplete',
-				detail:
-					'Search medicines ranked by how frequently you prescribe them, with automatic saving of new medication names.'
-			},
-			{
-				label: 'Structured dosing & duration',
-				detail:
-					'Tag frequency, meal timing, and optional per-medicine or overall prescription completion dates.'
-			},
-			{
-				label: 'Written prescription photo capture',
-				detail:
-					'Snap or upload a photo of a handwritten prescription instead of typing each item when speed matters.'
-			},
-			{
-				label: 'Medication notes & one-click renewals',
-				detail:
-					'Review historical prescription orders, inspect prior medication notes, and transmit prescription renewals directly from the chart.'
-			}
-		],
-		media: {
-			web: {
-				label: 'e-Prescriptions · Web view',
-				caption: 'Adding structured medications with frequency and meal tags, or attaching a prescription photo on desktop.'
-			},
-			mobile: {
-				label: 'e-Prescriptions · Mobile view',
-				caption: 'Capturing a written prescription photo and reviewing medication schedules on mobile.'
-			}
-		}
-	},
-	{
-		id: 'tasks-monitoring',
-		number: '07',
-		category: 'Follow-up care',
-		title: 'Tasks, Vaccinations & Monitoring Graphs',
-		icon: 'stacked_line_chart',
-		summary:
-			'Turn consultation orders into actionable patient tasks. Order prioritized diagnostic tests, administer or schedule vaccinations, and prescribe structured monitoring plans with synchronized stackable graphs.',
-		highlights: [
-			{
-				label: 'Diagnostic test tasks',
-				detail:
-					'Assign priority levels to tests; each order appears on the patient’s checklist linked to the visit, and uploaded result PDFs return straight to the chart.'
-			},
-			{
-				label: 'Vaccinations given or ordered',
-				detail:
-					'Record doses administered in clinic (site, lot, date, optional proof photo) onto the Vaccination Card, or queue a future dose on the patient’s to-do list.'
-			},
-			{
-				label: 'Structured monitoring plans',
-				detail:
-					'Prescribe recurring tracking routines (such as blood pressure, heart rate, glucose, temperature, or symptoms) and edit plans anytime.'
-			},
-			{
-				label: 'Stackable graphs & consultation linking',
-				detail:
-					'Compare multiple monitoring plans side-by-side on synchronized stackable charts, and link a patient’s self-started tracking or medicines to your completed consultations.'
-			}
-		],
-		media: {
-			web: {
-				label: 'Tasks & stackable monitoring graphs · Web view',
-				caption: 'Ordering diagnostics, building a monitoring plan, and comparing synchronized stackable graphs on desktop.'
-			},
-			mobile: {
-				label: 'Tasks & stackable monitoring graphs · Mobile view',
-				caption: 'Reviewing patient task completion, vaccination cards, and monitoring trends on mobile.'
-			}
-		}
-	},
-	{
-		id: 'referrals',
-		number: '08',
-		category: 'Care coordination',
-		title: 'Specialist Referrals & Colleague Network',
-		icon: 'diversity_1',
-		summary:
-			'Coordinate seamlessly with fellow clinicians. Refer patients during a consultation from the doctor registry, manage incoming referrals by stage, and invite colleagues to join careOS.',
-		highlights: [
-			{
-				label: 'Outgoing specialist referrals',
-				detail:
-					'Search the doctor registry by name, specialty, or practice and attach a clinical referral note directly inside the consultation.'
-			},
-			{
-				label: 'Incoming referral queue',
-				detail:
-					'View referrals sent to you grouped by Incoming, Consultation started, and Completed, or jump in from the Start consultation dropdown.'
-			},
-			{
-				label: 'Invite a Colleague',
-				detail:
-					'Generate a one-time onboarding link and share it via WhatsApp, Email, SMS, or copy-paste, with the option to rotate the link anytime.',
-				wide: true
-			}
-		],
-		media: {
-			web: {
-				label: 'Referrals & colleague invites · Web view',
-				caption: 'Selecting a specialist from the registry, managing incoming referrals, and inviting a colleague on desktop.'
-			},
-			mobile: {
-				label: 'Referrals & colleague invites · Mobile view',
-				caption: 'Opening an incoming referral and sharing a colleague invite via mobile share sheet.'
-			}
-		}
-	},
-	{
-		id: 'history-analytics',
-		number: '09',
-		category: 'Practice insights',
-		title: 'History, PDF Reports, Practice Data & Hours',
+		category: 'Practice data',
+		title: 'Practice Analytics Overview',
 		icon: 'monitoring',
 		summary:
-			'Keep your practice organized beyond the exam room. Export formatted PDF consultation reports, review prescribing and consultation-time analytics, and configure flexible clinic and home-visit hours.',
+			'Track consultation volume, most prescribed medicines, average visit duration, and total clinic time from the Practice data dashboard, sliding smoothly across selectable reporting windows.',
 		highlights: [
 			{
-				label: 'Consultation history & PDF export',
+				label: 'Interactive reporting period slider',
 				detail:
-					'Revisit any completed consultation and download a clean PDF consultation report in a single click.'
+					'Slide between Week, Month, 3 months, 6 months, and 1 year to inspect trends across any clinic timeframe.'
 			},
 			{
-				label: 'Practice Data dashboard',
+				label: 'Key clinical metrics at a glance',
 				detail:
-					'Inspect consultation volume, most prescribed medicines with distribution bars, average visit duration, and total clinic time across selectable periods.'
+					'Monitor total consultations, your most prescribed medication, average time per recorded visit, and total clinic time.'
 			},
 			{
-				label: 'Clinic & at-home visitation hours',
+				label: 'Prescribed medicines breakdown',
 				detail:
-					'Set up to three separate time ranges per weekday for office visits and at-home visitation from your clinician profile.',
+					'Compare prescribing frequency across medications with visual distribution bars, alongside one-click shortcuts to My patients and Find new patient.',
 				wide: true
 			}
 		],
 		media: {
 			web: {
-				label: 'History, analytics & profile hours · Web view',
-				caption: 'Exporting a PDF report from History, sliding across Practice Data periods, and setting weekly hours on desktop.'
+				label: 'Practice analytics overview · Web view',
+				caption:
+					'Sliding across Month and Past 3 months periods in Practice data to inspect consultation volume, average visit duration, and prescribed medicines.',
+				src: DOCTOR_DEMO_VIDEO_URLS['practice-analytics'],
+				filename: 'doctor-02-practice-analytics.mp4',
+				duration: '0:06',
+				chapters: [{ offsetSec: 0, timestamp: '0:00', label: 'Practice Analytics Overview' }]
 			},
 			mobile: {
-				label: 'History, analytics & profile hours · Mobile view',
-				caption: 'Checking practice metrics, exporting visit PDFs, and editing clinic availability on mobile.'
+				label: 'Practice analytics overview · Mobile view',
+				caption: 'Checking practice metrics and prescribing distribution bars from mobile.'
+			}
+		}
+	},
+	{
+		id: 'patient-directory-timeline',
+		number: '03',
+		category: 'Patient records',
+		title: 'Patient Directory, Chart & Timeline',
+		icon: 'group',
+		summary:
+			'Browse all patients who have granted you access in an alphabetical directory with expandable visit previews, then open any patient’s longitudinal chart to filter records by type or timeframe.',
+		highlights: [
+			{
+				label: 'Searchable My patients directory',
+				detail:
+					'Find patients by surname, first name, PID, NIC, passport, or phone, with age/sex, contact details, visit counts, and a Find new patient shortcut.'
+			},
+			{
+				label: 'Inline visit & lab history drawer',
+				detail:
+					'Expand any patient row right inside the directory to preview recent consultations and lab tests before opening the full chart.'
+			},
+			{
+				label: 'Longitudinal patient chart & timeline',
+				detail:
+					'Switch between Timeline and Calendar views, filter across All, Consults, Prescriptions, Images, Labs, and Tasks, and narrow by All time, 30 days, 90 days, or 1 year.'
+			},
+			{
+				label: 'Clinical safety header & quick launch',
+				detail:
+					'Demographics, PID, DOB, allergy alerts, and the Start consultation button stay pinned at the top of the chart.'
+			}
+		],
+		media: {
+			web: {
+				label: 'Patient directory & timeline · Web view',
+				caption:
+					'Browsing My patients, expanding inline visit history, and opening the patient chart to filter longitudinal records and tasks.',
+				src: DOCTOR_DEMO_VIDEO_URLS['patient-directory-timeline'],
+				filename: 'doctor-03-patient-directory-timeline.mp4',
+				duration: '0:16',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Patient Directory and Visit History' },
+					{ offsetSec: 9.4, timestamp: '0:09', label: 'Patient Chart and Timeline' }
+				]
+			},
+			mobile: {
+				label: 'Patient directory & timeline · Mobile view',
+				caption: 'Looking up patients in My patients and scrolling their medical timeline on mobile.'
+			}
+		}
+	},
+	{
+		id: 'clinical-intake',
+		number: '04',
+		category: 'Active consultation',
+		title: 'Clinical Intake & Consultation Notes',
+		icon: 'stethoscope',
+		summary:
+			'Run structured In-Person or Telehealth consultations with a live session timer, rapidly tagging vital signs, symptoms, and observations alongside free-text clinical impressions.',
+		highlights: [
+			{
+				label: 'Live timer & modality toggle',
+				detail:
+					'Switch between In-Person and Telehealth sessions at the top of the intake workspace while the live duration timer tracks consultation length.'
+			},
+			{
+				label: 'Tagged consultation entries',
+				detail:
+					'Log structured Vital Sign, Symptom, and Observation findings with optional context (such as resting vs. post-exertion) into the live Recorded Entries panel.'
+			},
+			{
+				label: 'Clinical impressions & narrative',
+				detail:
+					'Capture free-text clinical impressions and notes directly beneath your intake log before proceeding to orders and disposition.',
+				wide: true
+			}
+		],
+		media: {
+			web: {
+				label: 'Clinical intake & notes · Web view',
+				caption:
+					'Starting a consultation, logging tagged vital signs, observations, and symptoms into Recorded Entries, and writing clinical impressions.',
+				src: DOCTOR_DEMO_VIDEO_URLS['clinical-intake'],
+				filename: 'doctor-04-clinical-intake.mp4',
+				duration: '0:20',
+				chapters: [{ offsetSec: 0, timestamp: '0:00', label: 'Clinical Intake and Notes' }]
+			},
+			mobile: {
+				label: 'Clinical intake & notes · Mobile view',
+				caption: 'Recording vitals, symptoms, and clinical impressions step-by-step on mobile.'
+			}
+		}
+	},
+	{
+		id: 'eprescriptions',
+		number: '05',
+		category: 'Medications',
+		title: 'Structured e-Prescription Orders',
+		icon: 'prescriptions',
+		summary:
+			'Build clear, structured e-Prescriptions with frequency-ranked medication autocomplete, dosing intervals, meal timing tags, and optional course completion dates—or upload a written script photo.',
+		highlights: [
+			{
+				label: 'Prescribing-frequency autocomplete',
+				detail:
+					'Type a medicine name to see matches ranked by how often you prescribe them (such as "Prescribed by you 3 times").'
+			},
+			{
+				label: 'Structured dosing & meal timing',
+				detail:
+					'Select dosing frequency (Once a day, Twice a day, Three times a day, Four times a day, At bedtime) and meal guidance (With food, Before eating, Without food, With breakfast, With lunch).'
+			},
+			{
+				label: 'Completion dates & written script option',
+				detail:
+					'Attach per-medication or overall prescription completion dates so patients know when a course ends, or upload a photo of a handwritten prescription instead.',
+				wide: true
+			}
+		],
+		media: {
+			web: {
+				label: 'Structured e-Prescriptions · Web view',
+				caption:
+					'Adding multiple medications using frequency-ranked autocomplete, configuring dosing schedules and meal tags, and setting completion dates.',
+				src: DOCTOR_DEMO_VIDEO_URLS.eprescriptions,
+				filename: 'doctor-05-eprescriptions.mp4',
+				duration: '0:18',
+				chapters: [{ offsetSec: 0, timestamp: '0:00', label: 'Structured e-Prescription Orders' }]
+			},
+			mobile: {
+				label: 'Structured e-Prescriptions · Mobile view',
+				caption: 'Entering structured medication orders or capturing a written script photo on mobile.'
+			}
+		}
+	},
+	{
+		id: 'diagnostics-vaccinations',
+		number: '06',
+		category: 'Orders & follow-up',
+		title: 'Diagnostic Tests & Vaccinations',
+		icon: 'vaccines',
+		summary:
+			'Turn consultation orders directly into patient follow-up tasks. Order prioritized diagnostic tests for PDF result upload, and either record vaccinations administered in clinic or schedule future doses.',
+		highlights: [
+			{
+				label: 'Prioritized diagnostic test orders',
+				detail:
+					'Add diagnostic tests with Low, Medium, or High priority. Each order links to the consultation and appears on the patient’s checklist so uploaded result PDFs return straight to the chart.'
+			},
+			{
+				label: 'Administer now or order for later',
+				detail:
+					'Choose Record a dose given now to write directly onto the patient’s vaccination card, or Order a dose for later with optional patient instructions to queue it on their to-do list.'
+			}
+		],
+		media: {
+			web: {
+				label: 'Diagnostic tests & vaccinations · Web view',
+				caption:
+					'Ordering a prioritized diagnostic test and scheduling a future vaccination directly onto the patient’s to-do checklist.',
+				src: DOCTOR_DEMO_VIDEO_URLS['diagnostics-vaccinations'],
+				filename: 'doctor-06-diagnostics-vaccinations.mp4',
+				duration: '0:12',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Ordering Diagnostic Tests' },
+					{ offsetSec: 4.85, timestamp: '0:05', label: 'Scheduling Patient Vaccinations' }
+				]
+			},
+			mobile: {
+				label: 'Diagnostic tests & vaccinations · Mobile view',
+				caption: 'Ordering follow-up diagnostics and scheduling patient vaccinations on mobile.'
+			}
+		}
+	},
+	{
+		id: 'billing-certificates-signoff',
+		number: '07',
+		category: 'Disposition & sign-off',
+		title: 'Billing, Medical Certificates & Sign-Off',
+		icon: 'receipt_long',
+		summary:
+			'Complete consultation disposition in one flow: build an itemized bill, issue a date-verified medical certificate, give the visit a clear history title, and authorize all orders together.',
+		highlights: [
+			{
+				label: 'Itemized consultation billing',
+				detail:
+					'Toggle List each charge to break the consultation bill into individual line items (such as Consultation fee and procedures) whenever the patient should see a breakdown.'
+			},
+			{
+				label: 'Medical certificate builder',
+				detail:
+					'Enter the certified reason and choose Rest starts and Rest ends dates on the calendar picker—certified rest days are calculated automatically.'
+			},
+			{
+				label: 'Pre-sign-off order summary & authorization',
+				detail:
+					'Verify the ready-to-issue certificate and live order tally (meds, diagnostics, vaccines), set a descriptive Consultation title for the patient’s history, and click Authorize orders and finalize consultation.',
+				wide: true
+			}
+		],
+		media: {
+			web: {
+				label: 'Billing, certificates & sign-off · Web view',
+				caption:
+					'Adding itemized bill charges, issuing a medical certificate with rest dates, naming the consultation, and authorizing final sign-off.',
+				src: DOCTOR_DEMO_VIDEO_URLS['billing-certificates-signoff'],
+				filename: 'doctor-07-billing-certificates-signoff.mp4',
+				duration: '0:31',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Itemized Consultation Billing' },
+					{ offsetSec: 14.5, timestamp: '0:15', label: 'Issuing a Medical Certificate' },
+					{ offsetSec: 23.5, timestamp: '0:24', label: 'Authorizing Orders and Sign-Off' }
+				]
+			},
+			mobile: {
+				label: 'Billing, certificates & sign-off · Mobile view',
+				caption: 'Finalizing consultation charges, medical certificates, and order sign-off on mobile.'
+			}
+		}
+	},
+	{
+		id: 'saved-consultation',
+		number: '08',
+		category: 'Completed record',
+		title: 'Reviewing the Saved Consultation',
+		icon: 'fact_check',
+		summary:
+			'Every finalized consultation is immediately filed on the patient’s chart with all clinical notes, issued medical certificates, vaccinations, ordered tests, and linked patient tasks in one view.',
+		highlights: [
+			{
+				label: 'Immediate filing under Consults',
+				detail:
+					'Filter the patient timeline to Consults right after sign-off to see the saved visit card with its title, clinician, notes summary, and Open consultation button.'
+			},
+			{
+				label: 'Complete consultation dossier',
+				detail:
+					'Inspect the saved medical certificate with one-click Open certificate access, referrals, vaccinations, prioritized tests ordered, and the live status of linked patient tasks.'
+			}
+		],
+		media: {
+			web: {
+				label: 'Reviewing the saved consultation · Web view',
+				caption:
+					'Filtering the patient chart by Consults and opening the newly finalized consultation to review its certificate, ordered tests, vaccinations, and patient tasks.',
+				src: DOCTOR_DEMO_VIDEO_URLS['saved-consultation'],
+				filename: 'doctor-08-saved-consultation.mp4',
+				duration: '0:14',
+				chapters: [{ offsetSec: 0, timestamp: '0:00', label: 'Reviewing the Saved Consultation' }]
+			},
+			mobile: {
+				label: 'Reviewing the saved consultation · Mobile view',
+				caption: 'Opening a completed consultation record and checking linked tasks on mobile.'
+			}
+		}
+	},
+	{
+		id: 'clinic-visitation-hours',
+		number: '09',
+		category: 'Availability',
+		title: 'Clinic & At-Home Visitation Hours',
+		icon: 'schedule',
+		summary:
+			'Publish accurate office and home-visit availability directly from your clinician profile. Configure up to three separate time ranges per weekday for both clinic consultations and at-home visitation.',
+		highlights: [
+			{
+				label: 'Clinic consultation hours',
+				detail:
+					'Define weekday office visit windows in 30-minute booking slots, supporting split shifts with up to three time ranges per day and one-click range removal.'
+			},
+			{
+				label: 'At-home visitation schedule',
+				detail:
+					'Configure home-visit booking ranges independently by weekday, adding or removing ranges per day and saving live availability for patient booking.'
+			}
+		],
+		media: {
+			web: {
+				label: 'Clinic & at-home visitation hours · Web view',
+				caption:
+					'Editing weekday Clinic consultation hours and configuring multi-range At-home visitation schedules in Practice details.',
+				src: DOCTOR_DEMO_VIDEO_URLS['clinic-visitation-hours'],
+				filename: 'doctor-09-clinic-visitation-hours.mp4',
+				duration: '0:43',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Clinic Consultation Hours' },
+					{ offsetSec: 6.9, timestamp: '0:07', label: 'At-Home Visitation Schedule' }
+				]
+			},
+			mobile: {
+				label: 'Clinic & at-home visitation hours · Mobile view',
+				caption: 'Updating weekly office hours and at-home visitation ranges from mobile.'
 			}
 		}
 	}
