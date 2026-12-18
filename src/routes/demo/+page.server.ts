@@ -1,3 +1,4 @@
+import { DEMO_BLOB_READ_WRITE_TOKEN, DEMO_VIDEO_CDN_URL } from '$app/env/private';
 import type { DemoPortal } from '#lib/demo-features';
 import type { PageServerLoad } from './$types';
 
@@ -9,6 +10,16 @@ const ALLOWED_RETURN_PATHS: Record<string, string> = {
 	'/doctors/login': 'Back to doctor sign in',
 	'/register': 'Back to registration'
 };
+
+function envValue(name: string, fallback: string | undefined): string {
+	return (process.env[name]?.trim() || fallback?.trim() || '').trim();
+}
+
+function publicBlobDemoBase(token: string): string {
+	const [, , , storeId = ''] = token.split('_');
+	if (!storeId) return '';
+	return `https://${storeId.toLowerCase()}.public.blob.vercel-storage.com/demo`;
+}
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const requested = url.searchParams.get('from') ?? '';
@@ -40,13 +51,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		initialPortal = 'patient';
 	}
 
-	const videoCdnBase = (
-		process.env.DEMO_VIDEO_CDN_URL ??
-		process.env.PUBLIC_DEMO_VIDEO_CDN_URL ??
-		''
-	)
-		.trim()
-		.replace(/\/+$/, '');
+	const explicitCdnBase = envValue('DEMO_VIDEO_CDN_URL', DEMO_VIDEO_CDN_URL).replace(/\/+$/, '');
+	const demoBlobToken = envValue('DEMO_BLOB_READ_WRITE_TOKEN', DEMO_BLOB_READ_WRITE_TOKEN);
+	const videoCdnBase = explicitCdnBase || publicBlobDemoBase(demoBlobToken);
 
 	return {
 		userRole: user?.role ?? null,
