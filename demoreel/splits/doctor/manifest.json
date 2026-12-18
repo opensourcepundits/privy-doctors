@@ -1,0 +1,117 @@
+{
+	"source": "drconsult-captioned.mp4",
+	"subtitles": "phases.srt",
+	"portal": "doctor",
+	"viewport": "web",
+	"cdnEnvVar": "DEMO_VIDEO_CDN_URL",
+	"clips": [
+		{
+			"id": "schedule",
+			"number": "01",
+			"title": "Daily Schedule & Bookings",
+			"filename": "doctor-01-daily-schedule.mp4",
+			"sourceStart": "00:00:00.000",
+			"sourceEnd": "00:00:58.500",
+			"durationSec": 58.5,
+			"phases": [
+				{ "offsetSec": 0, "label": "Daily Clinic Schedule Overview" },
+				{ "offsetSec": 7.75, "label": "Rescheduling a Same-Day Visit" },
+				{ "offsetSec": 20, "label": "Canceling Visits with Patient Notes" },
+				{ "offsetSec": 47.75, "label": "Moving an Upcoming Appointment" }
+			]
+		},
+		{
+			"id": "practice-analytics",
+			"number": "02",
+			"title": "Practice Analytics Overview",
+			"filename": "doctor-02-practice-analytics.mp4",
+			"sourceStart": "00:00:58.500",
+			"sourceEnd": "00:01:04.817",
+			"durationSec": 6.317,
+			"phases": [{ "offsetSec": 0, "label": "Practice Analytics Overview" }]
+		},
+		{
+			"id": "patient-directory-timeline",
+			"number": "03",
+			"title": "Patient Directory, Chart & Timeline",
+			"filename": "doctor-03-patient-directory-timeline.mp4",
+			"sourceStart": "00:01:04.817",
+			"sourceEnd": "00:01:20.617",
+			"durationSec": 15.8,
+			"phases": [
+				{ "offsetSec": 0, "label": "Patient Directory and Visit History" },
+				{ "offsetSec": 9.4, "label": "Patient Chart and Timeline" }
+			]
+		},
+		{
+			"id": "clinical-intake",
+			"number": "04",
+			"title": "Clinical Intake & Consultation Notes",
+			"filename": "doctor-04-clinical-intake.mp4",
+			"sourceStart": "00:01:20.617",
+			"sourceEnd": "00:01:40.417",
+			"durationSec": 19.8,
+			"phases": [{ "offsetSec": 0, "label": "Clinical Intake and Notes" }]
+		},
+		{
+			"id": "eprescriptions",
+			"number": "05",
+			"title": "Structured e-Prescription Orders",
+			"filename": "doctor-05-eprescriptions.mp4",
+			"sourceStart": "00:01:40.417",
+			"sourceEnd": "00:01:58.000",
+			"durationSec": 17.583,
+			"phases": [{ "offsetSec": 0, "label": "Structured e-Prescription Orders" }]
+		},
+		{
+			"id": "diagnostics-vaccinations",
+			"number": "06",
+			"title": "Diagnostic Tests & Vaccinations",
+			"filename": "doctor-06-diagnostics-vaccinations.mp4",
+			"sourceStart": "00:01:58.000",
+			"sourceEnd": "00:02:10.250",
+			"durationSec": 12.25,
+			"phases": [
+				{ "offsetSec": 0, "label": "Ordering Diagnostic Tests" },
+				{ "offsetSec": 4.85, "label": "Scheduling Patient Vaccinations" }
+			]
+		},
+		{
+			"id": "billing-certificates-signoff",
+			"number": "07",
+			"title": "Billing, Medical Certificates & Sign-Off",
+			"filename": "doctor-07-billing-certificates-signoff.mp4",
+			"sourceStart": "00:02:10.250",
+			"sourceEnd": "00:02:40.800",
+			"durationSec": 30.55,
+			"phases": [
+				{ "offsetSec": 0, "label": "Itemized Consultation Billing" },
+				{ "offsetSec": 14.5, "label": "Issuing a Medical Certificate" },
+				{ "offsetSec": 23.5, "label": "Authorizing Orders and Sign-Off" }
+			]
+		},
+		{
+			"id": "saved-consultation",
+			"number": "08",
+			"title": "Reviewing the Saved Consultation",
+			"filename": "doctor-08-saved-consultation.mp4",
+			"sourceStart": "00:02:40.800",
+			"sourceEnd": "00:02:54.500",
+			"durationSec": 13.7,
+			"phases": [{ "offsetSec": 0, "label": "Reviewing the Saved Consultation" }]
+		},
+		{
+			"id": "clinic-visitation-hours",
+			"number": "09",
+			"title": "Clinic & At-Home Visitation Hours",
+			"filename": "doctor-09-clinic-visitation-hours.mp4",
+			"sourceStart": "00:02:54.500",
+			"sourceEnd": "00:03:37.483",
+			"durationSec": 42.983,
+			"phases": [
+				{ "offsetSec": 0, "label": "Clinic Consultation Hours" },
+				{ "offsetSec": 6.9, "label": "At-Home Visitation Schedule" }
+			]
+		}
+	]
+}

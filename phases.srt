@@ -1,0 +1,67 @@
+1
+00:00:00,000 --> 00:00:07,750
+Daily Clinic Schedule Overview
+
+2
+00:00:07,750 --> 00:00:20,000
+Rescheduling a Same-Day Visit
+
+3
+00:00:20,000 --> 00:00:47,750
+Canceling Visits with Patient Notes
+
+4
+00:00:47,750 --> 00:00:58,500
+Moving an Upcoming Appointment
+
+5
+00:00:58,500 --> 00:01:04,817
+Practice Analytics Overview
+
+6
+00:01:04,817 --> 00:01:14,217
+Patient Directory and Visit History
+
+7
+00:01:14,217 --> 00:01:20,617
+Patient Chart and Timeline
+
+8
+00:01:20,617 --> 00:01:40,417
+Clinical Intake and Notes
+
+9
+00:01:40,417 --> 00:01:58,000
+Structured e-Prescription Orders
+
+10
+00:01:58,000 --> 00:02:02,850
+Ordering Diagnostic Tests
+
+11
+00:02:02,850 --> 00:02:10,250
+Scheduling Patient Vaccinations
+
+12
+00:02:10,250 --> 00:02:24,750
+Itemized Consultation Billing
+
+13
+00:02:24,750 --> 00:02:33,750
+Issuing a Medical Certificate
+
+14
+00:02:33,750 --> 00:02:40,800
+Authorizing Orders and Sign-Off
+
+15
+00:02:40,800 --> 00:02:54,500
+Reviewing the Saved Consultation
+
+16
+00:02:54,500 --> 00:03:01,400
+Clinic Consultation Hours
+
+17
+00:03:01,400 --> 00:03:37,483
+At-Home Visitation Schedule
