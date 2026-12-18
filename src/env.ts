@@ -32,6 +32,16 @@ export const variables = defineEnvVars({
 			'Read-write token for the private Vercel Blob store that holds uploads. Required in production. Local `vite dev` writes to data/uploads when unset.',
 		schema: optional
 	},
+	DEMO_BLOB_READ_WRITE_TOKEN: {
+		description:
+			'Read-write token for the separate public Vercel Blob store that hosts /demo feature walkthrough videos. Derives the public Blob CDN base URL automatically when DEMO_VIDEO_CDN_URL is unset.',
+		schema: optional
+	},
+	DEMO_VIDEO_CDN_URL: {
+		description:
+			'Optional explicit CDN base URL (no trailing slash) for /demo walkthrough video clips, overriding DEMO_BLOB_READ_WRITE_TOKEN when set.',
+		schema: optional
+	},
 	RESEND_API_KEY: {
 		description: 'Resend API key used to send password reset email. Required in production for forgot password.',
 		schema: optional

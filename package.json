@@ -15,7 +15,8 @@
 		"db:push": "drizzle-kit push",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "drizzle-kit migrate",
-		"db:studio": "drizzle-kit studio"
+		"db:studio": "drizzle-kit studio",
+		"demo:upload": "node scripts/upload-demo-videos.mjs"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-vercel": "^7.0.1",
