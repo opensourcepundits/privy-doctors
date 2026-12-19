@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import SegmentedControl from '#lib/components/SegmentedControl.svelte';
 	import {
@@ -28,6 +29,53 @@
 	const activeFeatures = $derived(
 		activePortal === 'doctor' ? DOCTOR_DEMO_FEATURES : PATIENT_DEMO_FEATURES
 	);
+
+	let activeSectionId = $state('');
+	const currentSectionId = $derived(
+		activeFeatures.some((feature) => feature.id === activeSectionId)
+			? activeSectionId
+			: (activeFeatures[0]?.id ?? '')
+	);
+
+	let scrollSpyRaf = 0;
+
+	function updateActiveSection() {
+		scrollSpyRaf = 0;
+		const ids = activeFeatures.map((feature) => feature.id);
+		if (!ids.length) return;
+
+		const activationOffset = 128;
+		const atBottom =
+			window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+		if (atBottom) {
+			activeSectionId = ids[ids.length - 1];
+			return;
+		}
+
+		let current = ids[0];
+		for (const id of ids) {
+			const el = document.getElementById(id);
+			if (!el) continue;
+			if (el.getBoundingClientRect().top <= activationOffset) {
+				current = id;
+			} else {
+				break;
+			}
+		}
+		activeSectionId = current;
+	}
+
+	function scheduleActiveSectionUpdate() {
+		if (scrollSpyRaf) return;
+		scrollSpyRaf = window.requestAnimationFrame(updateActiveSection);
+	}
+
+	onMount(() => {
+		updateActiveSection();
+		return () => {
+			if (scrollSpyRaf) window.cancelAnimationFrame(scrollSpyRaf);
+		};
+	});
 
 	const portalOptions = [
 		{ value: 'doctor', label: 'Doctor portal', icon: 'stethoscope' },
@@ -118,6 +166,8 @@
 	);
 </script>
 
+<svelte:window onscroll={scheduleActiveSectionUpdate} onresize={scheduleActiveSectionUpdate} />
+
 <svelte:head>
 	<title>Feature walkthrough · careOS</title>
 </svelte:head>
@@ -160,7 +210,11 @@
 						ariaLabel="Portal guide"
 						options={portalOptions}
 						value={activePortal}
-						onchange={(next) => (chosenPortal = next)}
+						onchange={(next) => {
+							chosenPortal = next;
+							activeSectionId = '';
+							scheduleActiveSectionUpdate();
+						}}
 					/>
 
 					<div class="flex items-center gap-2 text-xs text-muted">
@@ -197,10 +251,18 @@
 				<p class="kicker px-2 pb-2">On this page</p>
 				<ol class="space-y-0.5 border-l border-line">
 					{#each activeFeatures as feature (feature.id)}
+						{@const isActive = currentSectionId === feature.id}
 						<li>
 							<a
-								class="group flex items-baseline gap-2.5 border-l-2 border-transparent py-2 pl-3 text-sm font-medium text-muted transition-colors hover:border-brand hover:bg-surface hover:text-ink"
+								class={[
+									'group flex items-baseline gap-2.5 border-l-2 py-2 pr-2 pl-3 text-sm transition-colors motion-reduce:transition-none hover:border-brand hover:bg-surface hover:text-ink',
+									isActive
+										? 'border-brand bg-surface font-bold text-ink'
+										: 'border-transparent font-medium text-muted'
+								]}
+								aria-current={isActive ? 'location' : undefined}
 								href="#{feature.id}"
+								onclick={() => (activeSectionId = feature.id)}
 							>
 								<span class="leading-snug">{feature.title}</span>
 							</a>
@@ -224,8 +286,6 @@
 					>
 						<div class="border-b border-line p-5 sm:p-6">
 							<div class="flex flex-wrap items-center gap-2">
-								<span class="font-mono text-xs font-semibold text-brand">{feature.number}</span>
-								<span class="text-line-strong" aria-hidden="true">·</span>
 								<span class="kicker text-muted">{feature.category}</span>
 							</div>
 
