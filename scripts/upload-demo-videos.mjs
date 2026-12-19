@@ -3,13 +3,16 @@ import { dirname, join, resolve } from 'node:path';
 import { put } from '@vercel/blob';
 
 const ROOT = process.cwd();
-const MANIFEST_PATH = join(ROOT, 'demoreel', 'splits', 'doctor', 'manifest.json');
+const MANIFEST_PATHS = {
+	desktop: join(ROOT, 'demoreel', 'splits', 'doctor', 'manifest.json'),
+	mobile: join(ROOT, 'demoreel', 'splits', 'doctor-mobile', 'manifest.json')
+};
 const ENV_PATH = join(ROOT, '.env');
 const BLOB_PREFIX = 'demo';
 const CACHE_MAX_AGE_SECONDS = 31536000; // 1 year
 
 function parseArgs(argv) {
-	const args = { dryRun: false, writeEnv: false, token: '' };
+	const args = { dryRun: false, writeEnv: false, token: '', only: '' };
 	for (let i = 0; i < argv.length; i += 1) {
 		const arg = argv[i];
 		if (arg === '--dry-run') {
@@ -21,6 +24,11 @@ function parseArgs(argv) {
 			i += 1;
 		} else if (arg.startsWith('--token=')) {
 			args.token = arg.slice('--token='.length);
+		} else if (arg === '--only' && argv[i + 1]) {
+			args.only = argv[i + 1];
+			i += 1;
+		} else if (arg.startsWith('--only=')) {
+			args.only = arg.slice('--only='.length);
 		}
 	}
 	return args;
@@ -90,32 +98,45 @@ async function main() {
 		process.exit(1);
 	}
 
-	const manifest = JSON.parse(await readFile(MANIFEST_PATH, 'utf8'));
-	const clipsDir = dirname(MANIFEST_PATH);
-	const clips = manifest.clips ?? [];
+	const targetKeys = args.only ? [args.only] : Object.keys(MANIFEST_PATHS);
+	const clipsToUpload = [];
+	for (const key of targetKeys) {
+		const manifestPath = MANIFEST_PATHS[key];
+		if (!manifestPath) throw new Error(`Unknown --only target "${key}". Use "desktop" or "mobile".`);
+		let manifest;
+		try {
+			manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+		} catch {
+			if (args.only) throw new Error(`Manifest not found: ${manifestPath}`);
+			continue;
+		}
+		const clipsDir = dirname(manifestPath);
+		for (const clip of manifest.clips ?? []) {
+			clipsToUpload.push({ ...clip, localFile: resolve(clipsDir, clip.filename), variant: key });
+		}
+	}
 
-	if (clips.length === 0) {
-		throw new Error(`No clips found in ${MANIFEST_PATH}`);
+	if (clipsToUpload.length === 0) {
+		throw new Error('No clips found in any manifest.');
 	}
 
 	console.log(
-		`${args.dryRun ? '[dry-run] ' : ''}Uploading ${clips.length} clips to public Vercel Blob under "${BLOB_PREFIX}/"...`
+		`${args.dryRun ? '[dry-run] ' : ''}Uploading ${clipsToUpload.length} clips to public Vercel Blob under "${BLOB_PREFIX}/"...`
 	);
 
 	let baseUrl = '';
 
-	for (const clip of clips) {
-		const localFile = resolve(clipsDir, clip.filename);
-		const info = await stat(localFile);
+	for (const clip of clipsToUpload) {
+		const info = await stat(clip.localFile);
 		const sizeMB = (info.size / (1024 * 1024)).toFixed(2);
 		const pathname = `${BLOB_PREFIX}/${clip.filename}`;
 
 		if (args.dryRun) {
-			console.log(`  [${clip.number}] ${pathname} (${sizeMB} MB) -> dry-run`);
+			console.log(`  [${clip.variant} ${clip.number}] ${pathname} (${sizeMB} MB) -> dry-run`);
 			continue;
 		}
 
-		const bytes = await readFile(localFile);
+		const bytes = await readFile(clip.localFile);
 		const result = await put(pathname, bytes, {
 			access: 'public',
 			token,
@@ -127,7 +148,7 @@ async function main() {
 		});
 
 		baseUrl = result.url.slice(0, result.url.lastIndexOf('/'));
-		console.log(`  [${clip.number}] ${clip.filename} (${sizeMB} MB) -> ${result.url}`);
+		console.log(`  [${clip.variant} ${clip.number}] ${clip.filename} (${sizeMB} MB) -> ${result.url}`);
 	}
 
 	if (args.dryRun) {
@@ -135,7 +156,7 @@ async function main() {
 		return;
 	}
 
-	console.log(`\nUploaded ${clips.length} clips.`);
+	console.log(`\nUploaded ${clipsToUpload.length} clips.`);
 	console.log(`Public base URL: ${baseUrl}`);
 
 	if (args.writeEnv && baseUrl) {

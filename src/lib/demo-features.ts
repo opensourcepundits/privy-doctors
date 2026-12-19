@@ -65,6 +65,18 @@ export const DOCTOR_DEMO_VIDEO_URLS: Record<string, string | undefined> = {
 	'clinic-visitation-hours': undefined
 };
 
+export const DOCTOR_DEMO_MOBILE_VIDEO_URLS: Record<string, string | undefined> = {
+	schedule: undefined,
+	'practice-analytics': undefined,
+	'patient-directory-timeline': undefined,
+	'clinical-intake': undefined,
+	eprescriptions: undefined,
+	'diagnostics-vaccinations': undefined,
+	'billing-certificates-signoff': undefined,
+	'saved-consultation': undefined,
+	'clinic-visitation-hours': undefined
+};
+
 export function resolveDemoMediaSrc(slot: DemoMediaSlot, cdnBase: string): string | undefined {
 	const direct = slot.src?.trim();
 	if (direct) return direct;
@@ -123,7 +135,17 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 			},
 			mobile: {
 				label: 'Daily schedule & bookings · Mobile view',
-				caption: 'Mobile clinic home with quick actions, patient search bar, and collapsible booking cards.'
+				caption:
+					'Reviewing today’s visits, rescheduling a same-day slot, canceling an upcoming appointment with a patient note, and moving a future visit to today on mobile.',
+				src: DOCTOR_DEMO_MOBILE_VIDEO_URLS.schedule,
+				filename: 'doctor-01-daily-schedule-mobile.mp4',
+				duration: '0:35',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Daily Clinic Schedule Overview' },
+					{ offsetSec: 6, timestamp: '0:06', label: 'Rescheduling a Same-Day Visit' },
+					{ offsetSec: 14, timestamp: '0:14', label: 'Canceling Visits with Patient Notes' },
+					{ offsetSec: 24, timestamp: '0:24', label: 'Moving an Upcoming Appointment' }
+				]
 			}
 		}
 	},
@@ -165,7 +187,12 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 			},
 			mobile: {
 				label: 'Practice analytics overview · Mobile view',
-				caption: 'Checking practice metrics and prescribing distribution bars from mobile.'
+				caption:
+					'Switching reporting periods across 3 months and 6 months in Practice data and scrolling prescribed medicine bars on mobile.',
+				src: DOCTOR_DEMO_MOBILE_VIDEO_URLS['practice-analytics'],
+				filename: 'doctor-02-practice-analytics-mobile.mp4',
+				duration: '0:08',
+				chapters: [{ offsetSec: 0, timestamp: '0:00', label: 'Practice Analytics Overview' }]
 			}
 		}
 	},
@@ -214,7 +241,15 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 			},
 			mobile: {
 				label: 'Patient directory & timeline · Mobile view',
-				caption: 'Looking up patients in My patients and scrolling their medical timeline on mobile.'
+				caption:
+					'Expanding inline visit history in My patients, opening the patient chart, toggling Calendar/Timeline, and filtering records on mobile.',
+				src: DOCTOR_DEMO_MOBILE_VIDEO_URLS['patient-directory-timeline'],
+				filename: 'doctor-03-patient-directory-timeline-mobile.mp4',
+				duration: '0:17',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Patient Directory and Visit History' },
+					{ offsetSec: 6, timestamp: '0:06', label: 'Patient Chart and Timeline' }
+				]
 			}
 		}
 	},
@@ -256,7 +291,12 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 			},
 			mobile: {
 				label: 'Clinical intake & notes · Mobile view',
-				caption: 'Recording vitals, symptoms, and clinical impressions step-by-step on mobile.'
+				caption:
+					'Logging tagged vital signs, observations, and symptoms alongside clinical impressions in a live consultation on mobile.',
+				src: DOCTOR_DEMO_MOBILE_VIDEO_URLS['clinical-intake'],
+				filename: 'doctor-04-clinical-intake-mobile.mp4',
+				duration: '0:24',
+				chapters: [{ offsetSec: 0, timestamp: '0:00', label: 'Clinical Intake and Notes' }]
 			}
 		}
 	},
@@ -298,7 +338,12 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 			},
 			mobile: {
 				label: 'Structured e-Prescriptions · Mobile view',
-				caption: 'Entering structured medication orders or capturing a written script photo on mobile.'
+				caption:
+					'Adding medications with frequency-ranked autocomplete, dosing schedules, and meal tags during a consultation on mobile.',
+				src: DOCTOR_DEMO_MOBILE_VIDEO_URLS.eprescriptions,
+				filename: 'doctor-05-eprescriptions-mobile.mp4',
+				duration: '0:20',
+				chapters: [{ offsetSec: 0, timestamp: '0:00', label: 'Structured e-Prescription Orders' }]
 			}
 		}
 	},
@@ -337,7 +382,15 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 			},
 			mobile: {
 				label: 'Diagnostic tests & vaccinations · Mobile view',
-				caption: 'Ordering follow-up diagnostics and scheduling patient vaccinations on mobile.'
+				caption:
+					'Ordering a High-priority diagnostic test and scheduling a future vaccination onto the patient’s to-do checklist on mobile.',
+				src: DOCTOR_DEMO_MOBILE_VIDEO_URLS['diagnostics-vaccinations'],
+				filename: 'doctor-06-diagnostics-vaccinations-mobile.mp4',
+				duration: '0:18',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Ordering Diagnostic Tests' },
+					{ offsetSec: 9, timestamp: '0:09', label: 'Scheduling Patient Vaccinations' }
+				]
 			}
 		}
 	},
@@ -383,7 +436,16 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 			},
 			mobile: {
 				label: 'Billing, certificates & sign-off · Mobile view',
-				caption: 'Finalizing consultation charges, medical certificates, and order sign-off on mobile.'
+				caption:
+					'Building an itemized bill, issuing a medical certificate with certified rest dates, naming the consultation, and authorizing sign-off on mobile.',
+				src: DOCTOR_DEMO_MOBILE_VIDEO_URLS['billing-certificates-signoff'],
+				filename: 'doctor-07-billing-certificates-signoff-mobile.mp4',
+				duration: '0:26',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Itemized Consultation Billing' },
+					{ offsetSec: 10, timestamp: '0:10', label: 'Issuing a Medical Certificate' },
+					{ offsetSec: 19, timestamp: '0:19', label: 'Authorizing Orders and Sign-Off' }
+				]
 			}
 		}
 	},
@@ -419,7 +481,12 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 			},
 			mobile: {
 				label: 'Reviewing the saved consultation · Mobile view',
-				caption: 'Opening a completed consultation record and checking linked tasks on mobile.'
+				caption:
+					'Filtering the patient timeline to Consults and reviewing the saved visit notes, prescriptions, medical certificate, vaccinations, and ordered tests on mobile.',
+				src: DOCTOR_DEMO_MOBILE_VIDEO_URLS['saved-consultation'],
+				filename: 'doctor-08-saved-consultation-mobile.mp4',
+				duration: '0:11',
+				chapters: [{ offsetSec: 0, timestamp: '0:00', label: 'Reviewing the Saved Consultation' }]
 			}
 		}
 	},
@@ -458,7 +525,15 @@ export const DOCTOR_DEMO_FEATURES: DemoFeature[] = [
 			},
 			mobile: {
 				label: 'Clinic & at-home visitation hours · Mobile view',
-				caption: 'Updating weekly office hours and at-home visitation ranges from mobile.'
+				caption:
+					'Expanding Clinic consultation hours and configuring multi-range At-home visitation schedules on your clinician profile on mobile.',
+				src: DOCTOR_DEMO_MOBILE_VIDEO_URLS['clinic-visitation-hours'],
+				filename: 'doctor-09-clinic-visitation-hours-mobile.mp4',
+				duration: '0:18',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Clinic Consultation Hours' },
+					{ offsetSec: 6.55, timestamp: '0:07', label: 'At-Home Visitation Schedule' }
+				]
 			}
 		}
 	}
