@@ -35,6 +35,7 @@
 		message={form?.message ?? ''}
 		clinicians={data.clinicians}
 		attachments
+		action="?/submit"
 		submitLabel="Add to my history"
 		submitIcon="personal_injury"
 		values={{
