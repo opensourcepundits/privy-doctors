@@ -1,8 +1,18 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { onDestroy } from 'svelte';
+	import { applyAction, deserialize, enhance } from '$app/forms';
 	import ReportMedCards from '#lib/components/ReportMedCards.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import DatePicker from '#lib/components/ui/DatePicker.svelte';
+	import {
+		isPdfFile,
+		MAX_REPORT_FILES,
+		MAX_SINGLE_REQUEST_FILES_BYTES,
+		nextQuarterTurn,
+		prepareReportAttachment,
+		rotateImageFile,
+		type QuarterTurn
+	} from '#lib/image-upload';
 	import { isReportKind, reportKinds, reportShows, type MedEntry, type SelfReportDraft } from '#lib/report-form';
 
 	let {
@@ -73,13 +83,36 @@
 			instruction: med.instruction ?? ''
 		}))
 	);
+	type AttachedFile = {
+		id: number;
+		file: File;
+		baseFile: File;
+		sourceKey: string;
+		originalSize: number;
+		compressed: boolean;
+		isImage: boolean;
+		previewUrl: string;
+		rotation: QuarterTurn;
+		rotating: boolean;
+	};
+
 	let showPhysicians = $state(false);
 	let submitting = $state(false);
-	let selectedFiles = $state<File[]>([]);
+	let preparingFiles = $state(false);
+	let uploadStatus = $state('');
+	let submitError = $state('');
+	let nextAttachmentId = 0;
+	let selectedFiles = $state<AttachedFile[]>([]);
 	let fileError = $state('');
 	let draggingFiles = $state(false);
-	const MAX_FILES = 4;
-	const MAX_FILE_BYTES = 8 * 1024 * 1024;
+	const rotatingFiles = $derived(selectedFiles.some((item) => item.rotating));
+	const busyFiles = $derived(preparingFiles || rotatingFiles);
+
+	onDestroy(() => {
+		for (const item of selectedFiles) {
+			if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+		}
+	});
 
 	function formatFileSize(bytes: number) {
 		if (bytes < 1024) return `${bytes} B`;
@@ -87,54 +120,214 @@
 		return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 	}
 
-	function isPdfFile(file: File) {
-		return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-	}
-
-	function syncInputFiles(input: HTMLInputElement | null, files: File[]) {
-		if (!input || typeof DataTransfer === 'undefined') return;
+	function syncFiles(node: HTMLInputElement) {
+		if (typeof DataTransfer === 'undefined') return;
 		const dt = new DataTransfer();
-		for (const file of files) dt.items.add(file);
-		input.files = dt.files;
+		for (const item of selectedFiles) dt.items.add(item.file);
+		node.files = dt.files;
 	}
 
-	function appendFiles(incoming: FileList | File[], input: HTMLInputElement | null) {
+	async function appendFiles(incoming: File[]) {
+		if (!incoming.length) return;
 		fileError = '';
-		const next = [...selectedFiles];
-		for (const file of Array.from(incoming)) {
-			if (next.length >= MAX_FILES) {
-				fileError = `You can attach at most ${MAX_FILES} files.`;
-				break;
+		submitError = '';
+		preparingFiles = true;
+		try {
+			const next = [...selectedFiles];
+			const errors: string[] = [];
+			for (const raw of incoming) {
+				if (next.length >= MAX_REPORT_FILES) {
+					errors.push(`You can attach at most ${MAX_REPORT_FILES} files.`);
+					break;
+				}
+				const sourceKey = `${raw.name}:${raw.size}:${raw.lastModified}`;
+				if (next.some((item) => item.sourceKey === sourceKey)) continue;
+				const prepared = await prepareReportAttachment(raw);
+				if ('error' in prepared) {
+					errors.push(prepared.error);
+					continue;
+				}
+				const image = !isPdfFile(prepared.file);
+				next.push({
+					id: ++nextAttachmentId,
+					file: prepared.file,
+					baseFile: prepared.file,
+					sourceKey,
+					originalSize: raw.size,
+					compressed: prepared.compressed,
+					isImage: image,
+					previewUrl: image ? URL.createObjectURL(prepared.file) : '',
+					rotation: 0,
+					rotating: false
+				});
 			}
-			if (file.size > MAX_FILE_BYTES) {
-				fileError = `“${file.name}” is larger than 8 MB.`;
-				continue;
-			}
-			const duplicate = next.some((item) => item.name === file.name && item.size === file.size && item.lastModified === file.lastModified);
-			if (!duplicate) next.push(file);
+			selectedFiles = next;
+			fileError = errors[0] ?? '';
+		} finally {
+			preparingFiles = false;
 		}
-		selectedFiles = next;
-		syncInputFiles(input, next);
 	}
 
 	function handleFileChange(event: Event & { currentTarget: HTMLInputElement }) {
-		const input = event.currentTarget;
-		if (input.files?.length) appendFiles(input.files, input);
+		const files = event.currentTarget.files ? Array.from(event.currentTarget.files) : [];
+		if (files.length) void appendFiles(files);
 	}
 
 	function handleFileDrop(event: DragEvent) {
 		event.preventDefault();
 		draggingFiles = false;
-		const input = document.getElementById('files') as HTMLInputElement | null;
-		if (event.dataTransfer?.files?.length) appendFiles(event.dataTransfer.files, input);
+		const files = event.dataTransfer?.files ? Array.from(event.dataTransfer.files) : [];
+		if (files.length) void appendFiles(files);
 	}
 
-	function removeFile(index: number) {
+	function removeFile(id: number) {
 		fileError = '';
-		const next = selectedFiles.filter((_, idx) => idx !== index);
-		selectedFiles = next;
-		const input = document.getElementById('files') as HTMLInputElement | null;
-		syncInputFiles(input, next);
+		submitError = '';
+		const removed = selectedFiles.find((item) => item.id === id);
+		if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl);
+		selectedFiles = selectedFiles.filter((item) => item.id !== id);
+	}
+
+	async function rotateFile(id: number) {
+		const target = selectedFiles.find((item) => item.id === id);
+		if (!target || !target.isImage || target.rotating || submitting) return;
+		fileError = '';
+		submitError = '';
+		const nextRotation = nextQuarterTurn(target.rotation);
+		selectedFiles = selectedFiles.map((item) => (item.id === id ? { ...item, rotating: true } : item));
+		const rotated = await rotateImageFile(target.baseFile, nextRotation);
+		const current = selectedFiles.find((item) => item.id === id);
+		if (!current) return;
+		if (!rotated) {
+			selectedFiles = selectedFiles.map((item) => (item.id === id ? { ...item, rotating: false } : item));
+			fileError = `Could not rotate “${current.file.name}”.`;
+			return;
+		}
+		const nextPreview = URL.createObjectURL(rotated);
+		if (current.previewUrl) URL.revokeObjectURL(current.previewUrl);
+		selectedFiles = selectedFiles.map((item) =>
+			item.id === id
+				? {
+						...item,
+						file: rotated,
+						previewUrl: nextPreview,
+						rotation: nextRotation,
+						rotating: false
+					}
+				: item
+		);
+	}
+
+	async function postAction(actionName: string, body: FormData) {
+		const response = await fetch(actionName, {
+			method: 'POST',
+			body,
+			headers: {
+				accept: 'application/json',
+				'x-sveltekit-action': 'true'
+			}
+		});
+		if (response.status === 413) {
+			return { status: 413 as const, result: null };
+		}
+		const text = await response.text();
+		try {
+			return { status: response.status, result: deserialize(text) };
+		} catch {
+			return { status: response.status, result: null };
+		}
+	}
+
+	function actionMessage(result: ReturnType<typeof deserialize> | null, fallback: string) {
+		if (result?.type === 'failure' && typeof result.data?.message === 'string' && result.data.message) {
+			return result.data.message;
+		}
+		if (result?.type === 'error' && result.error?.message) {
+			return result.error.message;
+		}
+		return fallback;
+	}
+
+	async function discardStaged(reportId: number) {
+		const body = new FormData();
+		body.set('report_id', String(reportId));
+		await fetch('?/discard', {
+			method: 'POST',
+			body,
+			headers: {
+				accept: 'application/json',
+				'x-sveltekit-action': 'true'
+			}
+		}).catch(() => undefined);
+	}
+
+	async function submitStaged(formData: FormData) {
+		submitting = true;
+		submitError = '';
+		uploadStatus = 'Saving report…';
+		let stagedId: number | null = null;
+		try {
+			const stageBody = new FormData();
+			const doctorIds: string[] = [];
+			for (const [key, value] of formData.entries()) {
+				if (key === 'files') continue;
+				if (key === 'doctor_id') {
+					doctorIds.push(String(value));
+					continue;
+				}
+				stageBody.append(key, value);
+			}
+
+			const staged = await postAction('?/stage', stageBody);
+			if (staged.result?.type === 'redirect' || staged.result?.type === 'failure') {
+				await applyAction(staged.result);
+				return;
+			}
+			if (staged.result?.type !== 'success' || typeof staged.result.data?.reportId !== 'number') {
+				submitError = actionMessage(staged.result, 'Could not save your report. Please try again.');
+				return;
+			}
+			stagedId = staged.result.data.reportId;
+
+			for (let index = 0; index < selectedFiles.length; index += 1) {
+				const item = selectedFiles[index];
+				uploadStatus = `Uploading ${index + 1} of ${selectedFiles.length}…`;
+				const fileBody = new FormData();
+				fileBody.set('report_id', String(stagedId));
+				fileBody.set('file', item.file);
+				const attached = await postAction('?/attach', fileBody);
+				if (attached.status === 413) {
+					await discardStaged(stagedId);
+					stagedId = null;
+					submitError = `“${item.file.name}” is too large to upload. Keep each file under 4 MB.`;
+					return;
+				}
+				if (attached.result?.type !== 'success') {
+					await discardStaged(stagedId);
+					stagedId = null;
+					submitError = actionMessage(attached.result, `Could not upload “${item.file.name}”. Please try again.`);
+					return;
+				}
+			}
+
+			uploadStatus = 'Finishing…';
+			const completeBody = new FormData();
+			completeBody.set('report_id', String(stagedId));
+			for (const id of doctorIds) completeBody.append('doctor_id', id);
+			const completed = await postAction('?/complete', completeBody);
+			stagedId = null;
+			if (completed.result) {
+				await applyAction(completed.result);
+				return;
+			}
+			submitError = 'Your report was saved, but finishing up failed. Check your history.';
+		} catch {
+			if (stagedId != null) await discardStaged(stagedId);
+			submitError = 'Upload interrupted. Check your connection and try again.';
+		} finally {
+			submitting = false;
+			uploadStatus = '';
+		}
 	}
 
 	function addDoctor() {
@@ -171,10 +364,32 @@
 	method="POST"
 	action={action || undefined}
 	enctype={attachments ? 'multipart/form-data' : undefined}
-	use:enhance={() => {
+	use:enhance={({ formData, cancel }) => {
+		submitError = '';
+		if (busyFiles) {
+			cancel();
+			return;
+		}
+		if (attachments && selectedFiles.length > 0) {
+			const totalBytes = selectedFiles.reduce((sum, item) => sum + item.file.size, 0);
+			if (totalBytes > MAX_SINGLE_REQUEST_FILES_BYTES) {
+				cancel();
+				void submitStaged(formData);
+				return;
+			}
+			formData.delete('files');
+			for (const item of selectedFiles) formData.append('files', item.file);
+		}
 		submitting = true;
 		return async ({ result, update }) => {
 			try {
+				if (result.type === 'error') {
+					submitError =
+						result.status === 413
+							? 'Attachments are too large to send together. Try smaller or fewer files.'
+							: result.error?.message || 'Could not save your report. Please try again.';
+					return;
+				}
 				await update({ reset: result.type === 'redirect' });
 			} finally {
 				submitting = false;
@@ -185,8 +400,8 @@
 	{#if kicker}
 		<p class="kicker">{kicker}</p>
 	{/if}
-	{#if message}
-		<p class="text-sm text-red-600">{message}</p>
+	{#if submitError || message}
+		<p class="text-sm text-red-600" role="alert">{submitError || message}</p>
 	{/if}
 	<label class="block text-sm font-semibold" for="kind">
 		What you are reporting
@@ -353,7 +568,7 @@
 				<legend class="text-sm font-semibold text-ink">
 					Lab report or supporting document <span class="font-normal text-[#64748B]">optional</span>
 				</legend>
-				<span class="nums text-xs font-medium text-[#64748B]">{selectedFiles.length} / {MAX_FILES} files</span>
+				<span class="nums text-xs font-medium text-[#64748B]">{selectedFiles.length} / {MAX_REPORT_FILES} files</span>
 			</div>
 
 			<div
@@ -370,12 +585,13 @@
 				ondrop={handleFileDrop}
 			>
 				<input
+					{@attach syncFiles}
 					class="sr-only"
 					id="files"
 					name="files"
 					type="file"
 					multiple
-					accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,.pdf"
+					accept="image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif,application/pdf,.pdf"
 					onchange={handleFileChange}
 				/>
 				<div class="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -385,12 +601,18 @@
 						</span>
 						<div class="min-w-0">
 							<p class="text-sm font-semibold text-ink">
-								{selectedFiles.length ? 'Add another document or drop files here' : 'Drop files here or browse your device'}
+								{preparingFiles
+									? 'Optimizing photos…'
+									: selectedFiles.length
+										? 'Add another document or drop files here'
+										: 'Drop files here or browse your device'}
 							</p>
-							<p class="text-xs text-[#64748B]">Images (JPG, PNG, WebP) or PDFs · Up to {MAX_FILES} files, 8 MB each</p>
+							<p class="text-xs text-[#64748B]">
+								Images (JPG, PNG, WebP) or PDFs · Up to {MAX_REPORT_FILES} files (PDFs up to 4 MB; photos are optimized automatically)
+							</p>
 						</div>
 					</div>
-					{#if selectedFiles.length < MAX_FILES}
+					{#if selectedFiles.length < MAX_REPORT_FILES}
 						<label class="btn-sm shrink-0 cursor-pointer" for="files">
 							<span class="material-symbols-outlined text-[16px]">attach_file</span>
 							{selectedFiles.length ? 'Add files' : 'Choose files'}
@@ -399,29 +621,55 @@
 				</div>
 
 				{#if selectedFiles.length}
-					<ul class="mt-3 space-y-1.5 border-t border-[#E2E8F0] pt-3">
-						{#each selectedFiles as file, index (`${file.name}-${file.size}-${file.lastModified}-${index}`)}
-							<li class="flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2">
-								<div class="flex min-w-0 items-center gap-2.5">
-									<span class="grid h-8 w-8 shrink-0 place-items-center rounded-md {isPdfFile(file) ? 'bg-rose-50 text-rose-700' : 'bg-brand-soft text-brand'}">
-										<span class="material-symbols-outlined text-[18px]">
-											{isPdfFile(file) ? 'picture_as_pdf' : 'image'}
+					<ul class="mt-3 space-y-2 border-t border-[#E2E8F0] pt-3">
+						{#each selectedFiles as item (item.id)}
+							<li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-white p-2.5">
+								<div class="flex min-w-0 flex-1 items-center gap-2.5">
+									{#if item.isImage && item.previewUrl}
+										<img
+											class="h-14 w-14 shrink-0 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] object-contain"
+											src={item.previewUrl}
+											alt="Preview of {item.file.name}"
+										/>
+									{:else}
+										<span class="grid h-10 w-10 shrink-0 place-items-center rounded-md {isPdfFile(item.file) ? 'bg-rose-50 text-rose-700' : 'bg-brand-soft text-brand'}">
+											<span class="material-symbols-outlined text-[20px]">
+												{isPdfFile(item.file) ? 'picture_as_pdf' : 'image'}
+											</span>
 										</span>
-									</span>
+									{/if}
 									<div class="min-w-0">
-										<p class="truncate text-sm font-medium text-ink">{file.name}</p>
-										<p class="nums text-xs text-[#64748B]">{formatFileSize(file.size)}</p>
+										<p class="truncate text-sm font-medium text-ink">{item.file.name}</p>
+										<p class="nums text-xs text-[#64748B]">
+											{formatFileSize(item.file.size)}{#if item.compressed && item.originalSize > item.file.size} · optimized{/if}{#if item.rotation} · {item.rotation}°{/if}
+										</p>
 									</div>
 								</div>
-								<button
-									class="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-line px-2 text-xs font-semibold text-[#64748B] hover:border-red-200 hover:bg-red-50 hover:text-red-700"
-									type="button"
-									aria-label="Remove {file.name}"
-									onclick={() => removeFile(index)}
-								>
-									<span class="material-symbols-outlined text-[15px]">close</span>
-									Remove
-								</button>
+								<div class="flex shrink-0 items-center gap-1.5">
+									{#if item.isImage}
+										<button
+											class="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-line px-2 text-xs font-semibold text-[#64748B] hover:border-brand/50 hover:bg-brand-wash hover:text-brand disabled:opacity-50"
+											type="button"
+											disabled={item.rotating || submitting}
+											aria-label="Rotate {item.file.name} 90 degrees"
+											title="Rotate 90° clockwise"
+											onclick={() => void rotateFile(item.id)}
+										>
+											<span class="material-symbols-outlined text-[15px]">rotate_right</span>
+											{item.rotating ? 'Rotating…' : 'Rotate 90°'}
+										</button>
+									{/if}
+									<button
+										class="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-line px-2 text-xs font-semibold text-[#64748B] hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+										type="button"
+										disabled={submitting}
+										aria-label="Remove {item.file.name}"
+										onclick={() => removeFile(item.id)}
+									>
+										<span class="material-symbols-outlined text-[15px]">close</span>
+										Remove
+									</button>
+								</div>
 							</li>
 						{/each}
 					</ul>
@@ -462,10 +710,14 @@
 			</div>
 		</div>
 	{/if}
-	<button class="btn" type="submit" disabled={submitting}>
+	<button class="btn" type="submit" disabled={submitting || busyFiles}>
 		{#if submitIcon}
 			<span class="material-symbols-outlined text-lg">{submitIcon}</span>
 		{/if}
-		{submitting ? 'Saving…' : submitLabel}
+		{preparingFiles
+			? 'Optimizing photos…'
+			: rotatingFiles
+				? 'Rotating photo…'
+				: uploadStatus || (submitting ? 'Saving…' : submitLabel)}
 	</button>
 </form>
