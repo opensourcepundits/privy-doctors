@@ -12,11 +12,13 @@
 	let generatingCode = $state(false);
 	let censored = $state(false);
 
-	const privacyLinks = [
+	const privacyLinks = $derived([
 		{ href: '/patient/physicians', icon: 'stethoscope', label: 'My physicians', detail: 'Control clinician chart access' },
 		{ href: '/patient/circle', icon: 'diversity_3', label: 'My circle', detail: 'Trusted caregivers & family access' },
-		{ href: '/demo?from=/patient/sharing', icon: 'play_circle', label: 'Feature walkthrough', detail: 'Explore patient & clinic guides' }
-	] as const;
+		...(!data.preview
+			? [{ href: '/demo?from=/patient/sharing', icon: 'play_circle', label: 'Feature walkthrough', detail: 'Explore patient portal guides' }]
+			: [])
+	]);
 
 	onMount(() => {
 		censored = localStorage.getItem('careos-profile-censor') === '1';
@@ -57,7 +59,9 @@
 	<nav class="card span-2 overflow-hidden p-0" aria-labelledby="dir-privacy-heading">
 		<div class="border-b border-line px-4 py-3.5">
 			<h2 id="dir-privacy-heading" class="display text-base font-semibold text-ink">Privacy &amp; sharing</h2>
-			<p class="mt-0.5 text-xs text-muted">Physicians, My circle, and walkthroughs</p>
+			<p class="mt-0.5 text-xs text-muted">
+				{data.preview ? 'Physicians and My circle' : 'Physicians, My circle, and walkthrough'}
+			</p>
 		</div>
 		<ul class="divide-y divide-line">
 			{#each privacyLinks as item (item.href)}

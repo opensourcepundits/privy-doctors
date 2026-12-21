@@ -1,14 +1,16 @@
+import { redirect } from '@sveltejs/kit';
 import { DEMO_BLOB_READ_WRITE_TOKEN, DEMO_VIDEO_CDN_URL } from '$app/env/private';
 import type { DemoPortal } from '#lib/demo-features';
 import type { PageServerLoad } from './$types';
 
-const ALLOWED_RETURN_PATHS: Record<string, string> = {
-	'/doctor/profile': 'Back to doctor profile',
-	'/patient/profile': 'Back to patient profile',
-	'/patient/sharing': 'Back to sharing',
-	'/login': 'Back to sign in',
-	'/doctors/login': 'Back to doctor sign in',
-	'/register': 'Back to registration'
+const ALLOWED_RETURN_PATHS: Record<DemoPortal, Record<string, string>> = {
+	doctor: {
+		'/doctor/profile': 'Back to doctor profile'
+	},
+	patient: {
+		'/patient/profile': 'Back to patient profile',
+		'/patient/sharing': 'Back to sharing'
+	}
 };
 
 function envValue(name: string, fallback: string | undefined): string {
@@ -23,32 +25,24 @@ function publicBlobDemoBase(token: string): string {
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const requested = url.searchParams.get('from') ?? '';
-	const requestedPortal = url.searchParams.get('portal');
 	const user = locals.user;
 
-	let backHref = '/login';
-	let backLabel = 'Sign in';
-
-	if (requested && requested in ALLOWED_RETURN_PATHS) {
-		backHref = requested;
-		backLabel = ALLOWED_RETURN_PATHS[requested];
-	} else if (user?.role === 'doctor') {
-		backHref = '/doctor/profile';
-		backLabel = 'Back to profile';
-	} else if (user?.role === 'patient') {
-		backHref = '/patient/profile';
-		backLabel = 'Back to profile';
+	if (!user) {
+		redirect(303, requested.startsWith('/doctor') ? '/doctors/login' : '/login');
 	}
 
-	let initialPortal: DemoPortal = 'doctor';
-	if (requestedPortal === 'doctor' || requestedPortal === 'patient') {
-		initialPortal = requestedPortal;
-	} else if (requested === '/patient/profile' || requested === '/patient/sharing' || requested === '/login' || requested === '/register') {
-		initialPortal = 'patient';
-	} else if (requested === '/doctor/profile' || requested === '/doctors/login') {
-		initialPortal = 'doctor';
-	} else if (user?.role === 'patient') {
-		initialPortal = 'patient';
+	const portal: DemoPortal = user.role === 'doctor' ? 'doctor' : 'patient';
+	const allowedReturns = ALLOWED_RETURN_PATHS[portal];
+
+	let backHref = portal === 'doctor' ? '/doctor/profile' : '/patient/sharing';
+	let backLabel = portal === 'doctor' ? 'Back to profile' : 'Back to sharing';
+
+	if (portal === 'patient' && locals.circle) {
+		backHref = '/patient';
+		backLabel = 'Back to chart';
+	} else if (requested && requested in allowedReturns) {
+		backHref = requested;
+		backLabel = allowedReturns[requested];
 	}
 
 	const explicitCdnBase = envValue('DEMO_VIDEO_CDN_URL', DEMO_VIDEO_CDN_URL).replace(/\/+$/, '');
@@ -56,8 +50,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const videoCdnBase = explicitCdnBase || publicBlobDemoBase(demoBlobToken);
 
 	return {
-		userRole: user?.role ?? null,
-		initialPortal,
+		portal,
 		backHref,
 		backLabel,
 		videoCdnBase
