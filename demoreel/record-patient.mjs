@@ -268,7 +268,7 @@ async function typeInto(page, locator, text, recorder, { clear = true, delay = 3
 	await reapplyCaption(page, recorder);
 }
 
-async function gotoAndWait(page, path, recorder, extraMs = 700) {
+async function gotoAndWait(page, path, recorder, extraMs = 800) {
 	await page.goto(`${BASE_URL}${path}`, { waitUntil: 'networkidle' });
 	await waitStable(page, extraMs);
 	await reapplyCaption(page, recorder);
@@ -385,7 +385,7 @@ async function main() {
 	const page = await context.newPage();
 	const cdp = await context.newCDPSession(page);
 	const recorder = new ClipRecorder(page, cdp);
-	const byNumber = new Map();
+	const results = [];
 
 	// Authenticate as Test Patient (PID-TESTPATIENT)
 	await page.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle' });
@@ -395,10 +395,40 @@ async function main() {
 		page.waitForURL((u) => u.pathname === '/patient' || u.pathname.startsWith('/patient/'), { timeout: 15000 }),
 		page.getByRole('button', { name: 'Sign in' }).click()
 	]);
-	await waitStable(page, 900);
+	await waitStable(page, 1000);
 
 	// =========================================================================
-	// CLIP 02 FIRST: APPOINTMENT BOOKING & RESCHEDULING (populates Next Visit!)
+	// CLIP 01: PATIENT HOME & DAILY OVERVIEW
+	// =========================================================================
+	await gotoAndWait(page, '/patient', recorder, 1100);
+	await recorder.startClip(
+		{
+			id: 'patient-home',
+			number: '01',
+			title: 'Patient Home & Daily Overview',
+			filename: `patient-01-home-${modeArg}.mp4`
+		},
+		'Patient Home Overview'
+	);
+	await page.waitForTimeout(1300);
+	await smoothScroll(page, IS_MOBILE ? 420 : 280, 14, 36);
+	await page.waitForTimeout(950);
+
+	await recorder.setCaption('Daily Medicine Schedule & Vitals');
+	const homeListTab = page.getByRole('button', { name: /^List$/i }).first();
+	if (await homeListTab.isVisible().catch(() => false)) {
+		await tap(page, homeListTab, recorder, { pauseAfter: 850 });
+	}
+	const homeCalTab = page.getByRole('button', { name: /^Calendar$/i }).first();
+	if (await homeCalTab.isVisible().catch(() => false)) {
+		await tap(page, homeCalTab, recorder, { pauseAfter: 900 });
+	}
+	await smoothScroll(page, IS_MOBILE ? 420 : 300, 14, 36);
+	await page.waitForTimeout(950);
+	results.push(await recorder.stopClip());
+
+	// =========================================================================
+	// CLIP 02: APPOINTMENT BOOKING & LIVE RESCHEDULING
 	// =========================================================================
 	await gotoAndWait(page, '/patient/book', recorder, 900);
 	await recorder.startClip(
@@ -410,146 +440,81 @@ async function main() {
 		},
 		'Search & Filter Clinicians'
 	);
-	await page.waitForTimeout(900);
+	await page.waitForTimeout(850);
 	const specTrigger = page.getByRole('button', { name: /All specialties/i }).first();
 	if (await specTrigger.isVisible().catch(() => false)) {
-		await tap(page, specTrigger, recorder, { pauseAfter: 650 });
+		await tap(page, specTrigger, recorder, { pauseAfter: 550 });
 		const gpOpt = page.getByRole('option', { name: /General Practice/i }).first();
 		if (await gpOpt.isVisible().catch(() => false)) {
-			await tap(page, gpOpt, recorder, { pauseAfter: 700 });
+			await tap(page, gpOpt, recorder, { pauseAfter: 650 });
 		}
 	}
 
 	await recorder.setCaption('Choose Visit Type & Open Slot');
-	const dr1Btn = page.getByRole('button', { name: /View open times.*Dr\. Test Doctor 1/i }).first();
-	await tap(page, dr1Btn, recorder, { pauseAfter: 900 });
+	const dr1Btn = page
+		.getByRole('button', { name: /View open times.*Dr\. Test Doctor 1|Select.*Dr\. Test Doctor 1/i })
+		.first();
+	await tap(page, dr1Btn, recorder, { pauseAfter: 850 });
 
-	// Toggle At home and back to Clinic to show both slot modes
+	// Show At-home vs Clinic availability toggle
 	const atHomeTab = page.getByRole('button', { name: /^At home$/i }).first();
 	if (await atHomeTab.isVisible().catch(() => false)) {
 		await tap(page, atHomeTab, recorder, { pauseAfter: 750 });
 		const clinicTab = page.getByRole('button', { name: /^Clinic$/i }).first();
 		if (await clinicTab.isVisible().catch(() => false)) {
-			await tap(page, clinicTab, recorder, { pauseAfter: 700 });
+			await tap(page, clinicTab, recorder, { pauseAfter: 650 });
 		}
 	}
 
-	// Pick an open time slot if available
-	const slotBtn = page
-		.locator('button')
-		.filter({ hasText: /^\d{1,2}:\d{2}\s*(AM|PM)$/i })
-		.first();
-	if (await slotBtn.isVisible().catch(() => false)) {
-		await tap(page, slotBtn, recorder, { pauseAfter: 550 });
-		const reasonBox = page.locator('textarea[name="reason"]').first();
+	// Click an open highlighted date on the calendar, pick a 30-min slot, add a note, and submit!
+	const openDates = page.locator('aside form div.grid-cols-7 button:not([disabled])');
+	const dateCount = await openDates.count();
+	if (dateCount > 0) {
+		await tap(page, openDates.nth(Math.min(2, dateCount - 1)), recorder, { pauseAfter: 650 });
+		const timeSlots = page.locator('aside form div.grid-cols-3 button');
+		const slotCount = await timeSlots.count();
+		if (slotCount > 0) {
+			await tap(page, timeSlots.nth(Math.min(IS_MOBILE ? 2 : 1, slotCount - 1)), recorder, { pauseAfter: 500 });
+		}
+		const reasonBox = page.locator('aside form textarea[name="reason"]').first();
 		if (await reasonBox.isVisible().catch(() => false)) {
-			await typeInto(page, reasonBox, 'Routine blood pressure & follow-up check', recorder, {
-				delay: 28,
+			await typeInto(page, reasonBox, 'Follow-up check for blood pressure and labs', recorder, {
+				delay: 26,
 				pauseAfter: 450
 			});
 		}
-		const bookSubmit = page.getByRole('button', { name: /Request appointment|Book appointment|Confirm booking/i }).first();
-		if (await bookSubmit.isVisible().catch(() => false)) {
-			await tap(page, bookSubmit, recorder, { pauseAfter: 1000, waitNav: true });
+		const bookBtn = page.getByRole('button', { name: /Book this time/i }).first();
+		if (await bookBtn.isEnabled().catch(() => false)) {
+			await tap(page, bookBtn, recorder, { pauseAfter: 900, waitNav: true });
 		}
 	}
 
-	await recorder.setCaption('Track & Reschedule Bookings');
-	await gotoAndWait(page, '/patient/tasks', recorder, 900);
+	// Live rescheduling of an APPROVED or RESCHEDULED upcoming appointment on /patient/tasks!
+	await recorder.setCaption('Reschedule an Approved Appointment');
+	await gotoAndWait(page, '/patient/tasks', recorder, 1000);
+	const reschedForm = page.locator('#visits form[action="?/reschedule"]').first();
+	if (!(await reschedForm.isVisible().catch(() => false))) {
+		const reschedToggle = page.locator('#visits').getByRole('button', { name: /^Reschedule$/i }).first();
+		await tap(page, reschedToggle, recorder, { pauseAfter: 600 });
+	}
+	const daySelect = reschedForm.locator('button[data-select-trigger]').nth(0);
+	if (await daySelect.isVisible().catch(() => false)) {
+		await tap(page, daySelect, recorder, { pauseAfter: 550 });
+		const dayOpts = page.locator('[role="option"]');
+		const dOptCount = await dayOpts.count();
+		await tap(page, dayOpts.nth(Math.min(IS_MOBILE ? 2 : 1, dOptCount - 1)), recorder, { pauseAfter: 550 });
+	}
+	const timeSelect = reschedForm.locator('button[data-select-trigger]').nth(1);
+	if (await timeSelect.isVisible().catch(() => false)) {
+		await tap(page, timeSelect, recorder, { pauseAfter: 550 });
+		const timeOpts = page.locator('[role="option"]');
+		const tOptCount = await timeOpts.count();
+		await tap(page, timeOpts.nth(Math.min(IS_MOBILE ? 3 : 2, tOptCount - 1)), recorder, { pauseAfter: 550 });
+	}
+	const moveVisitBtn = reschedForm.getByRole('button', { name: /Move visit/i }).first();
+	await tap(page, moveVisitBtn, recorder, { pauseAfter: 1100, waitNav: true });
 	await page.waitForTimeout(800);
-	const reschedBtn = page.locator('#visits').getByRole('button', { name: /^Reschedule$/i }).first();
-	if (await reschedBtn.isVisible().catch(() => false)) {
-		await tap(page, reschedBtn, recorder, { pauseAfter: 850 });
-	} else {
-		await smoothScroll(page, 260, 12, 34);
-		await page.waitForTimeout(800);
-	}
-	byNumber.set('02', await recorder.stopClip());
-
-	// =========================================================================
-	// CLIP 04 SECOND: PRESCRIPTIONS, DAILY DOSE PLAN & MEDICATION NOTES
-	// (Adds an OTC supplement if none exists so Active prescriptions + Home light up!)
-	// =========================================================================
-	await gotoAndWait(page, '/patient/prescriptions', recorder, 900);
-	await recorder.startClip(
-		{
-			id: 'patient-prescriptions',
-			number: '04',
-			title: 'Prescriptions, Daily Dose Plan & Medication Notes',
-			filename: `patient-04-prescriptions-${modeArg}.mp4`
-		},
-		'Daily Dose Plan & Orders'
-	);
-	await page.waitForTimeout(800);
-	const ordersTab = page.getByRole('button', { name: /^Orders$/i }).first();
-	if (await ordersTab.isVisible().catch(() => false)) {
-		await tap(page, ordersTab, recorder, { pauseAfter: 800 });
-	}
-	const calTab = page.getByRole('button', { name: /^Calendar$/i }).first();
-	if (await calTab.isVisible().catch(() => false)) {
-		await tap(page, calTab, recorder, { pauseAfter: 850 });
-	}
-
-	await recorder.setCaption('Over-the-Counter Supplements & Care Plan');
-	const otcLink = page.getByRole('link', { name: /Care plan & OTC/i }).first();
-	await tap(page, otcLink, recorder, { pauseAfter: 850, waitNav: true });
-
-	// Only add Vitamin D3 during web run (so we don't duplicate on mobile run!)
-	const hasVitD = await page.locator('text=Vitamin D3').first().isVisible().catch(() => false);
-	if (!hasVitD) {
-		await typeInto(page, page.locator('#otc-name'), 'Vitamin D3', recorder, { delay: 40, pauseAfter: 300 });
-		await typeInto(page, page.locator('#otc-detail'), '1000 IU once daily with food', recorder, {
-			delay: 32,
-			pauseAfter: 400
-		});
-		await tap(page, page.getByRole('button', { name: /Save to my records/i }).first(), recorder, {
-			pauseAfter: 1000,
-			waitNav: true
-		});
-	} else {
-		await smoothScroll(page, 340, 12, 34);
-		await page.waitForTimeout(800);
-	}
-
-	const backToOrders = page.getByRole('link', { name: /View prescription orders/i }).first();
-	if (await backToOrders.isVisible().catch(() => false)) {
-		await tap(page, backToOrders, recorder, { pauseAfter: 900, waitNav: true });
-		const ordersTab2 = page.getByRole('button', { name: /^Orders$/i }).first();
-		if (await ordersTab2.isVisible().catch(() => false)) {
-			await tap(page, ordersTab2, recorder, { pauseAfter: 900 });
-		}
-	}
-	byNumber.set('04', await recorder.stopClip());
-
-	// =========================================================================
-	// CLIP 01: PATIENT HOME & DAILY OVERVIEW (now shows Next visit + Active meds!)
-	// =========================================================================
-	await gotoAndWait(page, '/patient', recorder, 1000);
-	await recorder.startClip(
-		{
-			id: 'patient-home',
-			number: '01',
-			title: 'Patient Home & Daily Overview',
-			filename: `patient-01-home-${modeArg}.mp4`
-		},
-		'Patient Home Overview'
-	);
-	await page.waitForTimeout(1200);
-	await smoothScroll(page, IS_MOBILE ? 380 : 280, 14, 36);
-	await page.waitForTimeout(900);
-
-	await recorder.setCaption('Daily Medicine Schedule & Vitals');
-	const homeListTab = page.getByRole('button', { name: /^List$/i }).first();
-	if (await homeListTab.isVisible().catch(() => false)) {
-		await tap(page, homeListTab, recorder, { pauseAfter: 800 });
-	}
-	const homeCalTab = page.getByRole('button', { name: /^Calendar$/i }).first();
-	if (await homeCalTab.isVisible().catch(() => false)) {
-		await tap(page, homeCalTab, recorder, { pauseAfter: 850 });
-	}
-	await smoothScroll(page, IS_MOBILE ? 360 : 260, 14, 36);
-	await page.waitForTimeout(1000);
-	byNumber.set('01', await recorder.stopClip());
+	results.push(await recorder.stopClip());
 
 	// =========================================================================
 	// CLIP 03: COMPLETE MEDICAL TIMELINE & HISTORY
@@ -564,18 +529,21 @@ async function main() {
 		},
 		'Medical History & Focused Filters'
 	);
-	await page.waitForTimeout(900);
+	await page.waitForTimeout(850);
 	const consultsBtn = page.getByRole('button', { name: /Consultations/i }).first();
 	if (await consultsBtn.isVisible().catch(() => false)) {
-		await tap(page, consultsBtn, recorder, { pauseAfter: 850 });
+		await tap(page, consultsBtn, recorder, { pauseAfter: 900 });
+		await smoothScroll(page, 260, 10, 32);
+		await page.waitForTimeout(750);
+		await smoothScroll(page, -260, 10, 28);
 	}
 	const diagBtn = page.getByRole('button', { name: /Diagnostics/i }).first();
 	if (await diagBtn.isVisible().catch(() => false)) {
-		await tap(page, diagBtn, recorder, { pauseAfter: 850 });
+		await tap(page, diagBtn, recorder, { pauseAfter: 800 });
 	}
 	const allHistBtn = page.getByRole('button', { name: /All history/i }).first();
 	if (await allHistBtn.isVisible().catch(() => false)) {
-		await tap(page, allHistBtn, recorder, { pauseAfter: 700 });
+		await tap(page, allHistBtn, recorder, { pauseAfter: 650 });
 	}
 
 	await recorder.setCaption('Timeline & Calendar Views');
@@ -583,11 +551,61 @@ async function main() {
 	if (await histCalBtn.isVisible().catch(() => false)) {
 		await tap(page, histCalBtn, recorder, { pauseAfter: 950 });
 		const histTlBtn = page.getByRole('button', { name: /^Timeline$/i }).first();
-		await tap(page, histTlBtn, recorder, { pauseAfter: 700 });
+		await tap(page, histTlBtn, recorder, { pauseAfter: 650 });
 	}
-	await smoothScroll(page, IS_MOBILE ? 480 : 380, 16, 36);
-	await page.waitForTimeout(1000);
-	byNumber.set('03', await recorder.stopClip());
+	await smoothScroll(page, IS_MOBILE ? 480 : 380, 14, 34);
+	await page.waitForTimeout(950);
+	results.push(await recorder.stopClip());
+
+	// =========================================================================
+	// CLIP 04: PRESCRIPTIONS, DAILY DOSE PLAN & MEDICATION NOTES
+	// =========================================================================
+	await gotoAndWait(page, '/patient/prescriptions', recorder, 1000);
+	await recorder.startClip(
+		{
+			id: 'patient-prescriptions',
+			number: '04',
+			title: 'Prescriptions, Daily Dose Plan & Medication Notes',
+			filename: `patient-04-prescriptions-${modeArg}.mp4`
+		},
+		'Daily Dose Plan & Orders'
+	);
+	await page.waitForTimeout(900);
+	await smoothScroll(page, 240, 10, 34);
+	await page.waitForTimeout(700);
+	const ordersTab = page.getByRole('button', { name: /^Orders$/i }).first();
+	if (await ordersTab.isVisible().catch(() => false)) {
+		await tap(page, ordersTab, recorder, { pauseAfter: 950 });
+	}
+	const calTab = page.getByRole('button', { name: /^Calendar$/i }).first();
+	if (await calTab.isVisible().catch(() => false)) {
+		await tap(page, calTab, recorder, { pauseAfter: 850 });
+	}
+
+	// Leave a real medication note for doctors on Today view
+	await recorder.setCaption('Medication Notes & OTC Care Plan');
+	const todayTab = page.getByRole('button', { name: /^Today$/i }).first();
+	if (await todayTab.isVisible().catch(() => false)) {
+		await tap(page, todayTab, recorder, { pauseAfter: 650 });
+	}
+	const noteForm = page.locator('form[action="?/note"]').first();
+	if (await noteForm.isVisible().catch(() => false)) {
+		const noteInput = noteForm.locator('textarea, input[type="text"]').first();
+		await typeInto(page, noteInput, 'Taking with breakfast, well tolerated.', recorder, {
+			delay: 28,
+			pauseAfter: 400
+		});
+		const saveNoteBtn = noteForm.locator('button[type="submit"]').first();
+		await tap(page, saveNoteBtn, recorder, { pauseAfter: 950, waitNav: true });
+	}
+
+	const otcLink = page.getByRole('link', { name: /Care plan & OTC/i }).first();
+	if (await otcLink.isVisible().catch(() => false)) {
+		await tap(page, otcLink, recorder, { pauseAfter: 850, waitNav: true });
+		await smoothScroll(page, 360, 12, 34);
+		await page.waitForTimeout(850);
+	}
+	results.push(await recorder.stopClip());
 
 	// =========================================================================
 	// CLIP 05: TO-DO LIST, MONITORING PLANS & STACKABLE GRAPHS
@@ -603,13 +621,13 @@ async function main() {
 		'To-Do Checklist & Follow-Ups'
 	);
 	await page.waitForTimeout(950);
-	await smoothScroll(page, IS_MOBILE ? 420 : 300, 14, 34);
-	await page.waitForTimeout(850);
+	await smoothScroll(page, IS_MOBILE ? 520 : 380, 14, 34);
+	await page.waitForTimeout(950);
 
 	await recorder.setCaption('My Tracking & Stackable Graphs');
 	const viewDataLink = page.getByRole('link', { name: /View data/i }).first();
 	await tap(page, viewDataLink, recorder, { pauseAfter: 950, waitNav: true });
-	await smoothScroll(page, IS_MOBILE ? 360 : 280, 14, 34);
+	await smoothScroll(page, IS_MOBILE ? 360 : 280, 12, 34);
 	await page.waitForTimeout(900);
 	const medGraphsBtn = page.getByRole('button', { name: /Med graphs/i }).first();
 	if (await medGraphsBtn.isVisible().catch(() => false)) {
@@ -628,7 +646,7 @@ async function main() {
 	}
 	await smoothScroll(page, IS_MOBILE ? 340 : 260, 12, 34);
 	await page.waitForTimeout(850);
-	byNumber.set('05', await recorder.stopClip());
+	results.push(await recorder.stopClip());
 
 	// =========================================================================
 	// CLIP 06: SELF-REPORTING SYMPTOMS, TREATMENTS & SCANS
@@ -643,13 +661,12 @@ async function main() {
 		},
 		'Filing a Health Event'
 	);
-	await page.waitForTimeout(800);
+	await page.waitForTimeout(750);
 
-	// Select Symptom from event-type Select
 	const kindTrigger = page.locator('main button[data-select-trigger]').first();
 	if (await kindTrigger.isVisible().catch(() => false)) {
-		await tap(page, kindTrigger, recorder, { pauseAfter: 550 });
-		const symptomOpt = page.getByRole('option', { name: /Symptom/i }).first();
+		await tap(page, kindTrigger, recorder, { pauseAfter: 500 });
+		const symptomOpt = page.getByRole('option', { name: /^Symptom$/i }).first();
 		if (await symptomOpt.isVisible().catch(() => false)) {
 			await tap(page, symptomOpt, recorder, { pauseAfter: 600 });
 		}
@@ -657,19 +674,24 @@ async function main() {
 
 	const titleInput = page.locator('input[name="title"]').first();
 	if (await titleInput.isVisible().catch(() => false)) {
-		await typeInto(page, titleInput, 'Mild tension headache after work', recorder, {
-			delay: 30,
-			pauseAfter: 350
-		});
+		await typeInto(page, titleInput, 'Mild evening headache', recorder, { delay: 32, pauseAfter: 350 });
 	}
-	const moderateBtn = page.getByRole('button', { name: /^Moderate$/i }).first();
-	if (await moderateBtn.isVisible().catch(() => false)) {
-		await tap(page, moderateBtn, recorder, { pauseAfter: 400 });
+	const durationInput = page.locator('input[name="duration"]').first();
+	if (await durationInput.isVisible().catch(() => false)) {
+		await typeInto(page, durationInput, '2 hours', recorder, { delay: 35, pauseAfter: 300 });
+	}
+	const sevTrigger = page.locator('main button[data-select-trigger]').nth(1);
+	if (await sevTrigger.isVisible().catch(() => false)) {
+		await tap(page, sevTrigger, recorder, { pauseAfter: 450 });
+		const modOpt = page.getByRole('option', { name: /^Moderate$/i }).first();
+		if (await modOpt.isVisible().catch(() => false)) {
+			await tap(page, modOpt, recorder, { pauseAfter: 450 });
+		}
 	}
 	const detailArea = page.locator('textarea[name="detail"]').first();
 	if (await detailArea.isVisible().catch(() => false)) {
-		await typeInto(page, detailArea, 'Started around 4 PM, eased with rest and hydration.', recorder, {
-			delay: 25,
+		await typeInto(page, detailArea, 'Started around 4 PM, eased with rest and water.', recorder, {
+			delay: 24,
 			pauseAfter: 450
 		});
 	}
@@ -677,11 +699,15 @@ async function main() {
 	await recorder.setCaption('Attachments & Physician Alerts');
 	const tellBtn = page.getByRole('button', { name: /Tell a physician/i }).first();
 	if (await tellBtn.isVisible().catch(() => false)) {
-		await tap(page, tellBtn, recorder, { pauseAfter: 900 });
+		await tap(page, tellBtn, recorder, { pauseAfter: 650 });
+		const firstDocCheck = page.locator('input[name="notify_doctor"]').first();
+		if (await firstDocCheck.isVisible().catch(() => false)) {
+			await tap(page, firstDocCheck, recorder, { pauseAfter: 550 });
+		}
 	}
 	await smoothScroll(page, 260, 12, 34);
-	await page.waitForTimeout(950);
-	byNumber.set('06', await recorder.stopClip());
+	await page.waitForTimeout(850);
+	results.push(await recorder.stopClip());
 
 	// =========================================================================
 	// CLIP 07: MY PHYSICIANS, QR CODE & RECORD ACCESS CONTROL
@@ -696,16 +722,16 @@ async function main() {
 		},
 		'QR Code & One-Time Access Code'
 	);
-	await page.waitForTimeout(900);
+	await page.waitForTimeout(850);
 	await smoothScroll(page, IS_MOBILE ? 360 : 280, 14, 34);
-	await page.waitForTimeout(700);
-	const genCodeBtn = page.getByRole('button', { name: /Generate code/i }).first();
+	await page.waitForTimeout(650);
+	const genCodeBtn = page.getByRole('button', { name: /Generate a new code|Generate code/i }).first();
 	if (await genCodeBtn.isVisible().catch(() => false)) {
-		await tap(page, genCodeBtn, recorder, { pauseAfter: 1000, waitNav: true });
+		await tap(page, genCodeBtn, recorder, { pauseAfter: 950, waitNav: true });
 	}
 	const hideBtn = page.getByRole('button', { name: /Hide screen/i }).first();
 	if (await hideBtn.isVisible().catch(() => false)) {
-		await tap(page, hideBtn, recorder, { pauseAfter: 900 });
+		await tap(page, hideBtn, recorder, { pauseAfter: 850 });
 		const showBtn = page.getByRole('button', { name: /Show screen/i }).first();
 		if (await showBtn.isVisible().catch(() => false)) {
 			await tap(page, showBtn, recorder, { pauseAfter: 650 });
@@ -714,10 +740,19 @@ async function main() {
 
 	await recorder.setCaption('My Physicians Access Switches');
 	const physLink = page.getByRole('link', { name: /My physicians/i }).first();
-	await tap(page, physLink, recorder, { pauseAfter: 1000, waitNav: true });
-	await smoothScroll(page, IS_MOBILE ? 280 : 200, 12, 34);
-	await page.waitForTimeout(1000);
-	byNumber.set('07', await recorder.stopClip());
+	await tap(page, physLink, recorder, { pauseAfter: 950, waitNav: true });
+	// Toggle 2nd physician switch off and back on to show instant control
+	const secondSwitch = page.locator('main button[role="switch"], main input[type="checkbox"]').nth(1);
+	if (await secondSwitch.isVisible().catch(() => false)) {
+		await tap(page, secondSwitch, recorder, { pauseAfter: 850, waitNav: true });
+		const secondSwitchBack = page.locator('main button[role="switch"], main input[type="checkbox"]').nth(1);
+		if (await secondSwitchBack.isVisible().catch(() => false)) {
+			await tap(page, secondSwitchBack, recorder, { pauseAfter: 850, waitNav: true });
+		}
+	} else {
+		await page.waitForTimeout(900);
+	}
+	results.push(await recorder.stopClip());
 
 	// =========================================================================
 	// CLIP 08: MY CIRCLE — TRUSTED ACCESS & DELEGATED APPROVAL
@@ -732,9 +767,7 @@ async function main() {
 		},
 		'Charts Shared With You'
 	);
-	await page.waitForTimeout(1100);
-	await smoothScroll(page, 220, 10, 34);
-	await page.waitForTimeout(750);
+	await page.waitForTimeout(1150);
 
 	await recorder.setCaption('People You Granted Access');
 	const grantedTab = page
@@ -742,15 +775,20 @@ async function main() {
 		.or(page.getByRole('button', { name: /I granted access/i }))
 		.first();
 	if (await grantedTab.isVisible().catch(() => false)) {
-		await tap(page, grantedTab, recorder, { pauseAfter: 950 });
+		await tap(page, grantedTab, recorder, { pauseAfter: 850 });
 	}
-	await smoothScroll(page, IS_MOBILE ? 380 : 280, 14, 36);
-	await page.waitForTimeout(1000);
-	const useCodeBtn = page.getByRole('button', { name: /Use access code/i }).first();
-	if (await useCodeBtn.isVisible().catch(() => false)) {
-		await tap(page, useCodeBtn, recorder, { pauseAfter: 900 });
+	await smoothScroll(page, IS_MOBILE ? 360 : 280, 14, 34);
+	await page.waitForTimeout(750);
+	// Toggle "Accept doctor requests" on first trustee and back to demonstrate delegated approval
+	const acceptToggle = page.locator('button[role="switch"][aria-label*="Accept doctor requests" i], button[aria-label*="Accept doctor requests" i]').first();
+	if (await acceptToggle.isVisible().catch(() => false)) {
+		await tap(page, acceptToggle, recorder, { pauseAfter: 850, waitNav: true });
+		await tap(page, acceptToggle, recorder, { pauseAfter: 750, waitNav: true });
+	} else {
+		await smoothScroll(page, 260, 12, 34);
+		await page.waitForTimeout(900);
 	}
-	byNumber.set('08', await recorder.stopClip());
+	results.push(await recorder.stopClip());
 
 	// =========================================================================
 	// CLIP 09: VAXX CARD, CERTIFICATES, BILLING & PRIVACY CONTROLS
@@ -765,20 +803,24 @@ async function main() {
 		},
 		'Vaccination Card & Certificates'
 	);
-	await page.waitForTimeout(850);
+	await page.waitForTimeout(950);
 	const vaxSwitch = page.locator('button[role="switch"]').first();
 	if (await vaxSwitch.isVisible().catch(() => false)) {
-		await tap(page, vaxSwitch, recorder, { pauseAfter: 900 });
-		await smoothScroll(page, 220, 10, 32);
-		await page.waitForTimeout(700);
+		await tap(page, vaxSwitch, recorder, { pauseAfter: 850 });
+	}
+	await gotoAndWait(page, '/patient/certificates', recorder, 900);
+	await page.waitForTimeout(750);
+	const certLink = page.locator('a[href^="/patient/certificates/"]').first();
+	if (await certLink.isVisible().catch(() => false)) {
+		await tap(page, certLink, recorder, { pauseAfter: 1000, waitNav: true });
 	}
 
 	await recorder.setCaption('Billing Statements & Breakdown');
 	await gotoAndWait(page, '/patient/billing', recorder, 900);
-	await page.waitForTimeout(750);
+	await page.waitForTimeout(700);
 	const breakdownBtn = page.getByRole('button', { name: /Breakdown/i }).first();
 	if (await breakdownBtn.isVisible().catch(() => false)) {
-		await tap(page, breakdownBtn, recorder, { pauseAfter: 1100 });
+		await tap(page, breakdownBtn, recorder, { pauseAfter: 1150 });
 		await page.keyboard.press('Escape');
 		await page.waitForTimeout(450);
 	}
@@ -795,15 +837,11 @@ async function main() {
 	}
 	const recordsBtn = page.getByRole('button', { name: /Records & care/i }).first();
 	if (await recordsBtn.isVisible().catch(() => false)) {
-		await tap(page, recordsBtn, recorder, { pauseAfter: 900 });
+		await tap(page, recordsBtn, recorder, { pauseAfter: 850 });
 	}
-	await smoothScroll(page, IS_MOBILE ? 360 : 280, 14, 34);
+	await smoothScroll(page, IS_MOBILE ? 380 : 300, 14, 34);
 	await page.waitForTimeout(900);
-	byNumber.set('09', await recorder.stopClip());
-
-	const orderedClips = ['01', '02', '03', '04', '05', '06', '07', '08', '09']
-		.map((n) => byNumber.get(n))
-		.filter(Boolean);
+	results.push(await recorder.stopClip());
 
 	const manifest = {
 		source: `recorded-live-patient-${modeArg}-${VIEWPORT.width}x${VIEWPORT.height}@${SCALE}x`,
@@ -811,10 +849,10 @@ async function main() {
 		viewport: modeArg,
 		resolution: `${OUT_W}x${OUT_H}`,
 		cdnEnvVar: 'DEMO_VIDEO_CDN_URL',
-		clips: orderedClips
+		clips: results
 	};
 	await writeFile(join(OUT_DIR, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
-	console.log(`\nSaved ${modeArg} patient manifest (${orderedClips.length} clips) to ${join(OUT_DIR, 'manifest.json')}`);
+	console.log(`\nSaved ${modeArg} patient manifest (${results.length} clips) to ${join(OUT_DIR, 'manifest.json')}`);
 
 	await browser.close();
 }
