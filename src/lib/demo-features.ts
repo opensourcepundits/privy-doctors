@@ -77,6 +77,30 @@ export const DOCTOR_DEMO_MOBILE_VIDEO_URLS: Record<string, string | undefined> =
 	'clinic-visitation-hours': undefined
 };
 
+export const PATIENT_DEMO_VIDEO_URLS: Record<string, string | undefined> = {
+	'patient-home': undefined,
+	'patient-booking': undefined,
+	'patient-timeline': undefined,
+	'patient-prescriptions': undefined,
+	'patient-tasks-monitoring': undefined,
+	'patient-self-reports': undefined,
+	'patient-access': undefined,
+	'patient-circle': undefined,
+	'patient-records-privacy': undefined
+};
+
+export const PATIENT_DEMO_MOBILE_VIDEO_URLS: Record<string, string | undefined> = {
+	'patient-home': undefined,
+	'patient-booking': undefined,
+	'patient-timeline': undefined,
+	'patient-prescriptions': undefined,
+	'patient-tasks-monitoring': undefined,
+	'patient-self-reports': undefined,
+	'patient-access': undefined,
+	'patient-circle': undefined,
+	'patient-records-privacy': undefined
+};
+
 export function resolveDemoMediaSrc(slot: DemoMediaSlot, cdnBase: string): string | undefined {
 	const direct = slot.src?.trim();
 	if (direct) return direct;
@@ -569,11 +593,25 @@ export const PATIENT_DEMO_FEATURES: DemoFeature[] = [
 		media: {
 			web: {
 				label: 'Patient home & overview · Web view',
-				caption: 'Desktop home dashboard displaying upcoming visits, to-do checklist, latest vitals, and today’s medicine schedule.'
+				caption: 'Desktop home dashboard displaying pending tests, today’s medicine schedule, and calendar view.',
+				src: PATIENT_DEMO_VIDEO_URLS['patient-home'],
+				filename: 'patient-01-home-web.mp4',
+				duration: '0:09',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Patient Home Overview' },
+					{ offsetSec: 2.78, timestamp: '0:03', label: 'Daily Medicine Schedule & Vitals' }
+				]
 			},
 			mobile: {
 				label: 'Patient home & overview · Mobile view',
-				caption: 'Mobile home screen with quick booking and reporting buttons, daily doses, and access prompts.'
+				caption: 'Mobile home screen with quick booking and reporting buttons, pending tests, and daily medicine tabs.',
+				src: PATIENT_DEMO_MOBILE_VIDEO_URLS['patient-home'],
+				filename: 'patient-01-home-mobile.mp4',
+				duration: '0:10',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Patient Home Overview' },
+					{ offsetSec: 2.76, timestamp: '0:03', label: 'Daily Medicine Schedule & Vitals' }
+				]
 			}
 		}
 	},
@@ -610,11 +648,27 @@ export const PATIENT_DEMO_FEATURES: DemoFeature[] = [
 		media: {
 			web: {
 				label: 'Appointment booking · Web view',
-				caption: 'Filtering clinicians, browsing available calendar dates, and booking a 30-minute time slot on desktop.'
+				caption: 'Filtering clinicians by specialty, comparing clinic and at-home hours on the calendar, and tracking bookings on desktop.',
+				src: PATIENT_DEMO_VIDEO_URLS['patient-booking'],
+				filename: 'patient-02-booking-web.mp4',
+				duration: '0:11',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Search & Filter Clinicians' },
+					{ offsetSec: 0.93, timestamp: '0:01', label: 'Choose Visit Type & Open Slot' },
+					{ offsetSec: 5.61, timestamp: '0:06', label: 'Track & Reschedule Bookings' }
+				]
 			},
 			mobile: {
 				label: 'Appointment booking · Mobile view',
-				caption: 'Picking a doctor, selecting clinic or at-home hours, and submitting a booking request on mobile.'
+				caption: 'Filtering clinicians, toggling clinic and at-home availability, and tracking bookings on mobile.',
+				src: PATIENT_DEMO_MOBILE_VIDEO_URLS['patient-booking'],
+				filename: 'patient-02-booking-mobile.mp4',
+				duration: '0:11',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Search & Filter Clinicians' },
+					{ offsetSec: 0.94, timestamp: '0:01', label: 'Choose Visit Type & Open Slot' },
+					{ offsetSec: 5.83, timestamp: '0:06', label: 'Track & Reschedule Bookings' }
+				]
 			}
 		}
 	},
@@ -651,11 +705,25 @@ export const PATIENT_DEMO_FEATURES: DemoFeature[] = [
 		media: {
 			web: {
 				label: 'Complete medical timeline · Web view',
-				caption: 'Filtering the longitudinal health timeline, opening visit details, and exporting a consultation PDF on desktop.'
+				caption: 'Filtering the longitudinal health timeline across focused categories and switching between Timeline and Calendar views on desktop.',
+				src: PATIENT_DEMO_VIDEO_URLS['patient-timeline'],
+				filename: 'patient-03-timeline-web.mp4',
+				duration: '0:13',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Medical History & Focused Filters' },
+					{ offsetSec: 5.58, timestamp: '0:06', label: 'Timeline & Calendar Views' }
+				]
 			},
 			mobile: {
 				label: 'Complete medical timeline · Mobile view',
-				caption: 'Scrolling through past consultations, imaging studies, and lab panels on mobile.'
+				caption: 'Filtering medical history categories and toggling Calendar and Timeline views on mobile.',
+				src: PATIENT_DEMO_MOBILE_VIDEO_URLS['patient-timeline'],
+				filename: 'patient-03-timeline-mobile.mp4',
+				duration: '0:13',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Medical History & Focused Filters' },
+					{ offsetSec: 5.74, timestamp: '0:06', label: 'Timeline & Calendar Views' }
+				]
 			}
 		}
 	},
@@ -692,11 +760,25 @@ export const PATIENT_DEMO_FEATURES: DemoFeature[] = [
 		media: {
 			web: {
 				label: 'Prescriptions & daily doses · Web view',
-				caption: 'Switching between Today’s dose schedule and full prescription orders, adding notes, and viewing script photos on desktop.'
+				caption: 'Switching between Today, Orders, and Calendar tabs and adding an over-the-counter supplement on desktop.',
+				src: PATIENT_DEMO_VIDEO_URLS['patient-prescriptions'],
+				filename: 'patient-04-prescriptions-web.mp4',
+				duration: '0:15',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Daily Dose Plan & Orders' },
+					{ offsetSec: 3.97, timestamp: '0:04', label: 'Over-the-Counter Supplements & Care Plan' }
+				]
 			},
 			mobile: {
 				label: 'Prescriptions & daily doses · Mobile view',
-				caption: 'Checking today’s dose order, reviewing prescriptions, and adding a medication note on mobile.'
+				caption: 'Reviewing Today, Orders, and Calendar views and managing supplements in Care plan & OTC on mobile.',
+				src: PATIENT_DEMO_MOBILE_VIDEO_URLS['patient-prescriptions'],
+				filename: 'patient-04-prescriptions-mobile.mp4',
+				duration: '0:11',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Daily Dose Plan & Orders' },
+					{ offsetSec: 4.1, timestamp: '0:04', label: 'Over-the-Counter Supplements & Care Plan' }
+				]
 			}
 		}
 	},
@@ -733,11 +815,27 @@ export const PATIENT_DEMO_FEATURES: DemoFeature[] = [
 		media: {
 			web: {
 				label: 'To-do list & stackable graphs · Web view',
-				caption: 'Uploading a test PDF, logging a monitoring check-in, and comparing synchronized stackable graphs on desktop.'
+				caption: 'Reviewing the To-do checklist, exploring My tracking and Med graphs, and inspecting blood pressure history on desktop.',
+				src: PATIENT_DEMO_VIDEO_URLS['patient-tasks-monitoring'],
+				filename: 'patient-05-tasks-monitoring-web.mp4',
+				duration: '0:16',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'To-Do Checklist & Follow-Ups' },
+					{ offsetSec: 2.4, timestamp: '0:02', label: 'My Tracking & Stackable Graphs' },
+					{ offsetSec: 7.39, timestamp: '0:07', label: 'At-Home Vitals History' }
+				]
 			},
 			mobile: {
 				label: 'To-do list & stackable graphs · Mobile view',
-				caption: 'Completing daily tracking check-ins and reviewing stackable health graphs on mobile.'
+				caption: 'Opening To-do items, switching My tracking and Med graphs, and inspecting at-home vitals on mobile.',
+				src: PATIENT_DEMO_MOBILE_VIDEO_URLS['patient-tasks-monitoring'],
+				filename: 'patient-05-tasks-monitoring-mobile.mp4',
+				duration: '0:16',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'To-Do Checklist & Follow-Ups' },
+					{ offsetSec: 2.47, timestamp: '0:02', label: 'My Tracking & Stackable Graphs' },
+					{ offsetSec: 7.46, timestamp: '0:07', label: 'At-Home Vitals History' }
+				]
 			}
 		}
 	},
@@ -770,11 +868,25 @@ export const PATIENT_DEMO_FEATURES: DemoFeature[] = [
 		media: {
 			web: {
 				label: 'Self-reporting events · Web view',
-				caption: 'Logging a symptom or outside treatment with file attachments and physician notification on desktop.'
+				caption: 'Selecting a health event type, logging symptom details, attaching supporting files, and alerting physicians on desktop.',
+				src: PATIENT_DEMO_VIDEO_URLS['patient-self-reports'],
+				filename: 'patient-06-self-reports-web.mp4',
+				duration: '0:13',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Filing a Health Event' },
+					{ offsetSec: 8.2, timestamp: '0:08', label: 'Attachments & Physician Alerts' }
+				]
 			},
 			mobile: {
 				label: 'Self-reporting events · Mobile view',
-				caption: 'Quickly recording a symptom or attaching a document from a phone between visits.'
+				caption: 'Filing a structured symptom report with document attachments and physician notifications on mobile.',
+				src: PATIENT_DEMO_MOBILE_VIDEO_URLS['patient-self-reports'],
+				filename: 'patient-06-self-reports-mobile.mp4',
+				duration: '0:14',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Filing a Health Event' },
+					{ offsetSec: 8.47, timestamp: '0:08', label: 'Attachments & Physician Alerts' }
+				]
 			}
 		}
 	},
@@ -807,11 +919,25 @@ export const PATIENT_DEMO_FEATURES: DemoFeature[] = [
 		media: {
 			web: {
 				label: 'My physicians & access control · Web view',
-				caption: 'Approving an access request, generating a one-time code, and toggling clinician access switches on desktop.'
+				caption: 'Displaying your clinic check-in QR code, generating a 24-hour one-time code, toggling Hide screen, and managing clinician switches on desktop.',
+				src: PATIENT_DEMO_VIDEO_URLS['patient-access'],
+				filename: 'patient-07-access-web.mp4',
+				duration: '0:13',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'QR Code & One-Time Access Code' },
+					{ offsetSec: 7.14, timestamp: '0:07', label: 'My Physicians Access Switches' }
+				]
 			},
 			mobile: {
 				label: 'My physicians & access control · Mobile view',
-				caption: 'Showing your profile QR code in clinic and managing clinician access switches on mobile.'
+				caption: 'Showing your profile QR code, generating a one-time access code, and controlling clinician access switches on mobile.',
+				src: PATIENT_DEMO_MOBILE_VIDEO_URLS['patient-access'],
+				filename: 'patient-07-access-mobile.mp4',
+				duration: '0:11',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'QR Code & One-Time Access Code' },
+					{ offsetSec: 5.41, timestamp: '0:05', label: 'My Physicians Access Switches' }
+				]
 			}
 		}
 	},
@@ -848,11 +974,25 @@ export const PATIENT_DEMO_FEATURES: DemoFeature[] = [
 		media: {
 			web: {
 				label: 'My Circle · Web view',
-				caption: 'Adding a trusted person by PID or email, adjusting permission switches, and managing shared charts on desktop.'
+				caption: 'Viewing charts shared with you and managing granular permission switches for trusted people in My Circle on desktop.',
+				src: PATIENT_DEMO_VIDEO_URLS['patient-circle'],
+				filename: 'patient-08-circle-web.mp4',
+				duration: '0:06',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Charts Shared With You' },
+					{ offsetSec: 2.33, timestamp: '0:02', label: 'People You Granted Access' }
+				]
 			},
 			mobile: {
 				label: 'My Circle · Mobile view',
-				caption: 'Switching between "I have access" and "I granted access" tabs and approving a doctor request on mobile.'
+				caption: 'Switching between "I have access" and "I granted access" tabs to manage shared charts and trustee permissions on mobile.',
+				src: PATIENT_DEMO_MOBILE_VIDEO_URLS['patient-circle'],
+				filename: 'patient-08-circle-mobile.mp4',
+				duration: '0:08',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Charts Shared With You' },
+					{ offsetSec: 1.42, timestamp: '0:01', label: 'People You Granted Access' }
+				]
 			}
 		}
 	},
@@ -889,11 +1029,27 @@ export const PATIENT_DEMO_FEATURES: DemoFeature[] = [
 		media: {
 			web: {
 				label: 'Vaxx card, certificates & privacy · Web view',
-				caption: 'Viewing vaccination records, opening certificates and billing statements, and using profile privacy controls on desktop.'
+				caption: 'Toggling the outside vaccination form, inspecting itemized billing breakdowns, and using profile privacy controls on desktop.',
+				src: PATIENT_DEMO_VIDEO_URLS['patient-records-privacy'],
+				filename: 'patient-09-records-privacy-web.mp4',
+				duration: '0:19',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Vaccination Card & Certificates' },
+					{ offsetSec: 3.66, timestamp: '0:04', label: 'Billing Statements & Breakdown' },
+					{ offsetSec: 8.68, timestamp: '0:09', label: 'Profile & Screen Privacy Controls' }
+				]
 			},
 			mobile: {
 				label: 'Vaxx card, certificates & privacy · Mobile view',
-				caption: 'Toggling screen privacy mode, adding an outside vaccination, and checking certificates on mobile.'
+				caption: 'Opening the Vaccination card form, inspecting billing breakdowns, and toggling screen privacy mode on mobile.',
+				src: PATIENT_DEMO_MOBILE_VIDEO_URLS['patient-records-privacy'],
+				filename: 'patient-09-records-privacy-mobile.mp4',
+				duration: '0:19',
+				chapters: [
+					{ offsetSec: 0, timestamp: '0:00', label: 'Vaccination Card & Certificates' },
+					{ offsetSec: 3.68, timestamp: '0:04', label: 'Billing Statements & Breakdown' },
+					{ offsetSec: 8.78, timestamp: '0:09', label: 'Profile & Screen Privacy Controls' }
+				]
 			}
 		}
 	}
