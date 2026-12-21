@@ -10,7 +10,7 @@
       "number": "01",
       "title": "Patient Home & Daily Overview",
       "filename": "patient-01-home-web.mp4",
-      "durationSec": 9.27,
+      "durationSec": 9.43,
       "duration": "0:09",
       "chapters": [
         {
@@ -19,7 +19,7 @@
           "label": "Patient Home Overview"
         },
         {
-          "offsetSec": 2.78,
+          "offsetSec": 2.91,
           "timestamp": "0:03",
           "label": "Daily Medicine Schedule & Vitals"
         }
@@ -30,8 +30,8 @@
       "number": "02",
       "title": "Appointment Booking & Rescheduling",
       "filename": "patient-02-booking-web.mp4",
-      "durationSec": 10.57,
-      "duration": "0:11",
+      "durationSec": 26.93,
+      "duration": "0:27",
       "chapters": [
         {
           "offsetSec": 0,
@@ -39,14 +39,14 @@
           "label": "Search & Filter Clinicians"
         },
         {
-          "offsetSec": 0.93,
+          "offsetSec": 0.91,
           "timestamp": "0:01",
           "label": "Choose Visit Type & Open Slot"
         },
         {
-          "offsetSec": 5.61,
-          "timestamp": "0:06",
-          "label": "Track & Reschedule Bookings"
+          "offsetSec": 12.19,
+          "timestamp": "0:12",
+          "label": "Reschedule an Approved Appointment"
         }
       ]
     },
@@ -55,8 +55,8 @@
       "number": "03",
       "title": "Complete Medical Timeline & History",
       "filename": "patient-03-timeline-web.mp4",
-      "durationSec": 12.6,
-      "duration": "0:13",
+      "durationSec": 13.83,
+      "duration": "0:14",
       "chapters": [
         {
           "offsetSec": 0,
@@ -64,8 +64,8 @@
           "label": "Medical History & Focused Filters"
         },
         {
-          "offsetSec": 5.58,
-          "timestamp": "0:06",
+          "offsetSec": 7.1,
+          "timestamp": "0:07",
           "label": "Timeline & Calendar Views"
         }
       ]
@@ -75,8 +75,8 @@
       "number": "04",
       "title": "Prescriptions, Daily Dose Plan & Medication Notes",
       "filename": "patient-04-prescriptions-web.mp4",
-      "durationSec": 15.2,
-      "duration": "0:15",
+      "durationSec": 17.23,
+      "duration": "0:17",
       "chapters": [
         {
           "offsetSec": 0,
@@ -84,9 +84,9 @@
           "label": "Daily Dose Plan & Orders"
         },
         {
-          "offsetSec": 3.97,
-          "timestamp": "0:04",
-          "label": "Over-the-Counter Supplements & Care Plan"
+          "offsetSec": 5.41,
+          "timestamp": "0:05",
+          "label": "Medication Notes & OTC Care Plan"
         }
       ]
     },
@@ -95,7 +95,7 @@
       "number": "05",
       "title": "To-Do List, Monitoring Plans & Stackable Graphs",
       "filename": "patient-05-tasks-monitoring-web.mp4",
-      "durationSec": 15.73,
+      "durationSec": 15.77,
       "duration": "0:16",
       "chapters": [
         {
@@ -104,12 +104,12 @@
           "label": "To-Do Checklist & Follow-Ups"
         },
         {
-          "offsetSec": 2.4,
-          "timestamp": "0:02",
+          "offsetSec": 2.54,
+          "timestamp": "0:03",
           "label": "My Tracking & Stackable Graphs"
         },
         {
-          "offsetSec": 7.39,
+          "offsetSec": 7.49,
           "timestamp": "0:07",
           "label": "At-Home Vitals History"
         }
@@ -120,8 +120,8 @@
       "number": "06",
       "title": "Self-Reporting Symptoms, Treatments & Scans",
       "filename": "patient-06-self-reports-web.mp4",
-      "durationSec": 13.43,
-      "duration": "0:13",
+      "durationSec": 16.37,
+      "duration": "0:16",
       "chapters": [
         {
           "offsetSec": 0,
@@ -129,8 +129,8 @@
           "label": "Filing a Health Event"
         },
         {
-          "offsetSec": 8.2,
-          "timestamp": "0:08",
+          "offsetSec": 10.97,
+          "timestamp": "0:11",
           "label": "Attachments & Physician Alerts"
         }
       ]
@@ -140,7 +140,7 @@
       "number": "07",
       "title": "My Physicians, QR Code & Record Access Control",
       "filename": "patient-07-access-web.mp4",
-      "durationSec": 12.83,
+      "durationSec": 12.8,
       "duration": "0:13",
       "chapters": [
         {
@@ -149,7 +149,7 @@
           "label": "QR Code & One-Time Access Code"
         },
         {
-          "offsetSec": 7.14,
+          "offsetSec": 6.9,
           "timestamp": "0:07",
           "label": "My Physicians Access Switches"
         }
@@ -160,7 +160,7 @@
       "number": "08",
       "title": "My Circle: Trusted Access & Delegated Approval",
       "filename": "patient-08-circle-web.mp4",
-      "durationSec": 6.13,
+      "durationSec": 6.07,
       "duration": "0:06",
       "chapters": [
         {
@@ -169,8 +169,8 @@
           "label": "Charts Shared With You"
         },
         {
-          "offsetSec": 2.33,
-          "timestamp": "0:02",
+          "offsetSec": 1.16,
+          "timestamp": "0:01",
           "label": "People You Granted Access"
         }
       ]
@@ -180,8 +180,8 @@
       "number": "09",
       "title": "Vaxx Card, Certificates, Billing & Privacy Controls",
       "filename": "patient-09-records-privacy-web.mp4",
-      "durationSec": 18.67,
-      "duration": "0:19",
+      "durationSec": 21.97,
+      "duration": "0:22",
       "chapters": [
         {
           "offsetSec": 0,
@@ -189,13 +189,13 @@
           "label": "Vaccination Card & Certificates"
         },
         {
-          "offsetSec": 3.66,
-          "timestamp": "0:04",
+          "offsetSec": 7,
+          "timestamp": "0:07",
           "label": "Billing Statements & Breakdown"
         },
         {
-          "offsetSec": 8.68,
-          "timestamp": "0:09",
+          "offsetSec": 12.06,
+          "timestamp": "0:12",
           "label": "Profile & Screen Privacy Controls"
         }
       ]
