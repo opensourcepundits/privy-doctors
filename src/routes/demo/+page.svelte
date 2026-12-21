@@ -14,14 +14,9 @@
 
 	let { data }: PageProps = $props();
 
-	let chosenPortal = $state<DemoPortal | null>(null);
-	const activePortal = $derived<DemoPortal>(chosenPortal ?? data.initialPortal);
+	const activePortal = $derived<DemoPortal>(data.portal);
 
-	const allFeatures = [...DOCTOR_DEMO_FEATURES, ...PATIENT_DEMO_FEATURES];
-
-	let viewByFeature = $state<Record<string, DemoViewport>>(
-		Object.fromEntries(allFeatures.map((feature) => [feature.id, 'web']))
-	);
+	let viewByFeature = $state<Record<string, DemoViewport>>({});
 
 	const videoRefs: Record<string, HTMLVideoElement | null> = {};
 	let currentTimeByKey = $state<Record<string, number>>({});
@@ -76,11 +71,6 @@
 			if (scrollSpyRaf) window.cancelAnimationFrame(scrollSpyRaf);
 		};
 	});
-
-	const portalOptions = [
-		{ value: 'doctor', label: 'Doctor portal', icon: 'stethoscope' },
-		{ value: 'patient', label: 'Patient portal', icon: 'person' }
-	] as const;
 
 	const globalViewportOptions: readonly { value: DemoViewport | ''; label: string; icon: string }[] = [
 		{ value: 'web', label: 'Web', icon: 'computer' },
@@ -202,35 +192,19 @@
 					</p>
 				</div>
 
-				<div class="flex flex-col gap-3 sm:flex-row sm:items-center lg:flex-col lg:items-end">
+				<div class="flex shrink-0 items-center gap-2 text-xs text-muted">
+					<span class="font-medium">Preview all:</span>
 					<SegmentedControl
-						mode="tablist"
+						mode="group"
 						tone="brand"
-						size="md"
-						ariaLabel="Portal guide"
-						options={portalOptions}
-						value={activePortal}
+						size="sm"
+						ariaLabel="Preview all features viewport"
+						options={globalViewportOptions}
+						value={allView}
 						onchange={(next) => {
-							chosenPortal = next;
-							activeSectionId = '';
-							scheduleActiveSectionUpdate();
+							if (next === 'web' || next === 'mobile') setAllViews(next);
 						}}
 					/>
-
-					<div class="flex items-center gap-2 text-xs text-muted">
-						<span class="font-medium">Preview all:</span>
-						<SegmentedControl
-							mode="group"
-							tone="brand"
-							size="sm"
-							ariaLabel="Preview all features viewport"
-							options={globalViewportOptions}
-							value={allView}
-							onchange={(next) => {
-								if (next === 'web' || next === 'mobile') setAllViews(next);
-							}}
-						/>
-					</div>
 				</div>
 			</div>
 
