@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import type { Snippet } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import PwaInstallBanner from '#lib/components/PwaInstallBanner.svelte';
@@ -18,6 +19,18 @@
 		children: Snippet;
 		footer?: Snippet;
 	} = $props();
+
+	const demoFrom = $derived(
+		page.url.pathname === '/login' || page.url.pathname === '/doctors/login' || page.url.pathname === '/register'
+			? page.url.pathname
+			: role === 'doctor'
+				? '/doctors/login'
+				: '/login'
+	);
+	const demoHref = $derived(`/demo?from=${encodeURIComponent(demoFrom)}`);
+	const demoLabel = $derived(
+		role === 'doctor' ? 'Explore doctor features & walkthrough' : 'Explore patient features & walkthrough'
+	);
 
 	const tabs = [
 		{ id: 'patient', label: 'Patient', href: '/login', icon: 'person' },
@@ -101,6 +114,18 @@
 			{#if footer}
 				<div class="mt-6 border-t border-line pt-5 text-sm text-muted">
 					{@render footer()}
+				</div>
+			{/if}
+
+			{#if !solo}
+				<div class="mt-5 border-t border-line pt-4">
+					<a
+						class="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand hover:underline"
+						href={demoHref}
+					>
+						<Icon name="play_circle" class="text-[18px]" />
+						{demoLabel}
+					</a>
 				</div>
 			{/if}
 		</div>
