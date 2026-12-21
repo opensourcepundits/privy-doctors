@@ -1,0 +1,204 @@
+{
+  "source": "recorded-live-patient-mobile-390x736@2x",
+  "portal": "patient",
+  "viewport": "mobile",
+  "resolution": "780x1472",
+  "cdnEnvVar": "DEMO_VIDEO_CDN_URL",
+  "clips": [
+    {
+      "id": "patient-home",
+      "number": "01",
+      "title": "Patient Home & Daily Overview",
+      "filename": "patient-01-home-mobile.mp4",
+      "durationSec": 9.53,
+      "duration": "0:10",
+      "chapters": [
+        {
+          "offsetSec": 0,
+          "timestamp": "0:00",
+          "label": "Patient Home Overview"
+        },
+        {
+          "offsetSec": 2.76,
+          "timestamp": "0:03",
+          "label": "Daily Medicine Schedule & Vitals"
+        }
+      ]
+    },
+    {
+      "id": "patient-booking",
+      "number": "02",
+      "title": "Appointment Booking & Rescheduling",
+      "filename": "patient-02-booking-mobile.mp4",
+      "durationSec": 11.33,
+      "duration": "0:11",
+      "chapters": [
+        {
+          "offsetSec": 0,
+          "timestamp": "0:00",
+          "label": "Search & Filter Clinicians"
+        },
+        {
+          "offsetSec": 0.94,
+          "timestamp": "0:01",
+          "label": "Choose Visit Type & Open Slot"
+        },
+        {
+          "offsetSec": 5.83,
+          "timestamp": "0:06",
+          "label": "Track & Reschedule Bookings"
+        }
+      ]
+    },
+    {
+      "id": "patient-timeline",
+      "number": "03",
+      "title": "Complete Medical Timeline & History",
+      "filename": "patient-03-timeline-mobile.mp4",
+      "durationSec": 12.63,
+      "duration": "0:13",
+      "chapters": [
+        {
+          "offsetSec": 0,
+          "timestamp": "0:00",
+          "label": "Medical History & Focused Filters"
+        },
+        {
+          "offsetSec": 5.74,
+          "timestamp": "0:06",
+          "label": "Timeline & Calendar Views"
+        }
+      ]
+    },
+    {
+      "id": "patient-prescriptions",
+      "number": "04",
+      "title": "Prescriptions, Daily Dose Plan & Medication Notes",
+      "filename": "patient-04-prescriptions-mobile.mp4",
+      "durationSec": 11.23,
+      "duration": "0:11",
+      "chapters": [
+        {
+          "offsetSec": 0,
+          "timestamp": "0:00",
+          "label": "Daily Dose Plan & Orders"
+        },
+        {
+          "offsetSec": 4.1,
+          "timestamp": "0:04",
+          "label": "Over-the-Counter Supplements & Care Plan"
+        }
+      ]
+    },
+    {
+      "id": "patient-tasks-monitoring",
+      "number": "05",
+      "title": "To-Do List, Monitoring Plans & Stackable Graphs",
+      "filename": "patient-05-tasks-monitoring-mobile.mp4",
+      "durationSec": 15.83,
+      "duration": "0:16",
+      "chapters": [
+        {
+          "offsetSec": 0,
+          "timestamp": "0:00",
+          "label": "To-Do Checklist & Follow-Ups"
+        },
+        {
+          "offsetSec": 2.47,
+          "timestamp": "0:02",
+          "label": "My Tracking & Stackable Graphs"
+        },
+        {
+          "offsetSec": 7.46,
+          "timestamp": "0:07",
+          "label": "At-Home Vitals History"
+        }
+      ]
+    },
+    {
+      "id": "patient-self-reports",
+      "number": "06",
+      "title": "Self-Reporting Symptoms, Treatments & Scans",
+      "filename": "patient-06-self-reports-mobile.mp4",
+      "durationSec": 13.93,
+      "duration": "0:14",
+      "chapters": [
+        {
+          "offsetSec": 0,
+          "timestamp": "0:00",
+          "label": "Filing a Health Event"
+        },
+        {
+          "offsetSec": 8.47,
+          "timestamp": "0:08",
+          "label": "Attachments & Physician Alerts"
+        }
+      ]
+    },
+    {
+      "id": "patient-access",
+      "number": "07",
+      "title": "My Physicians, QR Code & Record Access Control",
+      "filename": "patient-07-access-mobile.mp4",
+      "durationSec": 11.13,
+      "duration": "0:11",
+      "chapters": [
+        {
+          "offsetSec": 0,
+          "timestamp": "0:00",
+          "label": "QR Code & One-Time Access Code"
+        },
+        {
+          "offsetSec": 5.41,
+          "timestamp": "0:05",
+          "label": "My Physicians Access Switches"
+        }
+      ]
+    },
+    {
+      "id": "patient-circle",
+      "number": "08",
+      "title": "My Circle: Trusted Access & Delegated Approval",
+      "filename": "patient-08-circle-mobile.mp4",
+      "durationSec": 7.77,
+      "duration": "0:08",
+      "chapters": [
+        {
+          "offsetSec": 0,
+          "timestamp": "0:00",
+          "label": "Charts Shared With You"
+        },
+        {
+          "offsetSec": 1.42,
+          "timestamp": "0:01",
+          "label": "People You Granted Access"
+        }
+      ]
+    },
+    {
+      "id": "patient-records-privacy",
+      "number": "09",
+      "title": "Vaxx Card, Certificates, Billing & Privacy Controls",
+      "filename": "patient-09-records-privacy-mobile.mp4",
+      "durationSec": 19.17,
+      "duration": "0:19",
+      "chapters": [
+        {
+          "offsetSec": 0,
+          "timestamp": "0:00",
+          "label": "Vaccination Card & Certificates"
+        },
+        {
+          "offsetSec": 3.68,
+          "timestamp": "0:04",
+          "label": "Billing Statements & Breakdown"
+        },
+        {
+          "offsetSec": 8.78,
+          "timestamp": "0:09",
+          "label": "Profile & Screen Privacy Controls"
+        }
+      ]
+    }
+  ]
+}

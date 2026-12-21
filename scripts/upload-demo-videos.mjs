@@ -5,7 +5,9 @@ import { put } from '@vercel/blob';
 const ROOT = process.cwd();
 const MANIFEST_PATHS = {
 	desktop: join(ROOT, 'demoreel', 'splits', 'doctor', 'manifest.json'),
-	mobile: join(ROOT, 'demoreel', 'splits', 'doctor-mobile', 'manifest.json')
+	mobile: join(ROOT, 'demoreel', 'splits', 'doctor-mobile', 'manifest.json'),
+	'patient-web': join(ROOT, 'demoreel', 'splits', 'patient-web', 'manifest.json'),
+	'patient-mobile': join(ROOT, 'demoreel', 'splits', 'patient-mobile', 'manifest.json')
 };
 const ENV_PATH = join(ROOT, '.env');
 const BLOB_PREFIX = 'demo';
@@ -98,11 +100,20 @@ async function main() {
 		process.exit(1);
 	}
 
-	const targetKeys = args.only ? [args.only] : Object.keys(MANIFEST_PATHS);
+	const targetKeys =
+		args.only === 'patient'
+			? ['patient-web', 'patient-mobile']
+			: args.only === 'doctor'
+				? ['desktop', 'mobile']
+				: args.only
+					? [args.only]
+					: Object.keys(MANIFEST_PATHS);
 	const clipsToUpload = [];
 	for (const key of targetKeys) {
 		const manifestPath = MANIFEST_PATHS[key];
-		if (!manifestPath) throw new Error(`Unknown --only target "${key}". Use "desktop" or "mobile".`);
+		if (!manifestPath) {
+			throw new Error(`Unknown --only target "${key}". Use desktop, mobile, doctor, patient-web, patient-mobile, or patient.`);
+		}
 		let manifest;
 		try {
 			manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
